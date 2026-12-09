@@ -111,7 +111,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
 body{background:#f5f4f0;color:#111110;font-family:"AmpFix","Archivo",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;line-height:1.6;overflow-x:hidden;-webkit-font-smoothing:antialiased}
-::selection{background:#111110;color:#f5f4f0}
+::selection{background:#f0a54a;color:#0a0a0a}/* every word on the site can be highlighted (Chun Hee 2026-12-09): text inside links and buttons too, with one highlight colour that shows on light and dark */a,button,label,summary,[role="button"],[role="tab"]{-webkit-user-select:text;user-select:text;-webkit-user-drag:none}a img,button img{-webkit-user-drag:none}
 img,video{max-width:100%;display:block}
 a{color:inherit;text-decoration:none}
 a:hover{color:#57564f}
@@ -881,7 +881,7 @@ html[data-view="home"] #skills .sk-exp{display:none!important}
    every frame re-paints every card on every frame, which is what made the wheel
    stutter between Land of Hope and Autopilotclaim */
 .rg-card{filter:none!important;opacity:calc(1 - var(--d) * .55)!important}
-html[data-view="home"] #about{padding-top:0!important}html[data-view="home"] #about .wk{margin-top:clamp(24px,3vw,40px)}
+html[data-view="home"] #about{padding-top:0!important}html[data-view="home"] #about .wk{margin-top:clamp(80px,12vw,170px)}
 /* brand card chips never run past the card: they shrink, then stack, as the card narrows */
 .sv-brand{container-type:inline-size}.sv-chips{grid-template-columns:repeat(2,minmax(0,1fr))}.sv-chips em{min-width:0;overflow:hidden}
 @container (max-width:300px){.sv-chips em{font-size:9.5px;letter-spacing:.02em;padding:3px 7px;gap:5px}}

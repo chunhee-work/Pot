@@ -135,3 +135,14 @@ html[data-pcs="2"] .ph-act{margin-top:28px}
 @keyframes phTurn{0%,100%{transform:rotateY(-24deg) rotateX(3deg)}50%{transform:rotateY(24deg) rotateX(-3deg)}}
 @media (max-width:767px){.ph-oeru-mark{left:50%;top:12%;width:58%;margin-left:-29%}}
 @media (prefers-reduced-motion:reduce){.ph-oeru-mark{animation:none}}
+/* full-bleed heroes (Chun Hee 2026-12-09: no black panel beside the video, on all 4): the picture fills the hero, and a soft fade only behind the words keeps them readable */
+html[data-pc="b"] .ph-vis,html[data-pc="c"] .ph-vis,html[data-pc="a"] .ph-vis{left:0;width:100%}
+html[data-pc="b"] .ph-it .ph-shade,html[data-pc="c"] .ph-it .ph-shade{background:
+  linear-gradient(90deg,rgba(10,10,10,.72) 0%,rgba(10,10,10,.45) 28%,rgba(10,10,10,.12) 50%,rgba(10,10,10,0) 64%),
+  linear-gradient(0deg,rgba(10,10,10,.85) 0%,rgba(10,10,10,0) 22%),
+  linear-gradient(180deg,rgba(10,10,10,.6) 0%,rgba(10,10,10,0) 16%)}
+.ph-t,.ph-s{text-shadow:0 2px 24px rgba(0,0,0,.45)}
+@media (max-width:767px){
+  html:not([data-pcs="0"]) .ph-vis,.ph-vis{top:0;height:100%;-webkit-mask-image:none;mask-image:none}
+  html:not([data-pcs="0"]) .ph-it .ph-shade{background:linear-gradient(0deg,rgba(10,10,10,.92) 0%,rgba(10,10,10,.7) 22%,rgba(10,10,10,.2) 42%,rgba(10,10,10,0) 56%),linear-gradient(180deg,rgba(10,10,10,.55) 0%,rgba(10,10,10,0) 16%)}
+}
