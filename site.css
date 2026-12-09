@@ -24,7 +24,7 @@ img{display:block;max-width:100%;height:auto}
 a{color:inherit}
 ul,ol{list-style:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
-::selection{background:var(--ink);color:var(--paper)}
+::selection{background:#f0a54a;color:#0a0a0a}
 
 .wrap{max-width:1520px;margin:0 auto;padding-inline:var(--pad)}
 .g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gap)}
@@ -454,7 +454,7 @@ html.dk{
 html.dk body{background:#0a0a0a;color:var(--body)}
 html.dk .mono{font-weight:700;font-size:11.5px;letter-spacing:.22em}
 html.dk .mono b{font-weight:800}
-html.dk ::selection{background:#f4f2ec;color:#0a0a0a}
+html.dk ::selection{background:#f0a54a;color:#0a0a0a}
 html.dk .shot,html.dk .shot.real{border-color:rgba(244,242,236,.14);background:#141413;box-shadow:0 0 0 1px rgba(255,255,255,.04) inset,0 30px 60px -24px rgba(0,0,0,.9);border-radius:16px}
 html.dk .shot-body div.d{background:#232321}
 html.dk .btn{border-color:rgba(244,242,236,.35);color:#f4f2ec}
@@ -488,3 +488,7 @@ html.dk .mp b.ru{background:#0a0a0a;color:#f4f2ec}
 /* r2: copy fades out under a band behind the pill */
 html.dk::before{content:"";position:fixed;left:0;right:0;top:0;height:96px;z-index:89;pointer-events:none;background:linear-gradient(180deg,#0a0a0a 45%,rgba(10,10,10,0))}
 html.dk [id]{scroll-margin-top:104px}
+
+/* every word on the site can be highlighted (Chun Hee 2026-12-09): text inside links and buttons too, with one highlight colour that shows on light and dark */
+a,button,label,summary,[role="button"],[role="tab"]{-webkit-user-select:text;user-select:text;-webkit-user-drag:none}
+a img,button img{-webkit-user-drag:none}
