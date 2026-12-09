@@ -274,6 +274,7 @@ landofhope-3d canvas{background:transparent}
 <script src="project-hero.js" defer></script>
 <script src="gacha-hero.js"></script>
 <script src="gacha-clips.js"></script>
+<script src="ship-beam.js" defer></script>
 <style>
 /* ---- Home: clean hero, "at a glance" card, work wheel (all three live in this file) ---- */
 html.hx-on nav[data-metal]{opacity:0;visibility:hidden}
@@ -553,6 +554,7 @@ html:not([data-apc]) .rg-bg-apc [data-apcv="4"],html[data-apc="4"] .rg-bg-apc [d
 .sf-g{font:700 8px ui-monospace,SFMono-Regular,Menlo,monospace;fill:#cfcbc2;text-anchor:middle}
 .sf-spin{transform-box:fill-box;transform-origin:center;animation:sfSpin 6s linear infinite}.sf-spin.rev{animation-duration:8s}
 @keyframes sfSpin{to{transform:rotate(360deg)}}
+.sf-svg:has(.sf-beams) .sf-lines{opacity:.38}.sf-svg:has(.sf-beams) .sf-dot{display:none}
 @media (max-width:860px){.sf-wrap{grid-template-columns:minmax(0,1fr)}.sf-copy{position:static}.sf-logos{grid-template-columns:repeat(8,minmax(0,44px));gap:8px}.sf-svg{max-width:460px;margin:0 auto}.sf-logos img{width:44px;height:44px;border-radius:11px}}
 html[data-view="home"] #gateway,html[data-view="home"] #series,html[data-view="home"] #farm,html[data-view="home"] #process,html[data-view="home"] #gacha,html[data-view="home"] #films,html[data-view="home"] #danial,html[data-view="home"] #ship{display:none!important}
 html[data-view="loh"] #hero,html[data-view="loh"] #glance,html[data-view="loh"] #wheel,html[data-view="loh"] #gacha,html[data-view="loh"] #danial,html[data-view="loh"] #ship,html[data-view="loh"] #about,html[data-view="loh"] #range{display:none!important}
