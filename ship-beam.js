@@ -2,7 +2,8 @@
 // Vanilla port of Ballmac UI's Animated Beam (based on Magic UI's Animated Beam, MIT):
 // a dash with a tail-to-head gradient and a soft glow slides along each line,
 // pauses off-screen / in background tabs, and stays still under reduced motion.
-// Layouts: ?sb=a every line has its own beam, ?sb=b one long beam along the whole route,
+// The light travels bottom to top: from staging up to live.
+// Layouts: ?sb=a every line has its own beam, ?sb=b one long beam along the whole route (default),
 // ?sb=c the long beam plus a beam circling each review loop, ?sb=0 the old dot.
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
@@ -42,7 +43,7 @@
     layer.appendChild(pulse);
     var total = pulse.getTotalLength();
     var cycle = o.duration + (o.repeatDelay == null ? 0.8 : o.repeatDelay);
-    function at(f) { return pulse.getPointAtLength(Math.min(Math.max(f, 0), 1) * total); }
+    function at(f) { var a = Math.min(Math.max(f, 0), 1) * total; return pulse.getPointAtLength(o.reverse ? total - a : a); }
     return {
       still: function () {
         pulse.removeAttribute('stroke-dasharray');
@@ -56,7 +57,7 @@
         var local = e < 0 ? -1 : (e % cycle) / o.duration;
         if (local < 0 || local > 1) { pulse.style.opacity = glow.style.opacity = '0'; return; }
         var head = easeInOut(local) * (1 + length), tail = head - length;
-        pulse.style.strokeDashoffset = glow.style.strokeDashoffset = String(-tail);
+        pulse.style.strokeDashoffset = glow.style.strokeDashoffset = String(o.reverse ? -(1 - head) : -tail);
         pulse.style.opacity = '1';
         glow.style.opacity = '0.55';
         var t = at(tail), h = at(head);
@@ -76,7 +77,7 @@
     var lines = svg && svg.querySelector('.sf-lines');
     if (!lines) return;
     var m = /[?&]sb=([a-c0])/.exec(location.search);
-    var mode = m ? m[1] : 'c';
+    var mode = m ? m[1] : 'b';
     if (mode === '0') return;
     var defs = el('defs', {});
     var layer = el('g', { class: 'sf-beams', 'aria-hidden': 'true' });
@@ -87,10 +88,10 @@
     if (mode === 'a') {
       var segs = lines.querySelectorAll('path:not(#sf-run)');
       for (var i = 0; i < segs.length; i++) {
-        beams.push(makeBeam(layer, defs, segs[i].getAttribute('d'), { duration: 3.2, delay: i * 0.35, pulse: 0.35 }));
+        beams.push(makeBeam(layer, defs, segs[i].getAttribute('d'), { duration: 3.2, delay: (segs.length - 1 - i) * 0.35, pulse: 0.35, reverse: true }));
       }
     } else {
-      beams.push(makeBeam(layer, defs, route, { duration: 6, pulse: 0.16, repeatDelay: 0.6 }));
+      beams.push(makeBeam(layer, defs, route, { duration: 6, pulse: 0.16, repeatDelay: 0.6, reverse: true }));
       if (mode === 'c') {
         beams.push(makeBeam(layer, defs, ring(250, 470, 50), { duration: 2.6, pulse: 0.3, repeatDelay: 0.4, delay: 1.6 }));
         beams.push(makeBeam(layer, defs, ring(250, 640, 50), { duration: 2.6, pulse: 0.3, repeatDelay: 0.4, delay: 2.6 }));
