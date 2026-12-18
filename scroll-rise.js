@@ -41,7 +41,7 @@
     '  float a = (uv.x - 0.5) / max(w, 0.01); float bell = exp(-a * a);',
     // the curve starts sitting on the hero's top edge (its crest touches it, its sides lower down)
     // and rises out through the top as you scroll
-    '  float base = mix(0.72, 1.0 + uBand + 0.02, rise);',
+    '  float base = mix(0.5, 1.0 + uBand + 0.02, rise);',
     '  float edge = base + uAmp * bell * (1.0 - 0.3 * rise);',
     '  float t = clamp((edge - y) / max(uBand, 0.001), 0.0, 1.0); t = t * t * (3.0 - 2.0 * t);',
     '  float glow = sin(3.14159 * clamp(t / 0.8, 0.0, 1.0));',
