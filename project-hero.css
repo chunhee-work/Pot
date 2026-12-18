@@ -146,3 +146,23 @@ html[data-pc="b"] .ph-it .ph-shade,html[data-pc="c"] .ph-it .ph-shade{background
   html:not([data-pcs="0"]) .ph-vis,.ph-vis{top:0;height:100%;-webkit-mask-image:none;mask-image:none}
   html:not([data-pcs="0"]) .ph-it .ph-shade{background:linear-gradient(0deg,rgba(10,10,10,.92) 0%,rgba(10,10,10,.7) 22%,rgba(10,10,10,.2) 42%,rgba(10,10,10,0) 56%),linear-gradient(180deg,rgba(10,10,10,.55) 0%,rgba(10,10,10,0) 16%)}
 }
+/* ?pt= pictures that keep moving while you scroll (Chun Hee 2026-12-18). Positions come from project-hero.js;
+   the words still fade in and out with the hero that is showing. 0 = the old cross-fade. */
+html[data-pc="c"]:not([data-pt="0"]) .ph-stage{background:#070707;perspective:1400px;perspective-origin:50% 50%}
+html[data-pc="c"]:not([data-pt="0"]) .ph-it{transform-origin:50% 50%;will-change:transform;backface-visibility:hidden}
+html[data-pc="c"]:not([data-pt="0"]) .ph-vis{will-change:transform;transform-origin:50% 50%}
+html[data-pc="c"]:not([data-pt="0"]) .ph-it.is-near{box-shadow:0 0 0 1px rgba(241,239,233,.14),0 50px 140px rgba(0,0,0,.7)}
+/* a — a curved-glass sheen on the screens while they travel */
+html[data-pc="c"][data-pt="a"] .ph-it.is-near::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(120% 80% at 50% -10%,rgba(255,255,255,.16),rgba(255,255,255,0) 55%),radial-gradient(140% 120% at 50% 50%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+/* b — light streaks rushing past while you fly into the next world */
+.ph-fly{display:none}
+html[data-pc="c"][data-pt="b"] .ph-fly{display:block;position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 2.2deg,rgba(255,255,255,.22) 2.4deg,rgba(255,255,255,0) 2.7deg 5.1deg);
+  -webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 18%,#000 62%);mask-image:radial-gradient(circle at 50% 50%,transparent 18%,#000 62%)}
+/* c — the dark gallery: a floor glow and the panels' reflections on it */
+html[data-pc="c"][data-pt="c"] .ph-stage{background:radial-gradient(90% 50% at 50% 78%,#1b1a18 0%,#0a0a0a 60%,#050505 100%)}
+html[data-pc="c"][data-pt="c"] .ph-it.is-mid{-webkit-box-reflect:below 14px linear-gradient(transparent 68%,rgba(255,255,255,.22))}
+@media (max-width:767px){html[data-pc="c"]:not([data-pt="0"]) .ph-stage{perspective:900px}}
+html[data-pc="c"]:not([data-pt="0"]) .ph-track{height:calc(100vh + 3200px)}
+@media (max-width:767px){html[data-pc="c"]:not([data-pt="0"]) .ph-track{height:calc(100vh + 2600px)}}

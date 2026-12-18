@@ -16,6 +16,61 @@
     $$('.ph-steps span').forEach(function (s, k) { s.classList.toggle('is-on', k === cur); });
     $$('.ph-tab').forEach(function (b, k) { var on = k === cur; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   }
+  /* ?pt= the pictures keep moving while you scroll (Chun Hee 2026-12-18, after a reference film):
+     each hero holds for the first part of its stretch while its picture slowly pushes in,
+     then hands over to the next one. a: the screen tilts away and the next rises like a curved screen;
+     b: the camera flies through a widening portal into the next world (default); c: the camera pulls
+     back to a dark gallery wall, slides along and pushes into the next one. 0: the old cross-fade. */
+  var T0 = .62;
+  function flying() { var t = d.getAttribute('data-pt'); return !reduced && t && t !== '0' ? t : ''; }
+  function sm(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
+  function clear(its) { its.forEach(function (it) { it.style.cssText = ''; it.classList.remove('is-near', 'is-mid'); var v = it.querySelector('.ph-vis'); if (v) v.style.cssText = ''; var bd = it.querySelector('.ph-body'); if (bd) bd.style.cssText = ''; }); var f = $('.ph-fly'); if (f) f.style.opacity = 0; }
+  var wasFly = false;
+  function move(its, x, fly) {
+    if (!fly) { if (wasFly) clear(its); wasFly = false; return; }
+    wasFly = true;
+    var n = its.length, streak = 0;
+    its.forEach(function (it, i) {
+      var t = x - i, v = it.querySelector('.ph-vis'), st = '', vs = '', role = 'off', q = 0;
+      if (i === n - 1 && t > T0) t = Math.min(t, T0);
+      if (i === 0 && t < 0) t = 0;
+      if (t <= -(1 - T0) || t >= 1) role = 'off';
+      else if (t < 0) { role = 'in'; q = (t + 1 - T0) / (1 - T0); }
+      else if (t <= T0) role = 'hold';
+      else { role = 'out'; q = (t - T0) / (1 - T0); }
+      var e = sm(q), h = role === 'hold' ? t / T0 : role === 'out' ? 1 : 0;
+      var push = 1 + .07 * h;
+      if (role === 'off') st = 'visibility:hidden;opacity:0;transition:none';
+      else {
+        st = 'visibility:visible;opacity:1;transition:none;z-index:' + (role === 'in' ? 3 : 2) + ';';
+        if (fly === 'a') {
+          if (role === 'out') st += 'transform:translateY(' + (-e * 58) + 'vh) scale(' + (1 - .4 * e) + ') rotateX(' + (e * 26) + 'deg);border-radius:' + (e * 34) + 'px;filter:brightness(' + (1 - .5 * e) + ')';
+          if (role === 'in') st += 'transform:translateY(' + ((1 - e) * 74) + 'vh) scale(' + (.6 + .4 * e) + ') rotateX(' + (-(1 - e) * 28) + 'deg);border-radius:' + ((1 - e) * 34) + 'px';
+          vs = 'transform:scale(' + (role === 'in' ? 1 : push) + ')';
+        } else if (fly === 'b') {
+          if (role === 'out') { vs = 'transform:scale(' + (push + 1.7 * q * q) + ');filter:blur(' + (q * 10).toFixed(2) + 'px) brightness(' + (1 - .35 * q) + ')'; }
+          else if (role === 'in') { st += 'clip-path:circle(' + (e * 72).toFixed(2) + '% at 50% 50%)'; vs = 'transform:scale(' + (.5 + .5 * e) + ')'; streak = Math.max(streak, Math.sin(Math.PI * q)); }
+          else vs = 'transform:scale(' + push + ')';
+        } else {
+          var z, xx, ry, o = 1;
+          if (role === 'out') { z = -1400 * sm(q * 2); xx = -q * 110; ry = q * 34; }
+          else if (role === 'in') { z = -1400 * sm((1 - q) * 2); xx = (1 - q) * 110; ry = -(1 - q) * 34; o = sm(q * 4 - .4); }
+          else { z = 0; xx = 0; ry = 0; }
+          if (role !== 'hold') st += 'transform:translateX(' + xx + '%) translateZ(' + z + 'px) rotateY(' + ry + 'deg);border-radius:' + (Math.min(1, -z / 500) * 22) + 'px;opacity:' + o;
+          vs = 'transform:scale(' + (role === 'in' ? 1 : push) + ')';
+        }
+      }
+      /* b: the words leave before the fly-through starts and arrive once the new world has opened */
+      var bd = it.querySelector('.ph-body'), bo = fly !== 'b' ? '' : role === 'out' ? 'opacity:' + (1 - sm(q * 2.5)).toFixed(3) : role === 'in' ? 'opacity:' + sm(q * 2 - 1).toFixed(3) : '';
+      if (bd && bd.style.cssText !== bo) bd.style.cssText = bo;
+      if (it.style.cssText !== st) it.style.cssText = st;
+      if (v && v.style.cssText !== vs) v.style.cssText = vs;
+      var near = role === 'in' || role === 'out';
+      it.classList.toggle('is-near', near); it.classList.toggle('is-mid', near && fly === 'c');
+      if (near) { var sv = it.querySelector('section-video'); if (sv) { sv.offstage = false; if (sv.play) sv.play(); } }
+    });
+    var fl = $('.ph-fly'); if (fl) fl.style.opacity = fly === 'b' ? streak.toFixed(3) : 0;
+  }
   function label(it, txt) { var s = it.querySelector('[data-ph-stage]'); if (s && s.textContent !== txt) s.textContent = txt; }
   function frame(now) {
     var m = mode();
@@ -36,9 +91,10 @@
           var tt = $$('.ph-tab .ph-tt'); tt.forEach(function (x, k) { x.style.transform = 'scaleX(' + (k === cur ? p : 0) + ')'; });
         } else {
           var tr = $('[data-ph-track]'), rr = tr.getBoundingClientRect(), span = tr.offsetHeight - innerHeight, f = span > 0 ? Math.min(1, Math.max(0, -rr.top / span)) : 0;
-          var x = f * its.length, k = Math.min(its.length - 1, Math.floor(x));
+          var x = f * its.length, fly = flying(), k = Math.min(its.length - 1, Math.floor(x + (fly ? (1 - T0) / 2 : 0)));
           if (k !== cur) show(k);
-          p = Math.min(1, x - k);
+          p = Math.min(1, x - Math.floor(x));
+          move(its, x, fly);
         }
         its.forEach(function (it) {
           var fill = it.querySelector('.ph-fill'); if (!fill) return;
