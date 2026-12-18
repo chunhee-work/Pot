@@ -19,8 +19,9 @@
   /* ?pt= the pictures keep moving while you scroll (Chun Hee 2026-12-18, after a reference film):
      each hero holds for the first part of its stretch while its picture slowly pushes in,
      then hands over to the next one. a: the screen tilts away and the next rises like a curved screen;
-     b: the camera flies through a widening portal into the next world (default); c: the camera pulls
-     back to a dark gallery wall, slides along and pushes into the next one. 0: the old cross-fade. */
+     b: the camera flies through a widening portal into the next world; c: the camera pulls
+     back to a dark gallery wall, slides along and pushes into the next one. d (default): the reference film's
+     curved screens, push-in and glitch, drawn in WebGL by project-crt.js. 0: the old cross-fade. */
   var T0 = .62;
   function flying() { var t = d.getAttribute('data-pt'); return !reduced && t && t !== '0' ? t : ''; }
   function sm(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
@@ -92,6 +93,7 @@
         } else {
           var tr = $('[data-ph-track]'), rr = tr.getBoundingClientRect(), span = tr.offsetHeight - innerHeight, f = span > 0 ? Math.min(1, Math.max(0, -rr.top / span)) : 0;
           var x = f * its.length, fly = flying(), k = Math.min(its.length - 1, Math.floor(x + (fly ? (1 - T0) / 2 : 0)));
+          if (fly === 'd') { if (typeof window.__crtK === 'number') k = window.__crtK; fly = ''; }
           if (k !== cur) show(k);
           p = Math.min(1, x - Math.floor(x));
           move(its, x, fly);

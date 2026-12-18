@@ -166,3 +166,23 @@ html[data-pc="c"][data-pt="c"] .ph-it.is-mid{-webkit-box-reflect:below 14px line
 @media (max-width:767px){html[data-pc="c"]:not([data-pt="0"]) .ph-stage{perspective:900px}}
 html[data-pc="c"]:not([data-pt="0"]) .ph-track{height:calc(100vh + 3200px)}
 @media (max-width:767px){html[data-pc="c"]:not([data-pt="0"]) .ph-track{height:calc(100vh + 2600px)}}
+/* d — the reference film (Chun Hee 2026-12-18): a WebGL canvas draws the pictures; the words read like a terminal */
+.ph-crt{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
+html[data-pc="c"][data-pt="d"] .ph-track{height:calc(100vh + 5200px)}
+@media (max-width:767px){html[data-pc="c"][data-pt="d"] .ph-track{height:calc(100vh + 4200px)}}
+html.crt-on[data-pt="d"] .ph-stage{background:#070707}
+html.crt-on[data-pt="d"] .ph-it{background:transparent;z-index:1}
+html.crt-on[data-pt="d"] .ph-vis{opacity:0}
+html.crt-on[data-pt="d"] .ph-it .ph-shade{background:linear-gradient(90deg,rgba(7,7,7,.55) 0%,rgba(7,7,7,.2) 34%,rgba(7,7,7,0) 52%),linear-gradient(0deg,rgba(7,7,7,.7) 0%,rgba(7,7,7,0) 30%)}
+html.crt-on[data-pt="d"] .ph-it{align-items:flex-end}
+html.crt-on[data-pt="d"] .ph-body{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;padding-bottom:clamp(40px,7vh,84px);border-left:2px solid rgba(241,239,233,.7);margin-left:var(--pad);padding-left:16px;padding-top:4px;padding-right:0}
+html.crt-on[data-pt="d"] .ph-t{font-family:inherit;font-size:clamp(20px,1.9vw,28px);font-weight:600;letter-spacing:.04em;text-transform:uppercase;line-height:1.15;margin:0}
+html.crt-on[data-pt="d"] .ph-s{font-family:inherit;font-size:clamp(12.5px,1vw,14px);letter-spacing:.06em;text-transform:uppercase;line-height:1.6;margin-top:10px;color:#e4e1d9;max-width:40ch}
+html.crt-on[data-pt="d"] .ph-act{margin-top:16px}
+html.crt-on[data-pt="d"] .ph-play{background:none;color:#f1efe9;height:auto;padding:4px 0;border-radius:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;gap:6px}
+html.crt-on[data-pt="d"] .ph-play svg{display:none}
+html.crt-on[data-pt="d"] .ph-play::before{content:">"}
+html.crt-on[data-pt="d"] .ph-play:hover{background:none;color:#fff;transform:translateX(4px)}
+html.crt-on[data-pt="d"] .ph-steps{top:auto;bottom:clamp(40px,7vh,84px);transform:none}
+@media (max-width:767px){html.crt-on[data-pt="d"] .ph-body{margin-left:20px;padding-bottom:44px}html.crt-on[data-pt="d"] .ph-steps{top:84px;bottom:auto}}
+html.crt-on[data-pt="d"] .ph-it{transition:none}
