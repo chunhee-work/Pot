@@ -275,6 +275,8 @@ landofhope-3d canvas{background:transparent}
 <script src="gacha-hero.js"></script>
 <script src="gacha-clips.js"></script>
 <script src="ship-beam.js" defer></script>
+<link rel="stylesheet" href="scroll-rise.css">
+<script src="scroll-rise.js" defer></script>
 <style>
 /* ---- Home: clean hero, "at a glance" card, work wheel (all three live in this file) ---- */
 html.hx-on nav[data-metal]{opacity:0;visibility:hidden}
@@ -1084,6 +1086,17 @@ html.hx-on::before{opacity:0!important}
         </ul>
       </aside>
       </div>
+    </div>
+  </div>
+</section>
+
+<section id="rise" class="sr" aria-label="Into the work">
+  <div class="sr-track">
+    <div class="sr-stage">
+      <canvas class="sr-cv" aria-hidden="true"></canvas>
+      <div class="sr-fade" aria-hidden="true"></div>
+      <div class="sr-txt sr-before" hidden><p></p><p></p></div>
+      <div class="sr-txt sr-after" hidden><p></p><p></p></div>
     </div>
   </div>
 </section>
