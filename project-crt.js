@@ -1,6 +1,7 @@
-/* ?pt=d — the Projects heroes as one continuous film (Chun Hee 2026-12-18, "exactly the same as the video").
+/* ?pt=d — the Projects heroes as one continuous film (Chun Hee 2026-12-18, "exactly the same as the video";
+   round 3 "no tv blue": no TV frame, bulge, scan lines, blur or glitch — clean rounded screens only).
    Each project arrives as a curved, glass-fronted screen rising from below, opens up to fill the screen,
-   then the camera keeps pushing into it as you scroll; leaving, it glitches, folds back into a screen
+   then the camera keeps pushing into it as you scroll; leaving, it folds back into a screen
    and drifts off the top while the next one rises. Drawn with WebGL on the projects' own videos.
    No WebGL or reduced motion: the page keeps the plain cross-fade. Exposes window.__crtK (which project
    is showing) for project-hero.js. */
@@ -41,7 +42,7 @@
     'float mask=1.-smoothstep(-1.,1.,dist);' +
     'float scr=smoothstep(-uBezel-1.5,-uBezel+1.5,-dist);' +
     'vec2 vn=vUv*2.-1.;float vig=1.-.28*dot(vn,vn)*step(.5,uBezel);' +
-    'c*=vig;c*=1.-.05*sin(vUv.y*uSize.y*1.6);c+=(h1(dot(vUv,vec2(12.9,78.2))+uTime)-.5)*.045;' +
+    'c*=vig;' +
     'vec3 bez=vec3(.035)+.06*smoothstep(-uBezel,-uBezel*.2,-dist)*(.6+.4*vUv.y);' +
     'c=mix(bez,c,scr);c*=uDim;gl_FragColor=vec4(c*mask*uAlpha,mask*uAlpha);}';
 
@@ -98,18 +99,17 @@
   }
   function draw(W, Hh, now, st, s) {
     var mob = W < 768, cs = mob ? .74 : .5, cw = W * cs, ch = Hh * cs, off = Hh / 2 + ch / 2 + 60;
-    var o = { bow: 0, x: 0, y: 0, w: W, h: Hh, tilt: 0, bulge: 0, zoom: 1, bezel: 0, rad: 0, glitch: 0, blur: 0, dim: 1, barrel: .1 };
-    function card(e) { o.w = lerp(cw, W, e); o.h = lerp(ch, Hh, e); o.bezel = lerp(mob ? 14 : 24, 0, e); o.rad = lerp(mob ? 26 : 34, 0, e); o.bulge = lerp(mob ? 90 : 160, 0, e); o.bow = lerp(mob ? .05 : .085, 0, e); o.barrel = lerp(.38, .1, e); }
-    var push = 1.32;
-    if (st.role === 'hold') { o.zoom = 1 + (push - 1) * st.h; o.barrel = .1 + .08 * st.h; o.blur = Math.min(.05, Math.max(0, Math.abs(vel) - 12) * .0012); o.glitch = Math.min(.2, Math.max(0, Math.abs(vel) - 90) * .003); }
+    var o = { bow: 0, x: 0, y: 0, w: W, h: Hh, tilt: 0, bulge: 0, zoom: 1, bezel: 0, rad: 0, glitch: 0, blur: 0, dim: 1, barrel: 0 };
+    function card(e) { o.w = lerp(cw, W, e); o.h = lerp(ch, Hh, e); o.rad = lerp(mob ? 16 : 20, 0, e); }
+    var push = 1.22;
+    if (st.role === 'hold') { o.zoom = 1 + (push - 1) * st.h; }
     else if (st.role === 'in') {
       var q = st.q, a = sm(q / .55), b = sm((q - .55) / .45);
-      card(b); o.y = -(1 - a) * off; o.tilt = -(1 - a) * .7; o.glitch = q > .5 ? Math.sin(Math.PI * Math.min(1, (q - .5) / .3)) * .55 : 0;
+      card(b); o.y = -(1 - a) * off; o.tilt = -(1 - a) * .7; 
       o.dim = .55 + .45 * a;
     } else {
       var q2 = st.q, a2 = sm(q2 / .45), b2 = sm((q2 - .45) / .55);
-      card(1 - a2); o.zoom = push; o.y = b2 * off; o.tilt = b2 * .6; o.glitch = Math.sin(Math.PI * Math.min(1, q2 / .35)) * .6; o.dim = 1 - .45 * b2;
-      o.blur = .1 * Math.sin(Math.PI * Math.min(1, q2 / .45));
+      card(1 - a2); o.zoom = push; o.y = b2 * off; o.tilt = b2 * .6;  o.dim = 1 - .45 * b2;
     }
     o.zoom = Math.max(1, o.zoom);
     var dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -118,7 +118,7 @@
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[st.i]); gl.uniform1i(U.uTex, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, markTex || tex[st.i]); gl.uniform1i(U.uMark, 1);
     gl.uniform2f(U.uTexSize, s.w, s.h); gl.uniform2f(U.uPos, s.pos[0], s.pos[1]); gl.uniform1f(U.uCrop, s.crop); gl.uniform2f(U.uCropC, s.cropC[0], s.cropC[1]);
-    gl.uniform1f(U.uZoom, o.zoom); gl.uniform1f(U.uBarrel, o.barrel); gl.uniform1f(U.uCA, .012 + o.glitch * .03 + o.blur * .1);
+    gl.uniform1f(U.uZoom, o.zoom); gl.uniform1f(U.uBarrel, o.barrel); gl.uniform1f(U.uCA, 0);
     gl.uniform1f(U.uGlitch, o.glitch); gl.uniform1f(U.uTime, (now - t0) / 1000); gl.uniform1f(U.uBezel, o.bezel); gl.uniform1f(U.uRadius, o.rad);
     gl.uniform1f(U.uBlur, o.blur); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uDim, o.dim);
     var mk = !!markTex && !!s.it.querySelector('.ph-oeru-mark'), mw = mob ? .58 : Math.min(.3, 380 / W), mh = mw * W / Hh;
