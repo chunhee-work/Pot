@@ -1,63 +1,57 @@
 /* Scroll gradient reveal between "Projects" and the first project hero (Land of Hope).
-   Vanilla port of "Scroll Gradient Reveal" by Cycloto (https://cycloto.com), reshaped: a whole arch of light
-   stands on the hero, its top just under "Projects" (where a hard line used to be) and both feet inside the
-   picture, so it is never cut at the sides. Inside the arch the picture is clear; outside, a light veil
-   (about 20%) that turns into page black at the very top. Scrolling grows the arch taller (feet stay in
-   the picture), then it fades away. Adds no scroll length: it runs while the hero arrives and in the first part of its pinned scroll.
-   WebGL with film grain; without WebGL nothing covers the hero.
-   Looks: ?sr=a gold edge (default), ?sr=b silver edge, ?sr=c the four project colours, ?sr=0 off.
+   Vanilla port of "Scroll Gradient Reveal" by Cycloto (https://cycloto.com), as in the original: the hero
+   starts as the same black as the "Projects" header, so there is no hard line between them; while you scroll,
+   a soft hill rises from the bottom, its edge a blurred band of colour, and inside it the picture shows,
+   until the whole picture is open. Adds no scroll length.
+   Looks: ?sr=a gold hill like the original (default), ?sr=b a wide low sunrise across the whole width,
+   ?sr=c no colour, the black just melts away in a hill shape, ?sr=0 off.
    Only with the scroll-driven project heroes (?pc=c, the default). The page runtime may re-render the
    section, so the canvas is put back when it goes missing. */
 (function () {
   var MAX = 8, BLACK = '#0a0a0a';
   var LOOKS = {
-    a: ['#2a1a0c', '#8a5520', '#e0a14e', '#f6d79a', '#c98a3c'],
-    b: ['#1c1c1a', '#59584f', '#b3b2ab', '#f4f2ec', '#9a9890'],
-    c: ['#3b2a12', '#d79a3c', '#8d5cf6', '#2f6bff', '#22c7a9']
+    a: ['#2a1a0c', '#8a5520', '#e0a14e', '#f6d79a', '#c98a3c']
   };
   var q = /[?&]sr=([abc0])/.exec(location.search);
   var key = q ? q[1] : 'a';
   var d = document.documentElement;
   d.setAttribute('data-sr', key);
   if (key === '0') return;
-  var list = [BLACK].concat(LOOKS[key]);
+  var list = [BLACK].concat(LOOKS.a);
 
   var clamp01 = function (v) { return Math.min(1, Math.max(0, v)); };
   function toRGB(hex) { var n = parseInt(hex.slice(1, 7), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
 
   var VERT = 'attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }';
+  // the hill's shape per look: height, width, coloured-band width, and whether the band glows
+  var SHAPE = { a: [0.55, 0.32, 0.38, 1], b: [0.22, 1.1, 0.5, 1], c: [0.55, 0.32, 0.6, 0] }[key];
   var FRAG = [
     'precision highp float;',
     'uniform vec2 uRes; uniform float uP; uniform vec3 uCol[' + MAX + ']; uniform float uCount;',
-    'uniform float uGrain; uniform float uVeil; uniform float uTop;',
+    'uniform float uGrain; uniform float uAmp; uniform float uWidth; uniform float uBand; uniform float uGlow; uniform float uTop;',
     'float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
     'vec3 ramp(float t){ float seg = t * (uCount - 1.0); vec3 c = uCol[0];',
     '  for (int i = 1; i < ' + MAX + '; i++) { if (float(i) < uCount) { c = mix(c, uCol[i], clamp(seg - float(i - 1), 0.0, 1.0)); } }',
     '  return c; }',
     'void main(){',
     '  vec2 uv = gl_FragCoord.xy / uRes; float p = clamp(uP, 0.0, 1.0);',
+    // as in the original: the hill grows quickly at first, while the whole edge rises slowly, then faster
+    '  float g = clamp(p / 0.5, 0.0, 1.0); float grow = 1.0 - (1.0 - g) * (1.0 - g);',
     '  float rise = p * p * (3.0 - 2.0 * p); rise = pow(rise, 1.35);',
-    // a whole arch of light: its top sits just under "Projects", both feet stand inside the picture at the
-    // bottom, so it is never cut at the sides; while you scroll it grows taller (its feet stay in the picture)
-    // and at the end the whole thing fades away
     '  float aspect = uRes.x / uRes.y;',
-    '  vec2 q = vec2((uv.x - 0.5) * aspect, uv.y + 0.1);',
-    '  vec2 r = vec2(0.43 * aspect * mix(1.0, 1.1, rise), 0.98 * mix(1.0, 2.0, rise));',
-    '  float d = length(q / r);',
-    '  float t = clamp((1.0 - d) / 0.3, 0.0, 1.0); t = t * t * (3.0 - 2.0 * t);',
-    '  float glow = sin(3.14159 * clamp(t / 0.8, 0.0, 1.0));',
-    // outside the curve: a light veil (about 20%) over the picture, turning into page black at the very top,
-    // so the edge under "Projects" has no line; the curve glows; inside it the picture is clear
-    '  float veil = mix(uVeil, 1.0, smoothstep(0.72, 1.0, uv.y) * uTop);',
-    '  float alpha = (veil + (0.78 - veil) * glow) * (1.0 - smoothstep(0.55, 0.9, t));',
-    '  vec3 col = ramp(min(t / 0.85, 1.0));',
+    '  float w = uWidth * clamp(1.6 / aspect, 1.0, 1.9);',
+    '  float a = (uv.x - 0.5) / max(w, 0.01); float bell = exp(-a * a);',
+    '  float edge = rise * (1.0 + uBand + 0.02) + uAmp * grow * bell;',
+    '  float t = clamp((edge - uv.y) / uBand, 0.0, 1.0); t = t * t * (3.0 - 2.0 * t);',
+    // above the hill: page black, the same black as the "Projects" header, so there is no line;
+    // the hill's edge is a soft band of colour; inside the hill the picture is clear
+    '  vec3 col = uGlow > 0.5 ? ramp(min(t / 0.8, 1.0)) : uCol[0];',
+    '  float alpha = uGlow > 0.5 ? 1.0 - smoothstep(0.55, 1.0, t) : 1.0 - t;',
     '  col += (hash(gl_FragCoord.xy + fract(uP * 97.0)) - 0.5) * (uGrain / 255.0);',
-    '  alpha *= 1.0 - smoothstep(0.6, 1.0, p);',
     '  vec4 o = vec4(col * alpha, alpha);',
-    // a thin feather on the very top edge while it is on screen
-    '  float topF = smoothstep(0.96, 1.0, uv.y) * uTop;',
-    '  o = vec4(o.rgb * (1.0 - topF) + uCol[0] * topF, o.a * (1.0 - topF) + topF);',
-    '  gl_FragColor = o;',
+    // while the hero is still arriving, its top edge stays page black so it never shows a line under "Projects"
+    '  float topF = smoothstep(0.7, 1.0, uv.y) * uTop;',
+    '  gl_FragColor = vec4(o.rgb * (1.0 - topF) + uCol[0] * topF, o.a * (1.0 - topF) + topF);',
     '}'
   ].join('\n');
 
@@ -81,7 +75,7 @@
     var loc = gl.getAttribLocation(prog, 'aPos');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var u = {};
-    ['uRes', 'uP', 'uCol', 'uCount', 'uGrain', 'uVeil', 'uTop'].forEach(function (n) { u[n] = gl.getUniformLocation(prog, n); });
+    ['uRes', 'uP', 'uCol', 'uCount', 'uGrain', 'uAmp', 'uWidth', 'uBand', 'uGlow', 'uTop'].forEach(function (n) { u[n] = gl.getUniformLocation(prog, n); });
     return { gl: gl, u: u };
   }
 
@@ -117,17 +111,16 @@
     c.viewport(0, 0, w, h);
     c.uniform2f(u.uRes, w, h); c.uniform1f(u.uP, shown);
     c.uniform3fv(u.uCol, colors); c.uniform1f(u.uCount, list.length);
-    c.uniform1f(u.uGrain, 4); c.uniform1f(u.uVeil, 0.2);
-    // the top edge only needs hiding while it is on screen under "Projects"; once pinned, let it go
-    var edge = clamp01(s.track.getBoundingClientRect().top / (0.1 * innerHeight));
-    c.uniform1f(u.uTop, edge);
+    c.uniform1f(u.uGrain, 4);
+    c.uniform1f(u.uAmp, SHAPE[0]); c.uniform1f(u.uWidth, SHAPE[1]); c.uniform1f(u.uBand, SHAPE[2]); c.uniform1f(u.uGlow, SHAPE[3]);
+    c.uniform1f(u.uTop, clamp01(s.track.getBoundingClientRect().top / (0.2 * innerHeight)));
     c.clearColor(0, 0, 0, 0); c.clear(c.COLOR_BUFFER_BIT);
     c.drawArrays(c.TRIANGLES, 0, 3);
   }
-  // 0 while the hero's top is still below 85% of the screen; 1 once it has been pinned for 20% of a screen
+  // 0 while the hero's top is still below 90% of the screen; 1 once it has been pinned for 20% of a screen
   function read() {
     var top = S.track.getBoundingClientRect().top, vh = innerHeight;
-    target = clamp01((0.85 * vh - top) / (1.05 * vh));
+    target = clamp01((0.9 * vh - top) / (1.1 * vh));
   }
   function tick() {
     raf = 0;
