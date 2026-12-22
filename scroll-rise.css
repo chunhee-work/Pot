@@ -1,0 +1,4 @@
+/* Scroll gradient reveal over the first project hero (scroll-rise.js): the stage arrives as plain page black,
+   then a soft glowing hill rises and the Land of Hope picture shows through inside it. */
+.sr-cv{position:absolute;inset:0;z-index:6;display:block;width:100%;height:100%;pointer-events:none}
+html[data-sr="0"] .sr-cv,html:not([data-pc="c"]) .sr-cv{display:none}
