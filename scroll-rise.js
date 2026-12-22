@@ -49,7 +49,8 @@
     '  float alpha = uGlow > 0.5 ? 1.0 - smoothstep(0.55, 1.0, t) : 1.0 - t;',
     '  col += (hash(gl_FragCoord.xy + fract(uP * 97.0)) - 0.5) * (uGrain / 255.0);',
     '  vec4 o = vec4(col * alpha, alpha);',
-    // while the hero is still arriving, its top edge stays page black so it never shows a line under "Projects"
+    // the hero's top edge stays fully page black until it has reached the top of the screen (only then does it
+    // let go), so neither the picture nor the glow is ever cut by a line under "Projects"
     '  float topF = smoothstep(0.7, 1.0, uv.y) * uTop;',
     '  gl_FragColor = vec4(o.rgb * (1.0 - topF) + uCol[0] * topF, o.a * (1.0 - topF) + topF);',
     '}'
@@ -113,7 +114,7 @@
     c.uniform3fv(u.uCol, colors); c.uniform1f(u.uCount, list.length);
     c.uniform1f(u.uGrain, 4);
     c.uniform1f(u.uAmp, SHAPE[0]); c.uniform1f(u.uWidth, SHAPE[1]); c.uniform1f(u.uBand, SHAPE[2]); c.uniform1f(u.uGlow, SHAPE[3]);
-    c.uniform1f(u.uTop, clamp01(s.track.getBoundingClientRect().top / (0.2 * innerHeight)));
+    c.uniform1f(u.uTop, clamp01(1 + s.track.getBoundingClientRect().top / (0.18 * innerHeight)));
     c.clearColor(0, 0, 0, 0); c.clear(c.COLOR_BUFFER_BIT);
     c.drawArrays(c.TRIANGLES, 0, 3);
   }
