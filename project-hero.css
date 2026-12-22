@@ -168,8 +168,8 @@ html[data-pc="c"]:not([data-pt="0"]) .ph-track{height:calc(100vh + 3200px)}
 @media (max-width:767px){html[data-pc="c"]:not([data-pt="0"]) .ph-track{height:calc(100vh + 2600px)}}
 /* d — the reference film (Chun Hee 2026-12-18): a WebGL canvas draws the pictures; the words read like a terminal */
 .ph-crt{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
-html[data-pc="c"][data-pt="d"] .ph-track{height:calc(100vh + 5200px)}
-@media (max-width:767px){html[data-pc="c"][data-pt="d"] .ph-track{height:calc(100vh + 4200px)}}
+html[data-pc="c"][data-pt="d"] .ph-track{height:calc(100vh + 4600px)}
+@media (max-width:767px){html[data-pc="c"][data-pt="d"] .ph-track{height:calc(100vh + 3750px)}}
 html.crt-on[data-pt="d"] .ph-stage{background:#070707}
 html.crt-on[data-pt="d"] .ph-it{background:transparent;z-index:1}
 html.crt-on[data-pt="d"] .ph-vis{opacity:0}

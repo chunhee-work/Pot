@@ -6,6 +6,8 @@
    No WebGL or reduced motion: the page keeps the plain cross-fade. Exposes window.__crtK (which project
    is showing) for project-hero.js. */
 (function () {
+  /* the page runtime runs this file a second time when it mounts: keep one copy */
+  if (window.__crtOnce) return; window.__crtOnce = true;
   var d = document.documentElement;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var T = .8, H = 1;                       /* stretch of scroll for a hand-over and for a hold, in project units */
@@ -90,8 +92,8 @@
   }
   /* where a project is on the film: hold (full screen, camera pushing in) or hand-over to the next */
   function at(x, n) {
-    if (x < T) return { k: 0, list: [{ i: 0, role: 'in', q: x / T }] };
-    var y = x - T, i = Math.floor(y / (H + T)), r = y - i * (H + T);
+    /* the first project is already full screen: the glowing hill of scroll-rise.js opens onto its picture */
+    var y = x, i = Math.floor(y / (H + T)), r = y - i * (H + T);
     if (i >= n - 1) return { k: n - 1, list: [{ i: n - 1, role: 'hold', h: Math.min(1, (y - (n - 1) * (H + T)) / H) }] };
     if (r < H) return { k: i, list: [{ i: i, role: 'hold', h: r / H }] };
     var q = (r - H) / T;
@@ -148,7 +150,7 @@
     var y = scrollY, dt = Math.max(8, now - (frame.t || now - 16)); frame.t = now; vel = lerp(vel, (y - lastY) / dt * 16, .2); lastY = y;
     var its = [].slice.call(document.querySelectorAll('.ph-it')), n = its.length; if (!n) return;
     var rr = track.getBoundingClientRect(), span = track.offsetHeight - innerHeight, f = span > 0 ? Math.min(1, Math.max(0, -rr.top / span)) : 0;
-    var total = T + n * H + (n - 1) * T, x = f * total, A = at(x, n);
+    var total = n * H + (n - 1) * T, x = f * total, A = at(x, n);
     window.__crtK = A.k;
     var sr = stage.getBoundingClientRect(), W = sr.width, Hh = sr.height, dpr = Math.min(devicePixelRatio || 1, 1.5);
     if (sr.bottom < 0 || sr.top > innerHeight) return;
