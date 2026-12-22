@@ -11,7 +11,7 @@
   var d = document.documentElement;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var T = .8, H = 1;                       /* stretch of scroll for a hand-over and for a hold, in project units */
-  function on() { return d.getAttribute('data-pc') === 'c' && d.getAttribute('data-pt') === 'd'; }
+  function on() { return d.getAttribute('data-pc') === 'c' && d.getAttribute('data-pt') === 'd' && d.getAttribute('data-view') === 'home'; }
   function sm(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
 
@@ -54,6 +54,8 @@
     stage.insertBefore(cv, stage.firstChild);
     gl = cv.getContext('webgl', { premultipliedAlpha: true, antialias: true, alpha: false });
     if (!gl) { d.setAttribute('data-pt', 'b'); return false; }
+    /* the browser dropped the drawing surface (memory, sleep): fall back to the plain hand-over, never a black stage */
+    cv.addEventListener('webglcontextlost', function () { ok = false; this.remove(); d.setAttribute('data-pt', 'b'); });
     function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
     try { pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); }
     catch (e) { console.warn('crt', e); d.setAttribute('data-pt', 'b'); cv.remove(); return false; }
@@ -165,8 +167,8 @@
       /* the words show while the project fills the screen */
       var bd = it.querySelector('.ph-body'), st = vis[i], op = 0;
       if (st) op = st.role === 'hold' ? 1 : st.role === 'in' ? sm((st.q - .82) / .18) : 1 - sm(st.q / .14);
-      var css = 'opacity:' + op.toFixed(3);
-      if (bd && bd.style.cssText !== css) bd.style.cssText = css;
+      var css = 'opacity: ' + op.toFixed(3) + '; visibility: ' + (op > .02 ? 'visible' : 'hidden') + ';';   /* unseen words must not take a click */
+      if (bd && bd.__css !== css) { bd.__css = css; bd.style.cssText = css; }
       if (op > .5 && shown !== i) { shown = i; scramble(it.querySelector('.ph-t')); scramble(it.querySelector('.ph-s')); }
     });
     if (!A.list.some(function (s) { return s.i === shown; }) ) shown = -1;

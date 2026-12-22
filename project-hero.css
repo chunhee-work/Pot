@@ -189,3 +189,5 @@ html.crt-on[data-pt="d"] .ph-it{transition:none}
 /* the words sit low in d: the fade into Skills stays below them, so the last project's words keep full strength */
 html.crt-on[data-pt="d"] #skills.sk::before{top:calc(-1 * clamp(40px,7vh,84px));height:clamp(40px,7vh,84px)}
 @media (max-width:767px){html.crt-on[data-pt="d"] #skills.sk::before{top:-44px;height:44px}}
+/* phone on its side or a short window: the stage is as tall as the screen, so the low words stay in view */
+html.crt-on[data-pt="d"] .ph-stage{min-height:0}
