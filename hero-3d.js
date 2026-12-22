@@ -12,7 +12,7 @@
   var DIR = 'assets/hero3d/';
   var F = {
     glb: 'name-d9d33eb5e9.glb',
-    b: { d: ['studio-d-6d8e89876b', 'studio-d-6d8e89876b-still'], p: ['studio-p-e081037d0f', 'studio-p-e081037d0f-still'] },
+    b: { d: ['studio-d-6d8e89876b', 'studio-d-6d8e89876b-still'], p: ['studio-p-7182964516', 'studio-p-7182964516-still'] },
     c: { d: ['silk-d-c520da44ae', 'silk-d-c520da44ae-still', 'silk-d-c520da44ae-end'], p: ['silk-p-dda10637ae', 'silk-p-dda10637ae-still', 'silk-p-dda10637ae-end'] }
   };
   var BUNDLE = 'assets/gameui/three-ec08179080.js';
