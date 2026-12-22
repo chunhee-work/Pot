@@ -1,0 +1,34 @@
+/* Home hero in 3D: hero-3d.js picks the look (?h3=a|b|c, 0 = the flat name).
+   Everything is sized in em of the name itself, so the 3D name lands exactly where the type was. */
+.h3{position:absolute;left:50%;top:50%;display:block;pointer-events:none;z-index:0;translate:-50% calc(-50% + var(--hp) * 45vh)}
+.h3 canvas,.h3 video,.h3 img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hx-name>.hx-w{position:relative;z-index:1}
+.hx-name>.hx-pill{z-index:2}
+html.h3-on .hx-name>.hx-w{opacity:0!important;animation:none}
+/* hold the flat name back for a moment so it does not flash before the 3D one; CSS alone brings it back */
+html.h3-wait .hx-name>.hx-w{animation:h3wait .2s 1.4s both}
+@keyframes h3wait{from{opacity:0}to{opacity:1}}
+/* a: real letters, drawn live */
+html[data-h3="a"] .h3{width:3.7em;height:3em;opacity:0;transition:opacity .35s}
+html[data-h3="a"].h3-on .h3{opacity:1}
+/* b, c: rendered in Blender */
+html[data-h3="b"] .h3{width:8.53em;height:5.33em}
+html[data-h3="c"] .h3{width:8.58em;height:5.365em}
+html[data-h3="b"] .h3,html[data-h3="c"] .h3{
+  --top:transparent max(0px,50% - 50vh + 76px),#000 max(20%,50% - 50vh + 190px); /* the silk fades out below the header line */
+  -webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,var(--top),#000 84%,transparent);-webkit-mask-composite:source-in;
+  mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,var(--top),#000 84%,transparent);mask-composite:intersect}
+.h3 video{opacity:0}
+.h3 video.on{opacity:1}
+.h3 img.h3-end{opacity:0;transition:opacity .5s}
+.h3 img.h3-end.on{opacity:1}
+html[data-h3="b"] .h3{--top:transparent,#000 16%} /* nothing hangs above the name here, so never fade the letters, even on a short screen */
+/* c: the portrait arrives once the silk has cleared the middle */
+html.h3-veil .hx-name>.hx-pill{opacity:0}
+html[data-h3="c"] .hx-name>.hx-pill{transition:opacity .6s ease-out,transform .5s cubic-bezier(.4,0,.2,1)}
+@media (max-width:640px){
+  html[data-h3="b"] .h3{width:3.77em;height:8.17em}
+  html[data-h3="c"] .h3{width:3.77em;height:8.16em;--top:transparent 17%,#000 35%}
+  html[data-h3="b"] .h3,html[data-h3="c"] .h3{-webkit-mask:linear-gradient(180deg,var(--top),#000 88%,transparent);mask:linear-gradient(180deg,var(--top),#000 88%,transparent)}
+}
+@media (prefers-reduced-motion:reduce){.h3{translate:-50% -50%}}
