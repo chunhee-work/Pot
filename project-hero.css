@@ -146,3 +146,48 @@ html[data-pc="b"] .ph-it .ph-shade,html[data-pc="c"] .ph-it .ph-shade{background
   html:not([data-pcs="0"]) .ph-vis,.ph-vis{top:0;height:100%;-webkit-mask-image:none;mask-image:none}
   html:not([data-pcs="0"]) .ph-it .ph-shade{background:linear-gradient(0deg,rgba(10,10,10,.92) 0%,rgba(10,10,10,.7) 22%,rgba(10,10,10,.2) 42%,rgba(10,10,10,0) 56%),linear-gradient(180deg,rgba(10,10,10,.55) 0%,rgba(10,10,10,0) 16%)}
 }
+/* ?pt= pictures that keep moving while you scroll (Chun Hee 2026-12-18). Positions come from project-hero.js;
+   the words still fade in and out with the hero that is showing. 0 = the old cross-fade. */
+html[data-pc="c"]:not([data-pt="0"]) .ph-stage{background:#070707;perspective:1400px;perspective-origin:50% 50%}
+html[data-pc="c"]:not([data-pt="0"]) .ph-it{transform-origin:50% 50%;will-change:transform;backface-visibility:hidden}
+html[data-pc="c"]:not([data-pt="0"]) .ph-vis{will-change:transform;transform-origin:50% 50%}
+html[data-pc="c"]:not([data-pt="0"]) .ph-it.is-near{box-shadow:0 0 0 1px rgba(241,239,233,.14),0 50px 140px rgba(0,0,0,.7)}
+/* a — a curved-glass sheen on the screens while they travel */
+html[data-pc="c"][data-pt="a"] .ph-it.is-near::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(120% 80% at 50% -10%,rgba(255,255,255,.16),rgba(255,255,255,0) 55%),radial-gradient(140% 120% at 50% 50%,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+/* b — light streaks rushing past while you fly into the next world */
+.ph-fly{display:none}
+html[data-pc="c"][data-pt="b"] .ph-fly{display:block;position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 2.2deg,rgba(255,255,255,.22) 2.4deg,rgba(255,255,255,0) 2.7deg 5.1deg);
+  -webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 18%,#000 62%);mask-image:radial-gradient(circle at 50% 50%,transparent 18%,#000 62%)}
+/* c — the dark gallery: a floor glow and the panels' reflections on it */
+html[data-pc="c"][data-pt="c"] .ph-stage{background:radial-gradient(90% 50% at 50% 78%,#1b1a18 0%,#0a0a0a 60%,#050505 100%)}
+html[data-pc="c"][data-pt="c"] .ph-it.is-mid{-webkit-box-reflect:below 14px linear-gradient(transparent 68%,rgba(255,255,255,.22))}
+@media (max-width:767px){html[data-pc="c"]:not([data-pt="0"]) .ph-stage{perspective:900px}}
+html[data-pc="c"]:not([data-pt="0"]) .ph-track{height:calc(100vh + 3200px)}
+@media (max-width:767px){html[data-pc="c"]:not([data-pt="0"]) .ph-track{height:calc(100vh + 2600px)}}
+/* d — the reference film (Chun Hee 2026-12-18): a WebGL canvas draws the pictures; the words read like a terminal */
+.ph-crt{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
+html[data-pc="c"][data-pt="d"] .ph-track{height:calc(100vh + 4600px)}
+@media (max-width:767px){html[data-pc="c"][data-pt="d"] .ph-track{height:calc(100vh + 3750px)}}
+html.crt-on[data-pt="d"] .ph-stage{background:#070707}
+html.crt-on[data-pt="d"] .ph-it{background:transparent;z-index:1}
+html.crt-on[data-pt="d"] .ph-vis{opacity:0}
+html.crt-on[data-pt="d"] .ph-it .ph-shade{background:linear-gradient(90deg,rgba(7,7,7,.55) 0%,rgba(7,7,7,.2) 34%,rgba(7,7,7,0) 52%),linear-gradient(0deg,rgba(7,7,7,.7) 0%,rgba(7,7,7,0) 30%)}
+html.crt-on[data-pt="d"] .ph-it{align-items:flex-end}
+html.crt-on[data-pt="d"] .ph-body{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;padding-bottom:clamp(40px,7vh,84px);border-left:2px solid rgba(241,239,233,.7);margin-left:var(--pad);padding-left:16px;padding-top:4px;padding-right:0}
+html.crt-on[data-pt="d"] .ph-t{font-family:inherit;font-size:clamp(20px,1.9vw,28px);font-weight:600;letter-spacing:.04em;text-transform:uppercase;line-height:1.15;margin:0}
+html.crt-on[data-pt="d"] .ph-s{font-family:inherit;font-size:clamp(12.5px,1vw,14px);letter-spacing:.06em;text-transform:uppercase;line-height:1.6;margin-top:10px;color:#e4e1d9;max-width:40ch}
+html.crt-on[data-pt="d"] .ph-act{margin-top:16px}
+html.crt-on[data-pt="d"] .ph-play{background:none;color:#f1efe9;height:auto;padding:4px 0;border-radius:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;gap:6px}
+html.crt-on[data-pt="d"] .ph-play svg{display:none}
+html.crt-on[data-pt="d"] .ph-play::before{content:">"}
+html.crt-on[data-pt="d"] .ph-play:hover{background:none;color:#fff;transform:translateX(4px)}
+html.crt-on[data-pt="d"] .ph-steps{top:auto;bottom:clamp(40px,7vh,84px);transform:none}
+@media (max-width:767px){html.crt-on[data-pt="d"] .ph-body{margin-left:20px;padding-bottom:44px}html.crt-on[data-pt="d"] .ph-steps{top:84px;bottom:auto}}
+html.crt-on[data-pt="d"] .ph-it{transition:none}
+/* the words sit low in d: the fade into Skills stays below them, so the last project's words keep full strength */
+html.crt-on[data-pt="d"] #skills.sk::before{top:calc(-1 * clamp(40px,7vh,84px));height:clamp(40px,7vh,84px)}
+@media (max-width:767px){html.crt-on[data-pt="d"] #skills.sk::before{top:-44px;height:44px}}
+/* phone on its side or a short window: the stage is as tall as the screen, so the low words stay in view */
+html.crt-on[data-pt="d"] .ph-stage{min-height:0}
