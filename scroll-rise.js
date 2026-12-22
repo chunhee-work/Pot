@@ -8,6 +8,8 @@
    Only with the scroll-driven project heroes (?pc=c, the default). The page runtime may re-render the
    section, so the canvas is put back when it goes missing. */
 (function () {
+  // the page runtime runs this file a second time when it mounts: keep one copy, just let it redraw
+  if (window.__srKick) { window.__srKick(); return; }
   var MAX = 8, BLACK = '#0a0a0a';
   var LOOKS = {
     a: ['#2a1a0c', '#8a5520', '#e0a14e', '#f6d79a', '#c98a3c']
@@ -52,7 +54,8 @@
     // the hero's top edge stays fully page black until it has reached the top of the screen (only then does it
     // let go), so neither the picture nor the glow is ever cut by a line under "Projects"
     '  float topF = smoothstep(0.7, 1.0, uv.y) * uTop;',
-    '  gl_FragColor = vec4(o.rgb * (1.0 - topF) + uCol[0] * topF, o.a * (1.0 - topF) + topF);',
+    '  o = vec4(o.rgb * (1.0 - topF) + uCol[0] * topF, o.a * (1.0 - topF) + topF);',
+    '  gl_FragColor = o + o * (1.0 - o.a);', // laid twice, for a fuller glow and a deeper black at the edge
     '}'
   ].join('\n');
 
@@ -133,6 +136,7 @@
     if (shown !== target) raf = requestAnimationFrame(tick);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+  window.__srKick = kick;
   var tries = 0;
   function start() {
     if (!ok()) { if (on() && ++tries < 25) setTimeout(start, 400); return; }
