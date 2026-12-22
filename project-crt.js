@@ -1,0 +1,178 @@
+/* ?pt=d — the Projects heroes as one continuous film (Chun Hee 2026-12-18, "exactly the same as the video";
+   round 3 "no tv blue": no TV frame, bulge, scan lines, blur or glitch — clean rounded screens only).
+   Each project arrives as a curved, glass-fronted screen rising from below, opens up to fill the screen,
+   then the camera keeps pushing into it as you scroll; leaving, it folds back into a screen
+   and drifts off the top while the next one rises. Drawn with WebGL on the projects' own videos.
+   No WebGL or reduced motion: the page keeps the plain cross-fade. Exposes window.__crtK (which project
+   is showing) for project-hero.js. */
+(function () {
+  /* the page runtime runs this file a second time when it mounts: keep one copy */
+  if (window.__crtOnce) return; window.__crtOnce = true;
+  var d = document.documentElement;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var T = .8, H = 1;                       /* stretch of scroll for a hand-over and for a hold, in project units */
+  function on() { return d.getAttribute('data-pc') === 'c' && d.getAttribute('data-pt') === 'd' && d.getAttribute('data-view') === 'home'; }
+  function sm(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  var VS = 'attribute vec2 aUv;uniform vec2 uRes,uC,uSize;uniform float uTilt,uBulge,uF,uBow;varying vec2 vUv;' +
+    'void main(){vUv=aUv;vec2 n=aUv*2.-1.;vec2 p=(aUv-.5)*uSize*vec2(1.+uBow*(1.-n.y*n.y),1.+uBow*(1.-n.x*n.x));float z=uBulge*(1.-n.x*n.x)*(1.-n.y*n.y);' +
+    'float c=cos(uTilt),s=sin(uTilt);vec3 q=vec3(p.x,p.y*c-z*s,p.y*s+z*c);q.xy+=uC;' +
+    'float w=uF/max(uF-q.z,1.);gl_Position=vec4(q.xy*w/(uRes*.5),0.,1.);}';
+  var FS = 'precision highp float;varying vec2 vUv;uniform sampler2D uTex,uMark;uniform vec2 uTexSize,uSize,uPos,uCropC;' +
+    'uniform float uZoom,uBarrel,uCA,uGlitch,uTime,uBezel,uRadius,uBlur,uAlpha,uCrop,uMarkOn,uMarkTurn,uDim;uniform vec4 uMarkR;' +
+    'float h1(float n){return fract(sin(n)*43758.5453);}' +
+    'vec2 cov(vec2 uv){float qa=uSize.x/uSize.y,ta=uTexSize.x/uTexSize.y;vec2 sc=qa>ta?vec2(1.,ta/qa):vec2(qa/ta,1.);' +
+    'vec2 t=(1.-sc)*uPos+uv*sc;return (t-uCropC)/uCrop+uCropC;}' +
+    'vec3 pic(vec2 uv){vec2 d=uv-.5;float r2=dot(d,d);vec3 c=vec3(0.);' +
+    'int taps=uBlur>.001?5:1;' +
+    'for(int i=0;i<5;i++){if(i>=taps)break;float k=1.-uBlur*float(i)/4.;vec2 b=d*k;' +
+    'vec2 ur=.5+b*(1.+(uBarrel+uCA)*(r2-.5)),ug=.5+b*(1.+uBarrel*(r2-.5)),ub=.5+b*(1.+(uBarrel-uCA)*(r2-.5));' +
+    'c+=vec3(texture2D(uTex,cov(ur)).r,texture2D(uTex,cov(ug)).g,texture2D(uTex,cov(ub)).b);}' +
+    'c/=float(taps);' +
+    /* the oeru mark sits in the sky over the city and turns, as on the plain hero */
+    'if(uMarkOn>.5){vec2 m=(uv-uMarkR.xy)/uMarkR.zw;m.x=(m.x-.5)/max(uMarkTurn,.05)+.5;' +
+    'if(m.x>0.&&m.x<1.&&m.y>0.&&m.y<1.){vec4 k=texture2D(uMark,m);c=mix(c,k.rgb/max(k.a,.001),k.a*.92);}}' +
+    'return c;}' +
+    'void main(){vec2 uv=vUv;' +
+    'float tt=floor(uTime*18.);float row=floor(uv.y*46.+h1(tt)*7.);' +
+    'float g=uGlitch*step(.5,h1(row*1.73+tt));uv.x+=(h1(row+tt*3.1)-.5)*.22*g;' +
+    'if(uGlitch>.35){uv.x=mix(uv.x,floor(uv.x*24.)/24.,step(.82,h1(row*.37+tt)));}' +
+    'vec2 z=(uv-.5)/uZoom+.5;vec3 c=pic(z);' +
+    'if(uGlitch>.02){c.r=mix(c.r,pic(z+vec2(.012*uGlitch,0.)).r,uGlitch);c.b=mix(c.b,pic(z-vec2(.012*uGlitch,0.)).b,uGlitch);}' +
+    'vec2 pp=(vUv-.5)*uSize;vec2 q=abs(pp)-(uSize*.5-uRadius);float dist=length(max(q,0.))+min(max(q.x,q.y),0.)-uRadius;' +
+    'float mask=1.-smoothstep(-1.,1.,dist);' +
+    'float scr=smoothstep(-uBezel-1.5,-uBezel+1.5,-dist);' +
+    'vec2 vn=vUv*2.-1.;float vig=1.-.28*dot(vn,vn)*step(.5,uBezel);' +
+    'c*=vig;' +
+    'vec3 bez=vec3(.035)+.06*smoothstep(-uBezel,-uBezel*.2,-dist)*(.6+.4*vUv.y);' +
+    'c=mix(bez,c,scr);c*=uDim;gl_FragColor=vec4(c*mask*uAlpha,mask*uAlpha);}';
+
+  var cv, gl, pr, buf, nIdx, U = {}, tex = [], markTex = null, srcs = [], vel = 0, lastY = scrollY, t0 = performance.now(), ok = false, shown = -1;
+  function setup(stage) {
+    cv = document.createElement('canvas'); cv.className = 'ph-crt'; cv.setAttribute('aria-hidden', 'true');
+    stage.insertBefore(cv, stage.firstChild);
+    gl = cv.getContext('webgl', { premultipliedAlpha: true, antialias: true, alpha: false });
+    if (!gl) { d.setAttribute('data-pt', 'b'); return false; }
+    /* the browser dropped the drawing surface (memory, sleep): fall back to the plain hand-over, never a black stage */
+    cv.addEventListener('webglcontextlost', function () { ok = false; this.remove(); d.setAttribute('data-pt', 'b'); });
+    function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+    try { pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); }
+    catch (e) { console.warn('crt', e); d.setAttribute('data-pt', 'b'); cv.remove(); return false; }
+    gl.useProgram(pr);
+    var N = 40, v = [], ix = [];
+    for (var j = 0; j <= N; j++) for (var i = 0; i <= N; i++) v.push(i / N, j / N);
+    for (j = 0; j < N; j++) for (i = 0; i < N; i++) { var a = j * (N + 1) + i; ix.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
+    buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    var ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); nIdx = ix.length;
+    var loc = gl.getAttribLocation(pr, 'aUv'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    ['uBow', 'uRes', 'uC', 'uSize', 'uTilt', 'uBulge', 'uF', 'uTex', 'uMark', 'uTexSize', 'uPos', 'uCropC', 'uZoom', 'uBarrel', 'uCA', 'uGlitch', 'uTime', 'uBezel', 'uRadius', 'uBlur', 'uAlpha', 'uCrop', 'uMarkOn', 'uMarkTurn', 'uMarkR', 'uDim'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    return true;
+  }
+  function mkTex() { var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([7, 7, 7, 255])); return t; }
+  function pos(css) { var p = (css || '50% 50%').split(' ').map(function (x) { return parseFloat(x) / 100; }); return [isNaN(p[0]) ? .5 : p[0], 1 - (isNaN(p[1]) ? .5 : p[1])]; }
+  function source(i, it) {
+    var s = srcs[i]; if (s) return s;
+    var vid = it.querySelector('video'), img = new Image();
+    s = srcs[i] = { it: it, vid: vid, img: img, ready: false, w: 16, h: 9, pos: pos(vid && vid.style.objectPosition), crop: it.querySelector('.ph-vis-tcg') ? 1.16 : 1, cropC: [.5, .55] };
+    img.onload = function () { s.ready = true; s.w = img.naturalWidth; s.h = img.naturalHeight; s.dirty = true; };
+    if (vid && vid.getAttribute('data-poster')) img.src = vid.getAttribute('data-poster');
+    tex[i] = mkTex();
+    if (it.querySelector('.ph-oeru-mark') && !markTex) {
+      var m = new Image(); markTex = mkTex();
+      m.onload = function () { gl.bindTexture(gl.TEXTURE_2D, markTex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); };
+      m.src = it.querySelector('.ph-oeru-mark').getAttribute('src');
+    }
+    return s;
+  }
+  function upload(i) {
+    var s = srcs[i], v = s.vid; gl.bindTexture(gl.TEXTURE_2D, tex[i]);
+    if (v && v.readyState >= 2 && v.videoWidth && !v.paused && v.currentTime > 0) { s.w = v.videoWidth; s.h = v.videoHeight; try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); } catch (e) {} s.dirty = false; s.live = true; }
+    else if (s.ready && s.dirty) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s.img); s.dirty = false; }
+  }
+  /* where a project is on the film: hold (full screen, camera pushing in) or hand-over to the next */
+  function at(x, n) {
+    /* the first project is already full screen: the glowing hill of scroll-rise.js opens onto its picture */
+    var y = x, i = Math.floor(y / (H + T)), r = y - i * (H + T);
+    if (i >= n - 1) return { k: n - 1, list: [{ i: n - 1, role: 'hold', h: Math.min(1, (y - (n - 1) * (H + T)) / H) }] };
+    if (r < H) return { k: i, list: [{ i: i, role: 'hold', h: r / H }] };
+    var q = (r - H) / T;
+    return { k: q < .5 ? i : i + 1, list: [{ i: i, role: 'out', q: q }, { i: i + 1, role: 'in', q: q }] };
+  }
+  function draw(W, Hh, now, st, s) {
+    var mob = W < 768, cs = mob ? .74 : .5, cw = W * cs, ch = Hh * cs, off = Hh / 2 + ch / 2 + 60;
+    var o = { bow: 0, x: 0, y: 0, w: W, h: Hh, tilt: 0, bulge: 0, zoom: 1, bezel: 0, rad: 0, glitch: 0, blur: 0, dim: 1, barrel: 0 };
+    function card(e) { o.w = lerp(cw, W, e); o.h = lerp(ch, Hh, e); o.rad = lerp(mob ? 16 : 20, 0, e); }
+    var push = 1.22;
+    if (st.role === 'hold') { o.zoom = 1 + (push - 1) * st.h; }
+    else if (st.role === 'in') {
+      var q = st.q, a = sm(q / .55), b = sm((q - .55) / .45);
+      card(b); o.y = -(1 - a) * off; o.tilt = -(1 - a) * .7; 
+      o.dim = .55 + .45 * a;
+    } else {
+      var q2 = st.q, a2 = sm(q2 / .45), b2 = sm((q2 - .45) / .55);
+      card(1 - a2); o.zoom = push; o.y = b2 * off; o.tilt = b2 * .6;  o.dim = 1 - .45 * b2;
+    }
+    o.zoom = Math.max(1, o.zoom);
+    var dpr = Math.min(devicePixelRatio || 1, 1.5);
+    gl.uniform2f(U.uRes, W, Hh); gl.uniform2f(U.uC, o.x, o.y); gl.uniform2f(U.uSize, o.w, o.h);
+    gl.uniform1f(U.uBow, o.bow); gl.uniform1f(U.uTilt, o.tilt); gl.uniform1f(U.uBulge, o.bulge); gl.uniform1f(U.uF, Math.max(W, Hh) * 1.4);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[st.i]); gl.uniform1i(U.uTex, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, markTex || tex[st.i]); gl.uniform1i(U.uMark, 1);
+    gl.uniform2f(U.uTexSize, s.w, s.h); gl.uniform2f(U.uPos, s.pos[0], s.pos[1]); gl.uniform1f(U.uCrop, s.crop); gl.uniform2f(U.uCropC, s.cropC[0], s.cropC[1]);
+    gl.uniform1f(U.uZoom, o.zoom); gl.uniform1f(U.uBarrel, o.barrel); gl.uniform1f(U.uCA, 0);
+    gl.uniform1f(U.uGlitch, o.glitch); gl.uniform1f(U.uTime, (now - t0) / 1000); gl.uniform1f(U.uBezel, o.bezel); gl.uniform1f(U.uRadius, o.rad);
+    gl.uniform1f(U.uBlur, o.blur); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uDim, o.dim);
+    var mk = !!markTex && !!s.it.querySelector('.ph-oeru-mark'), mw = mob ? .58 : Math.min(.3, 380 / W), mh = mw * W / Hh;
+    gl.uniform1f(U.uMarkOn, mk ? 1 : 0); gl.uniform1f(U.uMarkTurn, Math.cos(Math.sin((now - t0) / 1000 * Math.PI / 5) * 24 * Math.PI / 180));
+    gl.uniform4f(U.uMarkR, mob ? .5 - mw / 2 : .5, 1 - (mob ? .12 : .09) - mh, mw, mh);
+    gl.drawElements(gl.TRIANGLES, nIdx, gl.UNSIGNED_SHORT, 0);
+  }
+  /* the words type themselves in, the way a terminal prints */
+  var GL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*/<>+=';
+  function scramble(el) {
+    if (!el) return; var full = el.getAttribute('data-full'); if (full == null) { full = el.textContent; el.setAttribute('data-full', full); }
+    var s = performance.now(), D = 700;
+    (function f(n) {
+      var k = Math.min(1, (n - s) / D), shown = Math.floor(full.length * k), out = '';
+      for (var i = 0; i < full.length; i++) out += i < shown || full[i] === ' ' ? full[i] : GL[(Math.random() * GL.length) | 0];
+      el.textContent = out; if (k < 1) requestAnimationFrame(f);
+    })(s);
+  }
+  var wasOn = false;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var stage = document.querySelector('.ph-stage'), track = document.querySelector('[data-ph-track]');
+    if (!on() || !stage || !track) { if (wasOn) { d.classList.remove('crt-on'); window.__crtK = undefined; } wasOn = false; return; }
+    if (!cv || !stage.contains(cv)) { if (!setup(stage)) return; srcs = []; tex = []; markTex = null; ok = true; }
+    if (!ok) return;
+    if (!wasOn) d.classList.add('crt-on'); wasOn = true;
+    var y = scrollY, dt = Math.max(8, now - (frame.t || now - 16)); frame.t = now; vel = lerp(vel, (y - lastY) / dt * 16, .2); lastY = y;
+    var its = [].slice.call(document.querySelectorAll('.ph-it')), n = its.length; if (!n) return;
+    var rr = track.getBoundingClientRect(), span = track.offsetHeight - innerHeight, f = span > 0 ? Math.min(1, Math.max(0, -rr.top / span)) : 0;
+    var total = n * H + (n - 1) * T, x = f * total, A = at(x, n);
+    window.__crtK = A.k;
+    var sr = stage.getBoundingClientRect(), W = sr.width, Hh = sr.height, dpr = Math.min(devicePixelRatio || 1, 1.5);
+    if (sr.bottom < 0 || sr.top > innerHeight) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
+    gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(.027, .027, .027, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    var vis = {};
+    A.list.forEach(function (st) { vis[st.i] = st; });
+    its.forEach(function (it, i) {
+      source(i, it);
+      var near = !!vis[i]; it.classList.toggle('is-near', near);
+      var sv = it.querySelector('section-video'); if (near && sv) { sv.offstage = false; if (sv.play) sv.play(); }
+      /* the words show while the project fills the screen */
+      var bd = it.querySelector('.ph-body'), st = vis[i], op = 0;
+      if (st) op = st.role === 'hold' ? 1 : st.role === 'in' ? sm((st.q - .82) / .18) : 1 - sm(st.q / .14);
+      var css = 'opacity: ' + op.toFixed(3) + '; visibility: ' + (op > .02 ? 'visible' : 'hidden') + ';';   /* unseen words must not take a click */
+      if (bd && bd.__css !== css) { bd.__css = css; bd.style.cssText = css; }
+      if (op > .5 && shown !== i) { shown = i; scramble(it.querySelector('.ph-t')); scramble(it.querySelector('.ph-s')); }
+    });
+    if (!A.list.some(function (s) { return s.i === shown; }) ) shown = -1;
+    A.list.forEach(function (st) { upload(st.i); draw(W, Hh, now, st, srcs[st.i]); });
+  }
+  requestAnimationFrame(frame);
+})();

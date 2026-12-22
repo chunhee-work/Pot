@@ -96,7 +96,7 @@
     }
 
     /* offstage: set by the page, or a stacked hero (.ph-it) that is not the one showing */
-    off() { if (this.offstage) return true; const it = this.closest('.ph-it'); return !!(it && !it.classList.contains('is-on')); }
+    off() { if (this.offstage) return true; const it = this.closest('.ph-it'); return !!(it && !it.classList.contains('is-on') && !it.classList.contains('is-near')); }
 
     /* a stacked hero waits until its stack is on screen; other bands load within the margin */
     onscreen() { if (!this.closest('.ph-it')) return true; const r = this.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }
