@@ -15,13 +15,14 @@ html[data-h3="a"].h3-on .h3{opacity:1}
 html[data-h3="b"] .h3{width:8.53em;height:5.33em}
 html[data-h3="c"] .h3{width:8.58em;height:5.365em}
 html[data-h3="b"] .h3,html[data-h3="c"] .h3{
-  --top:transparent max(0px,50% - 50vh + 76px),#000 max(20%,50% - 50vh + 190px); /* the wires and the silk fade out below the header line */
+  --top:transparent max(0px,50% - 50vh + 76px),#000 max(20%,50% - 50vh + 190px); /* the silk fades out below the header line */
   -webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,var(--top),#000 84%,transparent);-webkit-mask-composite:source-in;
   mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent),linear-gradient(180deg,var(--top),#000 84%,transparent);mask-composite:intersect}
 .h3 video{opacity:0}
 .h3 video.on{opacity:1}
 .h3 img.h3-end{opacity:0;transition:opacity .5s}
 .h3 img.h3-end.on{opacity:1}
+html[data-h3="b"] .h3{--top:transparent,#000 16%} /* nothing hangs above the name here, so never fade the letters, even on a short screen */
 /* c: the portrait arrives once the silk has cleared the middle */
 html.h3-veil .hx-name>.hx-pill{opacity:0}
 html[data-h3="c"] .hx-name>.hx-pill{transition:opacity .6s ease-out,transform .5s cubic-bezier(.4,0,.2,1)}

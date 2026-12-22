@@ -48,10 +48,10 @@
   function drop() { dead = true; box.remove(); root.classList.remove('h3-on', 'h3-veil', 'h3-wait'); }
 
   /* ---------- b, c: rendered film ---------- */
-  function film() {
+  function film(shown) {
     var f = F[look][phone.matches ? 'p' : 'd'], once = look === 'c';
-    var seen = false;
-    try { seen = once && !q && sessionStorage.getItem('h3c') === '1'; } catch (e) {}
+    var seen = !!shown, v = null, io = null, end = null, done = false;
+    try { seen = seen || once && !q && sessionStorage.getItem('h3c') === '1'; } catch (e) {}
     var rest = once && (reduce || seen);
     var still = img(rest ? f[2] : f[1]);
     still.fetchPriority = 'high';
@@ -59,14 +59,23 @@
     still.onload = function () { root.classList.add('h3-on'); };
     still.onerror = drop;
     box.appendChild(still);
+    /* turned or resized across the phone width: stop this film for good, then start the other cut (the silk is not pulled twice) */
+    phone.addEventListener('change', function () {
+      if (dead) return;
+      var was = rest || done; done = true;
+      if (io) io.disconnect();
+      if (v) v.pause();
+      still.onload = still.onerror = null;
+      box.remove(); root.classList.remove('h3-on', 'h3-veil');
+      box = el('span', 'h3'); box.setAttribute('aria-hidden', 'true'); name.insertBefore(box, name.firstChild); film(once && was);
+    }, { once: true });
     if (reduce || rest) return;
     if (once) root.classList.add('h3-veil');
-    var v = el('video'); v.muted = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v = el('video'); v.muted = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
     v.preload = 'auto'; v.loop = !once; v.tabIndex = -1; v.disablePictureInPicture = true;
     [['webm', 'video/webm'], ['mp4', 'video/mp4']].forEach(function (s) { var o = el('source'); o.src = DIR + f[0] + '.' + s[0]; o.type = s[1]; v.appendChild(o); });
-    v.addEventListener('playing', function () { v.classList.add('on'); });
+    v.addEventListener('playing', function () { if (done) return; v.classList.add('on'); root.classList.add('h3-on'); });
     box.appendChild(v);
-    var end = null, done = false;
     function reveal() { root.classList.remove('h3-veil'); }
     function finish() {
       if (done) return; done = true; reveal(); end.classList.add('on');
@@ -76,17 +85,18 @@
       end = img(f[2], 'h3-end'); box.appendChild(end);
       v.addEventListener('timeupdate', function () { if (v.currentTime > 1.75) reveal(); });
       v.addEventListener('ended', finish);
-      v.addEventListener('error', finish, true);
+      /* only when the last source has failed too: the browser is still trying the others before that */
+      v.lastChild.addEventListener('error', finish); v.addEventListener('error', finish);
       /* autoplay refused or a slow line: never leave a visitor in front of a closed curtain */
       setTimeout(function () { if (!v.classList.contains('on')) finish(); }, 4000);
     }
     var hero = document.getElementById('hero');
-    new IntersectionObserver(function (es) {
+    io = new IntersectionObserver(function (es) {
       if (done || dead) return;
       if (es[es.length - 1].isIntersecting) { var p = v.play(); if (p && p.catch) p.catch(function () { if (once) finish(); }); }
       else v.pause();
-    }).observe(hero);
-    phone.addEventListener('change', function () { box.remove(); root.classList.remove('h3-on', 'h3-veil'); box = el('span', 'h3'); box.setAttribute('aria-hidden', 'true'); name.insertBefore(box, name.firstChild); film(); }, { once: true });
+    });
+    io.observe(hero);
   }
 
   /* ---------- a: live letters ---------- */
