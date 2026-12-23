@@ -64,10 +64,16 @@
   }
 
   function dust(cv) {
-    var x = cv.getContext('2d'), N = 1500, p = [], i, spr = grainSprite();
+    var x = cv.getContext('2d'), N = 1500, k = 1, was = -1, p = [], i, spr = grainSprite();
     var rnd = function () { return Math.random(); };
-    for (i = 0; i < N; i++) p.push({ x: rnd(), y: rnd(), r: 0.25 + rnd() * 0.6,
-      a: 0.15 + rnd() * 0.75, s: 0.0007 + rnd() * 0.003, ph: rnd() * 6.2832 });
+    /* The long strip of screens makes the section taller. Same dust to the inch
+       and the same drift as without it: k is how much taller. */
+    function fill(CH) {
+      var g = document.querySelector('gacha-screens'); k = CH / Math.max(1, CH - (g ? g.offsetHeight : 0));
+      p.length = Math.min(p.length, Math.round(N * k));
+      while (p.length < Math.round(N * k)) p.push({ x: rnd(), y: rnd(), r: 0.25 + rnd() * 0.6,
+        a: 0.15 + rnd() * 0.75, s: 0.0007 + rnd() * 0.003, ph: rnd() * 6.2832 });
+    }
     var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var seen = true, raf = 0, prev = 0;
     if ('IntersectionObserver' in window)
@@ -80,14 +86,18 @@
       var CW = cv.clientWidth, CH = cv.clientHeight;
       var W = Math.round(CW * GRAIN), H = Math.round(CH * GRAIN);
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      if (CH !== was) { was = CH; fill(CH); }
       if (!W || !H) { raf = requestAnimationFrame(draw); return; }
       /* the drift is per second, not per frame — tied to frames it crawls to
          a stop on exactly the devices that are already struggling */
       var dt = prev ? Math.min(0.25, (t - prev) / 1000) : 0; prev = t;
       x.clearRect(0, 0, W, H);
-      for (i = 0; i < N; i++) {
+      /* only the grains near the window are worth drawing */
+      var top = -cv.getBoundingClientRect().top * GRAIN - 400, end = top + innerHeight * GRAIN + 800;
+      for (i = 0; i < p.length; i++) {
         var q = p[i];
-        if (!reduced) { q.y -= q.s * dt; if (q.y < -0.02) q.y = 1.02; }
+        if (!reduced) { q.y -= q.s * dt / k; if (q.y < -0.02) q.y = 1.02; }
+        if (q.y * H < top || q.y * H > end) continue;
         var d = q.r * 6.4 * GRAIN;
         x.globalAlpha = q.a * (0.55 + 0.45 * Math.sin(t / 1000 * 1.2 + q.ph));
         x.drawImage(spr, q.x * W - d / 2, q.y * H - d / 2, d, d);
@@ -322,7 +332,7 @@
         return;
       }
       this._on = true; D.step = 'armed';
-      DUSTCV = this.d; dust(this.d);
+      if (DUSTCV !== this.d) { DUSTCV = this.d; dust(this.d); }   // on a slow machine supervise() may have started it already
       var self = this;
       var go = function () {
         if (self._boot) return; self._boot = true;

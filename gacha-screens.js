@@ -243,9 +243,9 @@
     close.addEventListener('click', function () { d.close(); });
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     document.addEventListener('keydown', function (e) { var by = d.open && ({ ArrowLeft: -1, ArrowRight: 1 })[e.key]; if (!by) return; e.preventDefault(); show(at + by); });  /* on the document: the next screen can hide the focused frame, and then the strip behind would take the key */
-    d.addEventListener('close', function () { v.halt(); document.body.style.removeProperty('overflow'); if (back) back.focus({ preventScroll: true }); });
+    d.addEventListener('close', function () { v.halt(); document.body.style.removeProperty('overflow'); if (back) back.focus({ preventScroll: true }); root._shut = false; });
     root.appendChild(d);
-    return function (s, list, from) { set = list; back = from; document.body.style.overflow = 'hidden'; d.showModal(); show(set.indexOf(s)); d.focus({ preventScroll: true }); d.scrollTop = 0; };
+    return function (s, list, from) { set = list; back = from; root._shut = true; document.body.style.overflow = 'hidden'; d.showModal(); show(set.indexOf(s)); d.focus({ preventScroll: true }); d.scrollTop = 0; };
   }
 
   /* ───────── B: the binder ───────── */
@@ -313,7 +313,7 @@
     addEventListener('resize', size);
     if (window.ResizeObserver) new ResizeObserver(size).observe(track);
     /* keyboard focus brings its own shot into view */
-    track.addEventListener('focusin', function (e) { var f = e.target.closest('.gs-fig'); if (free || !f || !e.target.matches(':focus-visible')) return; var r = f.getBoundingClientRect(); if (r.left >= 0 && r.right <= innerWidth && Math.abs(view.getBoundingClientRect().top) < 2) return; var want = Math.max(0, Math.min(1, (f.offsetLeft - innerWidth * .3) / Math.max(1, span))); view.scrollLeft = 0; scrollTo({ top: scrollY + tall.getBoundingClientRect().top + want * (tall.offsetHeight - innerHeight), behavior: 'instant' }); });
+    track.addEventListener('focusin', function (e) { var f = e.target.closest('.gs-fig'); if (free || !f || root._shut || !e.target.matches(':focus-visible')) return;  /* focus coming back from a closed screen moves nothing */ var r = f.getBoundingClientRect(); if (r.left >= 0 && r.right <= innerWidth && Math.abs(view.getBoundingClientRect().top) < 2) return; var want = Math.max(0, Math.min(1, (f.offsetLeft - innerWidth * .3) / Math.max(1, span))); view.scrollLeft = 0; scrollTo({ top: scrollY + tall.getBoundingClientRect().top + want * (tall.offsetHeight - innerHeight), behavior: 'instant' }); });
     [small, coarse].forEach(function (q) { if (q.addEventListener) q.addEventListener('change', function () { dress(); track.scrollLeft = 0; size(); }); });
     dress(); size();
   }

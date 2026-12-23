@@ -172,3 +172,5 @@ gacha-screens .gs-chip{flex:0 0 auto}
 }
 @media (min-width:600px) and (max-width:899px){.gs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){gacha-screens *,gacha-screens *::after{transition-duration:.01ms!important}}
+/* paper does not scroll, so it goes without the strip, like the page's other moving parts */
+@media print{gacha-screens{display:none!important}}

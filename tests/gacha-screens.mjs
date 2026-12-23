@@ -151,9 +151,24 @@ jobs.push(async () => {
   const { ctx, p } = await open(1440, 900, '', { reducedMotion: 'reduce' }); await p.waitForSelector('.gs-track'); await p.waitForTimeout(300);
   log(await p.evaluate(() => getComputedStyle(document.querySelector('.gs-track')).scrollbarWidth !== 'none'), 'Long strip, reduced motion: a mouse has a scrollbar to pull'); await ctx.close();
 });
+/* closing a screen that was half off the side must not move the page */
+jobs.push(async () => {
+  const { ctx, p } = await open(1440, 900, 'c'); await p.waitForSelector('.gs-shot'); await p.waitForTimeout(700); const moved = [];
+  for (const k of [.3, .5]) {
+    const at = await p.evaluate((k) => { const t = document.querySelector('.gs-tall'); scrollTo({ top: t.getBoundingClientRect().top + scrollY + k * (t.offsetHeight - innerHeight), behavior: 'instant' }); return new Promise((r) => setTimeout(() => { const c = [...document.querySelectorAll('.gs-shot')].map((x) => x.getBoundingClientRect()).filter((b) => b.left < 1360 && b.right > 1380).pop(); r(c && [Math.min(1420, c.left + 30), c.top + 200, scrollY]); }, 400)); }, k);
+    if (!at) continue; await p.mouse.click(at[0], at[1]); await p.waitForSelector('.gs-dlg[open]'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(400); moved.push(await p.evaluate(() => scrollY) - at[2]);
+  }
+  log(moved.length && moved.every((m) => Math.abs(m) < 3), 'Long strip: Escape on a screen half off the side moves nothing', moved.join(', ')); await ctx.close();
+});
+/* the dust behind the section keeps its density, however tall the block makes it */
+jobs.push(async () => {
+  const seen = []; for (const look of ['0', 'c']) { const { ctx, p } = await open(1280, 800, look); await p.waitForTimeout(1500);
+    seen.push(await p.evaluate(() => { const e = [...document.querySelectorAll('#gacha .gu-h')].find((x) => /pack screen/.test(x.textContent)); scrollTo({ top: e.getBoundingClientRect().top + scrollY - 120, behavior: 'instant' }); return new Promise((r) => { let tries = 0; const look = () => { const c = document.querySelector('canvas[data-gdust]'), b = c.getBoundingClientRect(), s = c.height / b.height, d = c.getContext('2d').getImageData(0, Math.round(-b.top * s), c.width, Math.round(innerHeight * s)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; if (n > 40 || ++tries > 12) r(n); else setTimeout(look, 300); }; setTimeout(look, 900); }); })); await ctx.close(); }
+  log(seen[1] / seen[0] > .7 && seen[1] / seen[0] < 1.4, 'Long strip: the dust behind the page is as dense as without it', seen.join(' / '));
+});
 /* the other pages do not get it */
 for (const path of ['/', '/about', '/oeru', '/land-of-hope']) jobs.push(async () => {
-  const p = await browser.newPage(); const got = []; p.on('request', (r) => { if (/gameui\/gs\//.test(r.url())) got.push(r.url()); });
+  const p = await browser.newPage(); const got = []; p.on('request', (r) => { if (/gameui\/gs\/|mark-still/.test(r.url())) got.push(r.url()); });
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(1500);
   log(!got.length && !(await p.evaluate(() => { const g = document.querySelector('gacha-screens'); return g && g.getClientRects().length > 0; })), `Nothing extra on ${path}`, `${got.length} files`); await p.close();
 });
