@@ -32,7 +32,7 @@
   C.world('oeru', function (E) {
     var S = {}, m = {}, small = E.small, r = C.rng(77);
     return {
-      mat: E.bake(small || E.soft && !/[?&]wq=/.test(location.search) ? 512 : 1024, MAT), shadow: { dir: SUN, at: [21, 7, -64], size: 54 }, acc: [.36, .66, 1], mirror: 0, reach: 24, span: 105, look: { clean: 1, bloom: .11, exp: 1, ao: .5, aoR: 1.1 },
+      mat: E.bake(small || E.soft && !/[?&]wq=/.test(location.search) ? 512 : 1024, MAT), shadow: { dir: SUN, at: [21, 7, -64], size: 54 }, acc: [.36, .66, 1], mirror: 0, reach: 24, span: 105, look: { calm: [.62, .9, 1.25], clean: 1, bloom: .11, exp: 1, ao: .5, aoR: 1.1 },
       cam: function (P, t, x, y, asp) {
         var tall = asp < 1, u = (P + 1) / 2, e = C.path(tall ? [[-9, 10, 27], [-2, 5.4, 21], [.5, 4.6, 18], [4, 4.4, 7], [8, 5, -14]] : [[-15, 9.5, 21], [-6, 4.6, 17], [0, 3.5, 15.4], [3.4, 3.1, 7], [6, 4.6, -17]], u), a = C.path(tall ? [[4, 5, -30], [7.6, 5, -30], [8, 5.4, -30], [14, 7, -40], [23, 9, -62]] : [[4, 2, -20], [5, 4, -30], [6, 5, -30], [12, 6, -40], [23, 9, -62]], u);
         e[0] += x * 2.6 + Math.sin(t * .15) * .35; e[1] += y * 1.3 + Math.sin(t * .21) * .12; e[1] = Math.max(1.1, e[1]); a[0] -= x * 1.4; a[1] += y * .6; return { eye: e, at: a, fov: tall ? 50 : 46, roll: -x * .008, near: .25, far: 420 };

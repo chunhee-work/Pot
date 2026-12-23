@@ -82,7 +82,7 @@
     var S = {}, m = {}, tx = {}, small = E.small;
     function quad(n) { return G.grid(n, 1, function (s, t) { return [s, t - .5, 0]; }); }
     return {
-      mat: E.bake(small || E.soft && !/[?&]wq=/.test(location.search) ? 512 : 1024, MAT), acc: [.3, 1, .92], mirror: 0, reach: 34, span: 105, look: { bloom: .15, exp: 1.25, ao: .75, aoR: 1.3 },
+      mat: E.bake(small || E.soft && !/[?&]wq=/.test(location.search) ? 512 : 1024, MAT), acc: [.3, 1, .92], mirror: 0, reach: 34, span: 105, look: { calm: [.66, .7, .7], bloom: .15, exp: 1.25, ao: .75, aoR: 1.3 },
       cam: function (P, t, x, y, asp) {
         var tall = asp < 1, K = [[-9, 31, 27], [-3, 15, 31], [0, 8.5, 30], [4, 9, 21], [2, 14.5, 7]], A = [[2, 11, -10], [0, 14, -12], [0, 14.5, -12], [-1, 15.5, -12], [0, 17, -12]], u = (P + 1) / 2, e = C.path(K, u), a = C.path(A, u);
         e[0] += x * 4.2 + Math.sin(t * .17) * .8; e[1] += y * 2.6 + Math.sin(t * .23) * .4; a[0] -= x * 3; a[1] += y * 2.5; e[1] = Math.max(2.2, e[1]);
