@@ -1,10 +1,6 @@
 // Home, About and CV must show the same work history, the one in experience.js, with and without JavaScript.
 // Run: node tests/serve.mjs, then node tests/experience.mjs [baseUrl]   (default http://localhost:8080)
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
-const { chromium } = pw;
-const base = process.argv[2] || 'http://localhost:8080';
+import { base, chromium } from './lib/page.mjs';
 const pick = {
   // home now shows the About timeline itself (Chun Hee, 2026-11-21); only count rows a visitor can see
   '/': () => [...document.querySelectorAll('[data-exp="about"] li')].filter(l => l.getClientRects().length).map(l => l.innerText.replace(/\s+/g, ' ').trim()),

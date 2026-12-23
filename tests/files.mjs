@@ -1,10 +1,7 @@
 // Nothing on the site is missing: every picture, style, script and link is there, and every page can be opened and found.
 // Run: node tests/serve.mjs, then node tests/files.mjs [baseUrl]   (default http://localhost:8080; also for a preview or the live site)
 import { readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
-const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
+import { base, chromium } from './lib/page.mjs';
 const { rewrites } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
 // every page a visitor can open, from the settings that make it one: a new page is tested without being added here
 const PAGES = rewrites.map((r) => r.source);
@@ -14,7 +11,7 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /* 1. What a page asks this site for arrives, scrolling from its first screen to its last. Four pages at the same time.
       On a real line a page may stumble once, so a page that is not complete is opened once more. */
-const browser = await pw.chromium.launch();
+const browser = await chromium.launch();
 const visits = [1280, 390].flatMap((w) => PAGES.map((path) => [path, w]));
 async function visit(path, w) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
@@ -55,6 +52,7 @@ check(!notListed.length, 'Every page that search engines may show is in sitemap.
 const menu = [...(text.get('/nav-metal.js') ?? '').matchAll(/\['(\/[\w-]+)', '/g)].map((m) => m[1]).filter((path) => path !== '/projects').join(' ');
 const other = pages.map((path) => [path, [...text.get(path).matchAll(/href="([^"]+)" data-nav-wide/g)].map((m) => m[1]).join(' ')]).filter(([, links]) => links && links !== menu);
 check(menu && !other.length, 'The Projects menu is the same on every page', other.map(([path, links]) => `${path} has ${links}`).join('; ') || `LINKS in nav-metal.js: ${menu}`);
-const withMenu = pages.filter((path) => /<nav[^>]*data-metal/.test(text.get(path))), dead = withMenu.filter((path) => !['nav-metal.js', 'mountMetalRim'].every((script) => text.get(path).includes(script)));
-check(withMenu.length > 5 && !dead.length, 'Every page with the menu has the scripts that open its list and draw its edge', dead.join(', ') || `${withMenu.length} pages`);
+const needs = (html) => /<nav[^>]*data-metal/.test(html) ? ['nav-metal.js', 'mountMetalRim', ...(/<nav class="pnav"/.test(html) ? ['site.css'] : [])] : [];
+const withMenu = pages.filter((path) => needs(text.get(path)).length), dead = withMenu.flatMap((path) => needs(text.get(path)).filter((name) => !text.get(path).includes(name)).map((name) => `${path} lacks ${name}`));
+check(withMenu.length > 5 && !dead.length, 'Every page with the menu has its style, and the scripts that open its list and draw its edge', dead.join(', ') || `${withMenu.length} pages`);
 process.exit(bad ? 1 : 0);

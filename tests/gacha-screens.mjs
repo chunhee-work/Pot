@@ -2,14 +2,9 @@
 // the first film fills the window, then the page's scroll turns a drum of 6 big pictures, any of them opens. ?go=b (a ring) and ?go=c (an orbit) are two other openings.
 // ?gs=a (one window), ?gs=b (collection) and ?gs=c (long strip) stay, with all 38 screens.
 // Run: node tests/gacha-screens.mjs [baseUrl]   (default http://localhost:8080)
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
-const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
-const browser = await pw.chromium.launch();
+import { base, chromium, patient, until } from './lib/page.mjs';
+const browser = patient(await chromium.launch());
 const all = process.env.LOOKS === 'all';
-/* a busy machine can need long for a page or a click. Without a graphics card it paints every point by itself: half as sharp is much quicker, and nothing here looks at colours */
-const fresh = browser.newContext.bind(browser); browser.newContext = async (more) => { const ctx = await fresh({ deviceScaleFactor: .5, ...more }); ctx.setDefaultTimeout(60000); return ctx; };
 const rows = [];
 const log = (ok, name, detail) => { rows.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  — ' + detail : '')); };
 async function open(w, h, look = '', more = {}) {
@@ -26,8 +21,6 @@ async function open(w, h, look = '', more = {}) {
 }
 const top = (p, sel = 'gacha-screens') => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); scrollTo({ top: scrollY + r.top, behavior: 'instant' }); }, sel);
 const at = (p) => p.evaluate(() => document.querySelector('.gs-count').textContent);
-/* what should happen may take long on a slow machine (the wheel moves by a tenth of a second per picture at most): look again for up to 30 s */
-const until = async (look, ok) => { const t0 = Date.now(); let r = await look(); while (!ok(r) && Date.now() - t0 < 30000) { await new Promise((done) => setTimeout(done, 100)); r = await look(); } return r; };
 const opened = (p) => until(() => p.evaluate(() => document.querySelector('.gs-dlg').open), Boolean);
 const jobs = [];
 

@@ -13,19 +13,14 @@
 //   4. Escape closes every dialog: The Chill Gallery before/after, Land of Hope episode player,
 //      /projects film player, including after a click inside the YouTube player
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
-const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
-const browser = await pw.chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => pw.chromium.launch());
-/* a busy machine can need long for a page or a click. Without a graphics card it paints every point by itself: half as sharp is much quicker. The checks that look at colours need more, and so does a click into a player of another site: half as sharp, it lands beside */
-const SHARP = { deviceScaleFactor: 1 };
-const fresh = browser.newContext.bind(browser); browser.newContext = async (more) => { const ctx = await fresh({ deviceScaleFactor: .5, ...more }); ctx.setDefaultTimeout(60000); return ctx; };
+import { base, chromium, patient, settles, until } from './lib/page.mjs';
+const browser = patient(await chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => chromium.launch()));
+const SHARP = { deviceScaleFactor: 1 }; // for the checks that look at colours, and for a click into a player of another site
 const WIDTHS = [1280, 390];
 // every page a visitor can open, from the settings that make it one: a new page is tested without being added here
 const PAGES = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).rewrites.map((r) => r.source);
 const rows = [];
-// PART=2/6 runs every sixth case starting with the second, so CI can run six parts at the same time. Without it: every case.
+// PART=2/6 runs every sixth case starting with the second, so tests/all.mjs can run six parts at the same time. Without it: every case.
 const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
 let nth = 0; const notMine = () => nth++ % PARTS !== PART - 1;
 const log = (ok, name, detail) => { rows.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  — ' + detail : '')); };
@@ -41,14 +36,6 @@ async function waitUrl(p, re, ms = 60000) {
   while (Date.now() - t0 < ms) { if (re.test(new URL(p.url()).pathname)) return Date.now() - t0; await p.waitForTimeout(100); }
   return -1;
 }
-/* a busy machine needs its time: wait for what should happen, up to half a minute, instead of for a fixed time */
-const until = async (look, ok, ms = 30000) => {
-  const t0 = Date.now(); let r = await look();
-  while (!ok(r) && Date.now() - t0 < ms) { await new Promise((done) => setTimeout(done, 100)); r = await look(); }
-  return r;
-};
-/* what should happen has happened, and it is still so a moment later */
-const settles = async (look, ok) => { await until(look, ok); await new Promise((done) => setTimeout(done, 800)); return look(); };
 /* a door on the line: what waits at it comes through when it opens. So a check can say what arrives first, however slow the machine is */
 const door = () => { const d = Promise.withResolvers(); return { shut: d.promise, open: d.resolve }; };
 

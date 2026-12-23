@@ -1,5 +1,5 @@
-// Checks scripts/pr.mjs against a pretend GitHub: at every stage of a pull request it must name the right next step, and the
-// merge command may only show up when the tests were green here for exactly its last commit. Run: node tests/pr.mjs
+// Checks scripts/pr.mjs against a pretend GitHub: at every stage of a pull request it must name the right next step, and the merge
+// command may only show up when Chun Hee said yes and the tests were green here for exactly its last commit. Run: node tests/pr.mjs
 import { stand } from '../scripts/pr.mjs';
 let bad = 0;
 const check = (ok, name, text = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  — it said:\n' + text)); };
@@ -7,8 +7,9 @@ const check = (ok, name, text = '') => { if (!ok) bad++; console.log((ok ? 'PASS
 const LIVE = 'the-live-branch', NEWEST = 'a'.repeat(40), HEAD = 'b'.repeat(40), TRIAL = 'c'.repeat(40), OLD = 'd'.repeat(40);
 
 /** Pull request 7 on a pretend GitHub. `pr` may be a list: GitHub answers the first, then the second, … then the last again and again.
-    `others` are the repository's newest pull requests; `tested` is the commit that tests/all.mjs found green on this machine. */
-async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], tested = HEAD } = {}) {
+    `others` are the repository's newest pull requests; `tested` is the commit that tests/all.mjs found green on this machine, `yes`
+    what the thread says about Chun Hee's yes. Both are there unless a check takes them away. */
+async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], tested = HEAD, yes = '决定卡，12-23 18:20' } = {}) {
   const answers = [pr].flat(); let waits = 0;
   const said = await stand('7', async (path) => {
     if (path === '') return { default_branch: LIVE };
@@ -19,13 +20,18 @@ async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], t
     if (path === `/compare/${LIVE}...${HEAD}`) return { behind_by: behind };
     if (path.startsWith('/pulls?state=all')) return others;
     throw new Error('asked for ' + path);
-  }, async () => { waits++; }, tested);
+  }, async () => { waits++; }, { tested, yes });
   return { ...said, waits, merge: /pulls\/7\/merge\b/.test(said.text), preview: said.text.includes(`"ref":"my-branch","sha":"${TRIAL}"`) };
 }
 
 let r = await ask();
-check(r.ready && r.merge && r.preview && r.text.includes('node tests/files.mjs') && r.text.includes(`sha=${HEAD}`) && r.text.includes('Approved by Chun Hee') && !r.text.includes('"target"'), 'Tests green, nothing newer is live: shows the preview and how to merge exactly this commit', r.text);
+check(r.ready && r.merge && r.preview && r.text.includes('node tests/files.mjs') && r.text.includes(`sha=${HEAD}`) && r.text.includes('决定卡，12-23 18:20') && !r.text.includes('"target"'), 'Tests green, Chun Hee said yes, nothing newer is live: shows the preview and how to merge exactly this commit', r.text);
 check(new RegExp(`commits/${LIVE}[^\\n]*= ${NEWEST} [^\\n]*&&[^\\n]*/merge `).test(r.text), 'The merge line first looks whether the live version is still the one it was tested with', r.text);
+for (const yes of ['', ' ', '$`"']) {
+  r = await ask({ yes }); check(!r.ready && !r.merge && r.preview && /NEXT.*decision card/s.test(r.text), `Tests green, but no yes (${JSON.stringify(yes)}): no merge, the next step is to ask Chun Hee`, r.text);
+}
+r = await ask({ yes: 'chat "go" $(touch /tmp/x) `id` \\ 上线' });
+check(r.merge && r.text.includes('chat go (touch /tmp/x) id  上线. Tests green."'), 'Nothing in the words about the yes can do anything in the shell', r.text);
 r = await ask({ pr: { draft: true } });
 check(!r.ready && !r.merge && r.preview && /NEXT.*ready_for_review/s.test(r.text), 'A draft: a preview is possible, the next step is to mark it ready, however green it is', r.text);
 r = await ask({ behind: 3, trial: [OLD, HEAD] });
@@ -35,8 +41,8 @@ check(!r.ready && !r.merge && !r.preview && !r.waits && /NEXT.*update-branch.*gi
 r = await ask({ pr: { mergeable: false }, behind: 3, trial: [OLD, HEAD] });
 check(!r.ready && !r.merge && !r.preview && /NEXT.*git merge/s.test(r.text) && !r.text.includes('update-branch'), 'A conflict: no preview, no merge, the next step is to solve it by hand', r.text);
 
-for (const [what, tested] of [['Never tested here', ''], ['Green here, but for an older commit', OLD]]) {
-  r = await ask({ tested }); check(!r.ready && !r.merge && r.preview && /NEXT.*node tests\/all\.mjs/s.test(r.text), `${what}: a preview, no merge, and the next step is to run the tests`, r.text);
+for (const [what, tested] of [['Never tested here', ''], ['Green here, but for another commit', OLD]]) {
+  r = await ask({ tested }); check(!r.ready && !r.merge && r.preview && /NEXT.*node tests\/all\.mjs/s.test(r.text) && r.text.includes('git push') === !!tested, `${what}: a preview, no merge, and the next step is to run the tests${tested && ', or to push the one that was green'}`, r.text);
 }
 
 r = await ask({ pr: [{ mergeable: null }, { mergeable: null }, {}] }); check(r.ready && r.waits === 2, 'GitHub is still thinking about conflicts: waits for it', r.text);

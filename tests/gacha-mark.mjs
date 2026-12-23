@@ -1,11 +1,8 @@
 // The mark on /the-chill-gallery must simply be there (Chun Hee, 2026-12-23): no fade-in, no double image
 // when the live 3D takes over from the still, and clear of the headline on a desktop.
 // Run: node tests/gacha-mark.mjs [baseUrl]   (default http://localhost:8080)
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
-const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
-const browser = await pw.chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+import { base, chromium } from './lib/page.mjs';
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const rows = [];
 const log = (ok, name, detail) => { rows.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  — ' + detail : '')); };
 
