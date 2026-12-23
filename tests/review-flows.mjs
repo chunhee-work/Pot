@@ -5,6 +5,8 @@
 //   7. Projects heroes: four projects in order while scrolling, one at a time, bottom-right corner empty
 //   6. KL skyline never crosses the contact rows while scrolling (pixel check, home + /about, 5 widths)
 //   8. Film cards on /land-of-hope and /the-chill-gallery play in place while the mouse is over them (YouTube stubbed)
+//   9. Every file a page asks this site for is there (pictures, styles, scripts), nine pages, desktop and phone;
+//      9b. so is every other file and link named in the code
 //   1b. Home first screen: portrait visible, capsule nav hidden, role line not covered, at 390/768/1024/1440
 //   2. "Open the production line" on /land-of-hope goes to /process (fresh, and again after Back)
 //   3. /#films and /#gameui (old CV links) land on Land of Hope films / The Chill Gallery game UI,
@@ -70,7 +72,7 @@ for (const w of [390, 768, 1024, 1440]) for (const when of ['first paint', 'sett
   try {
     await p.goto(base + '/', { waitUntil: when === 'first paint' ? 'domcontentloaded' : 'load' });
     await p.waitForTimeout(when === 'first paint' ? 150 : 2000);
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate((when) => {
       const pill = document.querySelector('.hx-pill'), img = pill && pill.querySelector('img'), nav = document.querySelector('nav[data-metal]');
       const pb = pill && pill.getBoundingClientRect(), ps = pill && getComputedStyle(pill);
       const tag = [...document.querySelectorAll('#hero *')].find((e) => /product\s*&\s*creative lead/i.test(e.textContent) && !e.children.length);
@@ -78,9 +80,9 @@ for (const w of [390, 768, 1024, 1440]) for (const when of ['first paint', 'sett
       const ns = nav && getComputedStyle(nav), nb = nav && nav.getBoundingClientRect();
       const navShown = !!nav && ns.display !== 'none' && ns.visibility !== 'hidden' && +ns.opacity > 0.05 && nb.height > 0;
       const covered = navShown && tb && !(tb.bottom <= nb.top || tb.top >= nb.bottom || tb.right <= nb.left || tb.left >= nb.right);
-      return { pill: !!pill && pb.width > 20 && pb.height > 20 && pb.top >= 0 && pb.bottom <= innerHeight && +ps.opacity > 0.9 && ps.visibility !== 'hidden' && !!img && img.complete !== undefined,
+      return { pill: !!pill && pb.width > 20 && pb.height > 20 && pb.top >= 0 && pb.bottom <= innerHeight && +ps.opacity > 0.9 && ps.visibility !== 'hidden' && !!img && (when === 'first paint' || img.naturalWidth > 0),
         pillBox: pb ? `${Math.round(pb.width)}x${Math.round(pb.height)} at ${Math.round(pb.top)}px` : 'missing', navShown, covered: !!covered };
-    });
+    }, when);
     log(r.pill && !r.navShown && !r.covered, `Home hero @${w} (${when})`, `portrait ${r.pill ? 'visible' : 'NOT visible'} (${r.pillBox}), capsule ${r.navShown ? 'SHOWING' : 'hidden'}${r.covered ? ', role line covered' : ''}`);
   } catch (e) { log(false, `Home hero @${w} (${when})`, e.message.split('\n')[0]); }
   await ctx.close();
@@ -320,12 +322,12 @@ const filmPage = async (path, opts = {}) => {
   let asked = 0;
   await ctx.route('**/www.youtube-nocookie.com/embed/**', (r) => {
     if (/never/.test(r.request().url())) return; // a file YouTube never sends
-    if (opts.blocked || (opts.downOnce && !asked++)) return r.abort();
+    if (opts.blocked || (++asked === 1 && opts.downOnce)) return r.abort();
     return r.fulfill({ contentType: 'text/html', body: YT_STUB + (opts.hangs ? '<img src="/embed/never">' : '') });
   });
   const p = await ctx.newPage();
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(800);
-  return { ctx, p };
+  return { ctx, p, asked: () => asked };
 };
 const filmCards = (p) => p.evaluate(() => [...document.querySelectorAll('[data-lb-yt]')].filter((c) => c.getClientRects().length).map((c) => c.getAttribute('data-lb-yt')));
 const pointAt = async (p, id) => {
@@ -333,11 +335,18 @@ const pointAt = async (p, id) => {
   await c.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(150);
   const b = await c.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
 };
+/* the machine that runs this can be busy: wait for what should happen, up to 10 s, instead of for a fixed time */
+const until = async (look, ok) => {
+  const t0 = Date.now(); let r = await look();
+  while (!ok(r) && Date.now() - t0 < 10000) { await new Promise((done) => setTimeout(done, 100)); r = await look(); }
+  return r;
+};
 /* the films a visitor can see moving inside a card right now, and the ones running at all */
 const playing = async (p) => {
   const out = { seen: [], running: [] };
   for (const h of await p.$$('[data-lb-yt] iframe')) {
-    const f = await h.contentFrame(); const id = await h.evaluate((e) => e.closest('[data-lb-yt]').getAttribute('data-lb-yt'));
+    const f = await h.contentFrame(); const id = await h.evaluate((e) => e.isConnected && e.closest('[data-lb-yt]').getAttribute('data-lb-yt'));
+    if (!id) continue; // taken away while we were looking
     const right = await h.evaluate((e, id) => new URL(e.src).pathname.endsWith('/' + id) && /[?&]mute=1/.test(e.src), id);
     const on = right && f && await f.evaluate(() => window.state === 1).catch(() => false);
     if (on) out.running.push(id);
@@ -345,91 +354,95 @@ const playing = async (p) => {
   }
   return out;
 };
+const plays = (p, id) => until(() => playing(p), (r) => r.seen.join() === id && r.running.join() === id);
+const quiet = (p) => until(() => playing(p), (r) => !r.seen.length && !r.running.length);
 for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
+  if (notMine()) continue;
   const { ctx, p } = await filmPage(path);
   try {
     const ids = await filmCards(p), bad = [];
     for (const id of ids) {
-      await pointAt(p, id); await p.waitForTimeout(1300);
-      const r = await playing(p);
+      await pointAt(p, id);
+      const r = await plays(p, id);
       if (r.seen.join() !== id || r.running.join() !== id) bad.push(`${id}: seen ${r.seen.join() || 'nothing'}, running ${r.running.join() || 'nothing'}`);
     }
     log(ids.length === count && !bad.length, `Every film card on ${path} plays under the mouse, one at a time`, bad.length ? bad.join('; ') : `${ids.length} cards`);
   } catch (e) { log(false, `Film cards on ${path} play under the mouse`, e.message.split('\n')[0]); }
   await ctx.close();
 }
-{
+if (!notMine()) {
   const { ctx, p } = await filmPage('/land-of-hope');
   try {
     const [id] = await filmCards(p);
-    await pointAt(p, id); await p.waitForTimeout(1300);
-    const on = await playing(p);
-    await p.mouse.move(4, 400); await p.waitForTimeout(700);
-    const off = await playing(p);
+    await pointAt(p, id);
+    const on = await plays(p, id);
+    await p.mouse.move(4, 400);
+    const off = await quiet(p);
     log(on.seen.length === 1 && !off.running.length && !off.seen.length, 'Moving off a film card stops it and brings the still back', `while over: ${on.seen.length} playing, after: ${off.running.length}`);
-    await pointAt(p, id); await p.waitForTimeout(700);
-    const again = await playing(p);
-    const plays = await (await (await p.$(`[data-lb-yt="${id}"] iframe`)).contentFrame()).evaluate(() => window.plays);
-    log(again.seen.join() === id && plays === 1, 'Pointing at the same card again plays it again, asked once', `${again.seen.join() || 'nothing'}, asked ${plays} time(s)`);
-    await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(700);
-    const r = await playing(p), big = await isOpen(p, '[data-lightbox]');
+    await pointAt(p, id);
+    const again = await plays(p, id);
+    const times = await (await (await p.$(`[data-lb-yt="${id}"] iframe`)).contentFrame()).evaluate(() => window.plays);
+    log(again.seen.join() === id && times === 1, 'Pointing at the same card again plays it again, asked once', `${again.seen.join() || 'nothing'}, asked ${times} time(s)`);
+    await p.mouse.down(); await p.mouse.up();
+    const big = await until(() => isOpen(p, '[data-lightbox]'), Boolean), r = await quiet(p);
     const src = await p.evaluate(() => document.querySelector('[data-lb-frame]').getAttribute('src') || '');
     log(on.seen.length === 1 && big && !/mute=1/.test(src) && !r.running.length, 'Clicking a playing card opens the big player with sound and quiets the card', `big player ${big ? 'open' : 'closed'}, ${r.running.length} cards still running`);
   } catch (e) { log(false, 'Film card: off, again, click', e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // leaving before YouTube has even answered must not leave a film running unseen
+if (!notMine()) { // leaving before YouTube has even answered must not leave a film running unseen
   const { ctx, p } = await filmPage('/land-of-hope');
   try {
     const [id] = await filmCards(p);
     await pointAt(p, id); await p.waitForSelector(`[data-lb-yt="${id}"] iframe`, { state: 'attached', timeout: 2000 });
-    await p.mouse.move(4, 400); await p.waitForTimeout(1300);
-    const r = await playing(p);
+    await p.mouse.move(4, 400); await p.waitForTimeout(1300); // time enough for a film left behind to start
+    const r = await quiet(p);
     log(!r.running.length, 'A quick pass over a card leaves nothing running', `${r.running.length} running`);
   } catch (e) { log(false, 'A quick pass over a card leaves nothing running', e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // the film can run before the YouTube page has finished loading
+if (!notMine()) { // the film can run before the YouTube page has finished loading
   const { ctx, p } = await filmPage('/land-of-hope', { hangs: true });
   try {
     const [id] = await filmCards(p);
-    await pointAt(p, id); await p.waitForTimeout(1300);
-    const on = await playing(p);
-    await p.mouse.move(4, 400); await p.waitForTimeout(700);
-    const off = await playing(p);
+    await pointAt(p, id);
+    const on = await plays(p, id);
+    await p.mouse.move(4, 400);
+    const off = await quiet(p);
     log(on.seen.join() === id && !off.running.length, 'A YouTube page that never finishes loading still shows its film, and stops it', `while over: ${on.seen.join() || 'nothing seen'}, after: ${off.running.length} running`);
   } catch (e) { log(false, 'A YouTube page that never finishes loading', e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // no connection the first time, back the second
-  const { ctx, p } = await filmPage('/land-of-hope', { downOnce: true });
+if (!notMine()) { // no connection the first time, back the second
+  const { ctx, p, asked } = await filmPage('/land-of-hope', { downOnce: true });
   try {
     const [id] = await filmCards(p);
-    await pointAt(p, id); await p.waitForTimeout(1300);
+    await pointAt(p, id); await until(asked, Boolean); await p.waitForTimeout(700);
     const down = await playing(p);
     await p.mouse.move(4, 400); await p.waitForTimeout(300);
-    await pointAt(p, id); await p.waitForTimeout(1300);
-    const back = await playing(p);
+    await pointAt(p, id);
+    const back = await plays(p, id);
     log(!down.seen.length && back.seen.join() === id, 'A film that failed to load plays the next time it is pointed at', back.seen.join() || 'nothing');
   } catch (e) { log(false, 'A film that failed to load plays the next time', e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // the player gives up half way: it falls back to "not started" and shows black
+if (!notMine()) { // the player gives up half way: it falls back to "not started" and shows black
   const { ctx, p } = await filmPage('/land-of-hope');
   try {
     const [id] = await filmCards(p);
-    await pointAt(p, id); await p.waitForTimeout(1300);
-    const on = await playing(p), h = await p.$(`[data-lb-yt="${id}"] iframe`);
-    await (await h.contentFrame()).evaluate(() => set(-1)); await p.waitForTimeout(700);
-    const covered = await h.evaluate((e) => +getComputedStyle(e).opacity);
+    await pointAt(p, id);
+    const on = await plays(p, id), h = await p.$(`[data-lb-yt="${id}"] iframe`);
+    await (await h.contentFrame()).evaluate(() => set(-1));
+    const covered = await until(() => h.evaluate((e) => +getComputedStyle(e).opacity), (o) => o === 0);
     await p.mouse.move(4, 400); await p.waitForTimeout(300);
-    await pointAt(p, id); await p.waitForTimeout(1300);
-    const back = await playing(p);
+    await pointAt(p, id);
+    const back = await plays(p, id);
     log(on.seen.length === 1 && covered === 0 && back.seen.join() === id, 'A film that breaks down half way gives the still back, and plays next time', `film cover ${covered}, next time ${back.seen.join() || 'nothing'}`);
   } catch (e) { log(false, 'A film that breaks down half way', e.message.split('\n')[0]); }
   await ctx.close();
 }
 for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who asked for less motion', { reduced: true }], ['A film YouTube cannot play', { blocked: true }]]) {
+  if (notMine()) continue;
   const { ctx, p } = await filmPage('/land-of-hope', opts);
   try {
     const [id] = await filmCards(p);
@@ -442,6 +455,35 @@ for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who a
     log(r.still && !r.covered && (opts.blocked || !r.frames), `${name} keeps the still`, `${r.frames} players in cards, still ${r.covered ? 'covered' : 'visible'}`);
   } catch (e) { log(false, `${name} keeps the still`, e.message.split('\n')[0]); }
   await ctx.close();
+}
+
+/* 9. Nothing is missing: every file a page asks this site for arrives, scrolling from its first screen to its last */
+for (const w of WIDTHS) for (const path of ['/', '/about', '/land-of-hope', '/the-chill-gallery', '/oeru', '/contact', '/projects', '/process', '/cv']) {
+  if (notMine()) continue;
+  const ctx = await ctxFor(w); const p = await ctx.newPage(); const asked = new Set(), missing = new Set();
+  p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; asked.add(u.pathname); if (r.status() >= 400) missing.add(`${r.status()} ${u.pathname}`); });
+  try {
+    await p.goto(base + path, { waitUntil: 'load' });
+    for (let y = 0; y < await p.evaluate(() => document.documentElement.scrollHeight); y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120); }
+    await p.waitForTimeout(800);
+    log(!missing.size && asked.size > 1, `Every file ${path} needs is there @${w}`, missing.size ? 'missing: ' + [...missing].join(', ') : `${asked.size} files`);
+  } catch (e) { log(false, `Every file ${path} needs is there @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+
+/* 9b. The same for what no page asks for by itself at this screen size: other picture sizes, the CV file, every link */
+if (!notMine()) {
+  const text = new Map(), missing = []; let n = 0;
+  const get = async (path) => { const r = await fetch(new URL(path, base + '/')); return r.ok ? r.text() : ''; };
+  try {
+    const pages = ['/', '/projects', '/process', '/cv', '/no-such-page'], names = new Set();
+    for (const path of pages) text.set(path, path === '/no-such-page' ? await (await fetch(base + path)).text() : await get(path));
+    for (const html of [...text.values()]) for (const [, name] of html.matchAll(/(?:src|href)="\/?([\w-]+\.(?:js|css))(?:\?[^"]*)?"/g)) if (!text.has('/' + name)) text.set('/' + name, await get('/' + name));
+    for (const t of text.values()) for (const [name] of t.matchAll(/assets\/[\w./%-]*\.\w+/g)) names.add('/' + name);
+    for (const path of pages) for (const [, link] of text.get(path).matchAll(/(?:href|src)="(?![a-z]+:|\/\/|#|[^"]*\{)([^"#?]+)/g)) names.add('/' + link.replace(/^\.?\//, ''));
+    for (const name of names) { n++; const r = await fetch(base + name, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${name}`); }
+    log(n > 100 && !missing.length, 'Every file and link named in the code is there', missing.length ? 'missing: ' + missing.join(', ') : `${n} names in ${text.size} files`);
+  } catch (e) { log(false, 'Every file and link named in the code is there', e.message.split('\n')[0]); }
 }
 
 await browser.close();

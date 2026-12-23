@@ -16,8 +16,8 @@ const { rewrites = [], redirects = [], headers = [] } = JSON.parse(readFileSync(
 for (const r of [...rewrites, ...redirects, ...headers]) if (/:\w/.test(r.source) || r.has || r.missing) throw new Error(`tests/serve.mjs cannot follow this vercel.json rule: ${JSON.stringify(r)}`);
 const fits = (url) => (r) => new RegExp(`^${r.source}$`).test(url);
 // git reads .vercelignore with the same pattern rules as .gitignore, so ask git which files it hides
-const hidden = new Set(existsSync(path.join(root, '.vercelignore'))
-  ? execFileSync('git', ['ls-files', '-z', '-ci', '--exclude-from=.vercelignore'], { cwd: root }).toString().split('\0').filter(Boolean) : []);
+const hidden = new Set(['vercel.json', '.vercelignore', '.gitignore', ...(existsSync(path.join(root, '.vercelignore'))
+  ? execFileSync('git', ['ls-files', '-z', '-ci', '--exclude-from=.vercelignore'], { cwd: root }).toString().split('\0').filter(Boolean) : [])]);
 /** The file behind an address, or undefined: outside the site, hidden, or not there. */
 function served(url) {
   const name = path.normalize(url).replace(/^\/+/, ''), file = path.join(root, name);
