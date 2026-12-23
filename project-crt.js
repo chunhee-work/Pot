@@ -69,12 +69,14 @@
 
   var cv, gl, pr, buf, ib, loc, nIdx, U = {}, tex = [], markTex = null, srcs = [], vel = 0, lastY = scrollY, t0 = performance.now(), ok = false, shown = -1;
   function setup(stage) {
+    if (cv && gl && worlds && worlds.code) { var old = gl.getExtension('WEBGL_lose_context'); cv = null; if (old) old.loseContext(); }   /* the built worlds are large: give the old ones back first */
     cv = document.createElement('canvas'); cv.className = 'ph-crt'; cv.setAttribute('aria-hidden', 'true');
     stage.insertBefore(cv, stage.firstChild);
-    gl = cv.getContext('webgl', { premultipliedAlpha: true, antialias: true, alpha: false });
+    var how = { premultipliedAlpha: true, antialias: true, alpha: false };
+    gl = (WD && window.__worldsCode && cv.getContext('webgl2', how)) || cv.getContext('webgl', how);
     if (!gl) { plain(); d.setAttribute('data-pt', 'b'); return false; }
     /* the browser dropped the drawing surface (memory, sleep): fall back to the plain hand-over, never a black stage */
-    cv.addEventListener('webglcontextlost', function () { ok = false; this.remove(); plain(); d.setAttribute('data-pt', 'b'); });
+    cv.addEventListener('webglcontextlost', function () { if (this !== cv) return; if (worlds && worlds.code && window.__worldsSlow(true)) { this.remove(); return; } ok = false; this.remove(); plain(); d.setAttribute('data-pt', 'b'); });
     function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
     try { pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); }
     catch (e) { console.warn('crt', e); plain(); d.setAttribute('data-pt', 'b'); cv.remove(); return false; }
@@ -170,7 +172,7 @@
   }
   function draw(W, Hh, now, st, s, o) {
     var mob = W < 768, alpha = o.alpha;
-    var dpr = Math.min(devicePixelRatio || 1, 1.5);
+    var dpr = Math.min(devicePixelRatio || 1, worlds && worlds.code ? 2 : 1.5);
     gl.uniform2f(U.uRes, W, Hh); gl.uniform2f(U.uC, o.x, o.y); gl.uniform2f(U.uSize, o.w, o.h);
     gl.uniform1f(U.uBow, o.bow); gl.uniform1f(U.uTilt, o.tilt); gl.uniform1f(U.uBulge, o.bulge); gl.uniform1f(U.uF, Math.max(W, Hh) * 1.4);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[st.i]); gl.uniform1i(U.uTex, 0);
@@ -219,7 +221,7 @@
     requestAnimationFrame(frame);
     var stage = document.querySelector('.ph-stage'), track = document.querySelector('[data-ph-track]');
     if (!on() || !stage || !track) { if (wasOn) { d.classList.remove('crt-on'); window.__crtK = undefined; lightOff(); } wasOn = false; return; }
-    if (!cv || !stage.contains(cv)) { if (!setup(stage)) return; srcs = []; tex = []; markTex = null; ok = true; }
+    if (!cv || !stage.contains(cv)) { if (WD && !window.__worldsReady()) return; if (!setup(stage)) return; srcs = []; tex = []; markTex = null; ok = true; }
     if (!ok) return;
     if (!wasOn) d.classList.add('crt-on'); wasOn = true;
     var y = scrollY, dt = Math.max(8, now - (frame.t || now - 16)); frame.t = now; vel = lerp(vel, (y - lastY) / dt * 16, .2); lastY = y;
@@ -233,15 +235,22 @@
     }
     var A = at(x, n);
     window.__crtK = window.__crtK0 = A.k;
-    var sr = stage.getBoundingClientRect(), W = sr.width, Hh = sr.height, dpr = Math.min(devicePixelRatio || 1, 1.5);
-    if (sr.bottom < 0 || sr.top > innerHeight) { lightOff(); return; }
+    var sr = stage.getBoundingClientRect(), W = sr.width, Hh = sr.height, dpr = Math.min(devicePixelRatio || 1, worlds && worlds.code ? 2 : 1.5);
+    if (sr.bottom < 0 || sr.top > innerHeight) {
+      lightOff();
+      /* the code worlds take a moment to build: done in small bites while the page above is still being looked at */
+      if (worlds && worlds.code && sr.top > 0 && document.readyState === 'complete') { worlds.want(0); if (now > 6000) worlds.want(1); worlds.rest(); }
+      return;
+    }
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
     gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(.027, .027, .027, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     var vis = {};
     A.list.forEach(function (st) { vis[st.i] = st; });
     its.forEach(function (it, i) {
       source(i, it);
-      var cube = srcs[i].cube, near = !!vis[i]; it.classList.toggle('is-near', near); it.classList.toggle('is-cube', srcs[i].white);
+      var cube = srcs[i].cube, near = !!vis[i], hold = A.list.length === 1 && A.list[0];
+      /* the next film is running before its card comes up */
+      if (hold && i === hold.i + 1 && hold.h > .35) near = true; it.classList.toggle('is-near', near); it.classList.toggle('is-cube', srcs[i].white);
       var sv = it.querySelector('section-video'); if (near && sv && !cube) { sv.offstage = false; if (sv.play) sv.play(); }
       /* the words show while the project fills the screen */
       var bd = it.querySelector('.ph-body'), st = vis[i], op = 0;
@@ -262,6 +271,7 @@
         worlds.draw({ a: A.list[0].i, b: A.list[1].i, mix: Math.max(0, Math.min(1, (q - .385) / .23)), qa: Math.min(1, q / .6), qb: Math.max(0, 1 - (q - .4) / .6) * .8, live: q > .04 && q < .96, now: now, W: W, H: Hh, dpr: dpr, rect: sr,
           cards: put.map(function (o) { return [o.x, o.y, o.w, o.h, o.gone ? 0 : Math.max(0, Math.min(1, (1 - o.w / W) * 4))]; }) });
       } else worlds.rest();
+      if (worlds.code && (!window.__worldsCode || worlds.stuck() && window.__worldsSlow())) { cv.remove(); return; }   /* the next frame sets the painted worlds up */
       film(); gl.viewport(0, 0, cv.width, cv.height);
     }
     /* on the white oeru picture the marks of the page turn dark */

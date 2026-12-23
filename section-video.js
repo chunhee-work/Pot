@@ -35,9 +35,10 @@
       if (this.near) this.near.disconnect();
       if (!('IntersectionObserver' in window)) { this.poster(); this.load(); return; }
       this.near = new IntersectionObserver((entries) => {
-        if (entries.some((en) => en.isIntersecting)) { this.poster(); this.near.disconnect(); }
+        if (entries.some((en) => en.isIntersecting)) { this.poster(); this.near.disconnect(); if (this.first()) this.preload(); }
       }, { rootMargin: '150% 0px' });
       this.near.observe(this);
+      if (this.first()) { const go = () => setTimeout(() => { if (this.isConnected && this.getClientRects().length) this.preload(); }, 600); if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true }); }
       // a wide margin loads it; a tight one decides whether it should be running
       this.io = new IntersectionObserver((entries) => {
         entries.forEach((en) => {
@@ -100,6 +101,10 @@
 
     /* a stacked hero waits until its stack is on screen; other bands load within the margin */
     onscreen() { if (!this.closest('.ph-it')) return true; const r = this.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }
+
+    /* the hero a stack opens on: fetched ahead, once the page itself has loaded, so that it is already
+       moving when the first bit of it shows. Every route is the same file, so only where the stack has a box */
+    first() { const it = this.closest('.ph-it'); return !!it && !it.previousElementSibling?.classList.contains('ph-it') && !this.reduced && !(navigator.connection && navigator.connection.saveData); }
 
     /* fetch ahead without playing: the next hero in a stack, one step early */
     preload() { this._early = true; this.load(); }
