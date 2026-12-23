@@ -28,7 +28,7 @@ const look = (idOrUrl) => 'get_deployment ' + JSON.stringify({ slug: TEAM, idOrU
 export async function stand(n, gh, wait, here = '') {
   const text = [], say = (...lines) => text.push(...lines)
   const end = (ready = false) => ({ ready, text: text.join('\n') })
-  const api = `gh api repos/${REPO}`
+  const api = `gh api repos/${REPO}`, me = `node scripts/pr.mjs ${n}`
   const live = (await gh('')).default_branch
   const newest = (await gh(`/commits/${live}`)).sha
   let pr = await gh(`/pulls/${n}`)
@@ -40,7 +40,7 @@ export async function stand(n, gh, wait, here = '') {
     const undo = (await gh('/pulls?state=all&per_page=100')).find((p) => (p.merged_at || p.state === 'open') && new RegExp(`撤掉 #${n}(?!\\d)`).test(p.title))
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
       `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`,
-      'Another one? Put the newest online, wait until it is READY, and run this again:', online(live, newest, 'production'),
+      `Another one? Put the newest online with the next line, wait until it is READY, then ${me} again:`, online(live, newest, 'production'),
       `The same? node tests/files.mjs https://${SITE}.vercel.app, open the changed pages yourself, then send Chun Hee their address and pictures.`,
       undo ? `PR ${undo.number} (${undo.merged_at ? 'merged' : 'open'}) takes it back.`
         : `Broken, or not wanted any more? What takes it back: ${fetch} && git switch -c undo-${n} FETCH_HEAD && git revert -m 1 ${pr.merge_commit_sha}, push, and a PR called «撤掉 #${n}»`)
@@ -78,7 +78,7 @@ export async function stand(n, gh, wait, here = '') {
     await wait()
     pr = await gh(`/pulls/${n}`)
   }
-  if (!trial) { say('GitHub has not looked at its last commit yet.', 'NEXT: run this again in a minute'); return end() }
+  if (!trial) { say('GitHub has not looked at its last commit yet.', `NEXT: ${me} again in a minute`); return end() }
   say('A preview of the site as it will be after the merge (already made for this commit? Use that one, Vercel makes 100 a day):', online(pr.head.ref, trial),
     `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: node tests/files.mjs https://<alias>, then open the changed pages.`)
 
@@ -90,7 +90,7 @@ export async function stand(n, gh, wait, here = '') {
   const { workflow_runs: runs } = await gh(`/actions/workflows/site-tests.yml/runs?head_sha=${pr.head.sha}&per_page=100`)
   const test = runs.find((r) => r.conclusion !== 'skipped')
   const stuck = test && test.status !== 'completed' && Date.now() - Date.parse(test.run_started_at) > STUCK * 60e3
-  if (test && test.status !== 'completed' && !stuck) { say('site-tests is running. It takes five to ten minutes.', 'NEXT: wait, then run this again'); return end() }
+  if (test && test.status !== 'completed' && !stuck) { say('site-tests is running. It takes five to ten minutes.', `NEXT: wait, then ${me} again`); return end() }
   let note = ''
   if (test?.conclusion !== 'success') {
     const [job] = test && !stuck ? (await gh(`/actions/runs/${test.id}/jobs`)).jobs : []
@@ -104,14 +104,14 @@ export async function stand(n, gh, wait, here = '') {
     }
     if (here !== pr.head.sha) {
       say(stuck ? 'GitHub has had no machine for the tests for a long time.' : test ? "GitHub stopped the tests before their first step: this month's free minutes are probably used up." : 'GitHub has not started the tests for its last commit.',
-        `NEXT: ${test ? '' : "run this again in five minutes. Still not started (GitHub is down, or this month's free minutes are used up)? Then "}git pull, node tests/all.mjs in this folder, and run this again: it knows which commit was green here. Tell Chun Hee that GitHub did not test it`)
+        `NEXT: ${test ? '' : `${me} again in five minutes. Still not started (GitHub is down, or this month's free minutes are used up)? Then `}git pull, node tests/all.mjs in this folder, and ${me} again: it knows which commit was green here. Tell Chun Hee that GitHub did not test it`)
       return end()
     }
     note = ' Tests ran on another machine, not on GitHub.'
   }
   say(note ? 'The tests were green on this machine for exactly this commit, and it has everything that is live.' : 'site-tests is green, and it has everything that is live.',
-    'NEXT: is anything missing that the table in the project instructions asks for? That first. Then look at the preview yourself, and ask Chun Hee with a decision card unless they already said yes to this. With their yes: run this once more, merge with the line below, run this again:',
-    `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message="Approved by Chun Hee: <when>.${note}" || echo "Not merged. Run node scripts/pr.mjs ${n} again"`)
+    `NEXT: is anything missing that the table in the project instructions asks for? That first. Then look at the preview yourself, and ask Chun Hee with a decision card unless they already said yes to this. With their yes: ${me} once more, merge with the next line, ${me} again:`,
+    `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message="Approved by Chun Hee: <when>.${note}" || echo "Not merged. ${me} says why"`)
   return end(true)
 }
 
