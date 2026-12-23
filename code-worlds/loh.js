@@ -53,6 +53,8 @@
       'vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}' +
       /* which block of stone a point belongs to, and how far it is from the joint */
       'vec3 vor(vec3 p,out float e){vec3 i=floor(p),f=fract(p),r=vec3(0.);float a=9.,b=9.;for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 g=vec3(x,y,z),o=h33(i+g),d=g+o-f;float l=dot(d,d);if(l<a){b=a;a=l;r=o;}else b=min(b,l);}e=sqrt(b)-sqrt(a);return r;}' +
+      /* the small breaks: eight neighbours instead of twenty-seven */
+      'vec3 vor8(vec3 p,out float e){vec3 i=floor(p-.5),f=p-i,r=vec3(0.);float a=9.,b=9.;for(int k=0;k<8;k++){vec3 g=vec3(k&1,(k>>1)&1,k>>2),o=h33(i+g),d=g+.2+.6*o-f;float l=dot(d,d);if(l<a){b=a;a=l;r=o;}else b=min(b,l);}e=sqrt(b)-sqrt(a);return r;}' +
       'const vec4 LP[5]=vec4[5](vec4(-9.7,5.3,8.4,2.1),vec4(-7.2,5.6,5.6,1.5),vec4(10.2,6.4,5.6,1.8),vec4(7.6,6.4,1.3,1.2),vec4(-10.35,10.6,2.5,1.5));vec3 lamps(vec3 w,vec3 n,float s){vec3 c=vec3(0.);for(int i=0;i<5;i++){vec3 q=LP[i].xyz-w;float l=length(q);c+=vec3(1.,.46,.13)*LP[i].w*(.35+.65*max(dot(n,q/l),0.))/(1.+l*l*.55);}return c*(s*1.5+.10);}';
     var SW = 'vec3 brk(vec3 p){vec3 c=floor(p/3.2);vec3 h=vec3(h3(c),h3(c+7.),h3(c+13.))-.5;return p+(h*22.+vec3(sign(p.x)*7.,6.,0.))*uAt.y*uAt.y*1.2;}';
     var low = [], up = [], down = [], side = [];
@@ -85,7 +87,7 @@
           R0 = vol.done(); vol = null; var P = R0.p, N = R0.n; m.rk = E.mesh({ p: P, n: N, i: R0.i });
           for (var i = 0; i < P.length; i += 3) { if (P[i + 1] < .5) continue; if (N[i + 1] > .72) up.push(i); else if (N[i + 1] < -.25 && P[i + 1] > 7) down.push(i); else if (Math.abs(N[i + 1]) < .5) side.push(i); }
           S.rk = E.prog(SW + 'void main(){vec3 p=aP;float b=sat(uClip.w*1.4);p.y=mix(-8.+p.y*.3,p.y,b);p=brk(p);vW=p;vN=aN;vU=aP.xy;gl_Position=put(p);}', LIGHT +
-            'void main(){gate();DEPTHONLY;float s=state(vW,.16);vec3 n0=normalize(vN),v=normalize(uEye.xyz-vW),w=vW;float a=fb3(w*vec3(.55,.30,.55)),b=fb3(w*vec3(2.1,1.2,2.1)+5.);vec3 q=w+(vec3(a,b,a)-.5)*1.3;float e1,e2;vec3 r1=vor(q*vec3(.62,.24,.62),e1),r2=vor(q*vec3(1.7,.75,1.7)+7.,e2);float near=smoothstep(34.,12.,distance(w,uEye.xyz));' +
+            'void main(){gate();DEPTHONLY;float s=state(vW,.16);vec3 n0=normalize(vN),v=normalize(uEye.xyz-vW),w=vW;float a=fb3(w*vec3(.55,.30,.55)),b=fb3(w*vec3(2.1,1.2,2.1)+5.);vec3 q=w+(vec3(a,b,a)-.5)*1.3;float e1,e2;vec3 r1=vor(q*vec3(.62,.24,.62),e1),r2=vor8(q*vec3(1.7,.75,1.7)+7.,e2);float near=smoothstep(34.,12.,distance(w,uEye.xyz));' +
             'float fg=fine(w*vec3(1.,.6,1.)),hl=smoothstep(.030,.0,abs(grit(q*vec3(2.9,1.15,2.9)+3.)-.5))*smoothstep(.42,.60,b)*near;float dt=n3(w*5.3)*.55+n3(w*13.+3.)*.45,cr=smoothstep(.10,.0,e1)*smoothstep(.40,.60,n3(w*.8+2.)*.8+b*.25),c2=smoothstep(.07,.0,e2)*smoothstep(.50,.70,a+.05);vec3 n=normalize(n0+(r1-.5)*1.15+(r2-.5)*.62);n=bump(n,w,b*.24+dt*.050*near-smoothstep(.20,.0,e1)*.055-smoothstep(.24,.0,e2)*.035*(1.-smoothstep(.02,.07,fwidth(e2)))+fineH(w*vec3(1.,.6,1.))*.075*near,1.);' +
             /* moss and small ivy where the rock faces up, in the joints and in patches */
             'float up=n0.y*.6+n.y*.4,ms=smoothstep(.30,.62,up+(b-.5)*.9);ms=max(ms,smoothstep(.60,.74,fb3(w*.45+3.)+b*.22)*smoothstep(-.5,.2,n0.y)*.85);ms=max(ms,(cr*.6+c2*.35)*smoothstep(.40,.6,a));' +
