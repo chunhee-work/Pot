@@ -66,7 +66,7 @@ vec3 done(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-
 `;
   var MAIN=`
 void main(){vec3 X=dFdx(vP),Y=dFdy(vP);gE=0.;vec4 o=one(vP);
-  if(gE>.5&&Q>.5){vec4 e=o;e.rgb*=e.a;vec4 s=e;e=one(vP+X*.3+Y*.12);e.rgb*=e.a;s+=e;e=one(vP-X*.3-Y*.12);e.rgb*=e.a;s+=e;e=one(vP-X*.12+Y*.3);e.rgb*=e.a;s+=e;e=one(vP+X*.12-Y*.3);e.rgb*=e.a;s+=e;s*=.2;if(s.a>0.)s.rgb/=s.a;o=s;}
+  if(gE>.5&&Q>.5){vec4 e=o;e.rgb*=e.a;vec4 s=e;e=one(vP+X*.3+Y*.12);e.rgb*=e.a;s+=e;e=one(vP-X*.3-Y*.12);e.rgb*=e.a;s+=e;float n=3.;if(Q>.9){e=one(vP-X*.12+Y*.3);e.rgb*=e.a;s+=e;e=one(vP+X*.12-Y*.3);e.rgb*=e.a;s+=e;n=5.;}s/=n;if(s.a>0.)s.rgb/=s.a;o=s;}
   if(o.a<.002)discard;gl_FragColor=vec4(done(o.rgb),o.a);}`;
 
   var BODY={
@@ -169,9 +169,9 @@ vec4 one(vec3 P){vec3 ro=vE,rd=normalize(P-ro);ro.xz=rot(ROT)*ro.xz;rd.xz=rot(RO
     var U={tG:{value:quick},tN:{value:fine},matcap:{value:A.skin.matcap},uG:{value:new Float32Array([].concat.apply([],cells.map(function(c){return[c[0],c[1],c[2]-tw/2,0]})))},uT:{value:{x:F.w,y:F.h}},K:{value:0},T:{value:0},PX:{value:.001},S:{value:5},ROT:{value:0},Q:{value:1},M:{value:{x:0,y:0}},uL:{value:new Float32Array(16)},ZM:{value:.5},RUN:{value:0},DROP:{value:1.1},DEN:{value:0},CUT:{value:.17}};
     var mat=new T.BKk({uniforms:U,vertexShader:VERT,fragmentShader:'#define CELLE '+(CELL/1000).toFixed(4)+'\n#define BOUNCE 5\n'+HEAD.replace('/*SKIN*/',own)+BODY[kind]+MAIN,transparent:true,depthWrite:false});
     var sz=kind===1?[16.4,7.4,5.2]:[6.6,4.6,6.6],shell=new T.eaF(new T.iNn(sz[0],sz[1],sz[2]),mat);shell.renderOrder=5;shell.frustumCulled=false;root.add(shell);root.rotation.order='YXZ';
-    var mx=0,my=0,t0=null,slow=0;
+    var mx=0,my=0,t0=null,slow=0,tired=0;
     return function(t,g){var k=state.out,tall=cam.aspect<.8,az=Math.atan2(cam.position.x,cam.position.z),el=Math.atan2(cam.position.y-cube.position.y,Math.hypot(cam.position.x,cam.position.z)),e;
-      root.visible=k<1&&g<.5;if(!root.visible)return;cube.visible=false;var dt=t0===null?0:Math.min(.1,t-t0);t0=t;slow=c01(slow+(dt>.034?.02:-.01));if(slow>=1)U.Q.value=0;
+      root.visible=k<1&&g<.5;if(!root.visible)return;cube.visible=false;var dt=t0===null?0:Math.min(.1,t-t0);t0=t;slow=c01(slow+(dt>.034?.02:-.01));/* a slow screen smooths the edges with fewer samples, and with none only while the scroll moves */U.Q.value=slow<1&&!tired?1:(tired=1,k>.02?0:.75);
       mx+=((state.mx||0)-mx)*(1-Math.exp(-dt*7));my+=((state.my||0)-my)*(1-Math.exp(-dt*7));
       /* the rain waits above until the scroll starts */
       var fall=io(seg(k,.3,1));A.bars.forEach(function(b){b.m.position.y+=(1-fall)*26});

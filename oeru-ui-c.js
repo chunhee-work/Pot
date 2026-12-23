@@ -142,7 +142,7 @@ window.OERU_UI&&OERU_UI.ready&&OERU_UI.ready('c',function(box){
   document.addEventListener('visibilitychange',wake);
   if(!still)setInterval(function(){var s=SC[front];if(!on||document.hidden||flat||!s||s.L.net||(dlg&&dlg.open))return;var n=(s.i+1)%P[s.k].go.length;if(s.on){s.i=n;try{s.w.oeruAt(P[s.k].go[n])}catch(_){}}else show(s,n)},2300);
   layout();
-  if(can){var sc=el('script');sc.src='/oeru-ui-open.js?v=7';sc.onload=sc.onerror=first;document.head.appendChild(sc)}
+  if(can){var sc=el('script');sc.src='/oeru-ui-open.js?v=8';sc.onload=sc.onerror=first;document.head.appendChild(sc)}
 
   /* every screen */
   var two=box.querySelectorAll('.ouc-two'),parts=box.querySelector('.ouc-parts'),panel=box.querySelector('.ouc-scroll'),pane=box.querySelector('.ouc-pane');
