@@ -42,6 +42,14 @@
 {"g":"Account","s":[{"id":"more","t":"Menu","r":"more","n":"Everything that is not a daily action, each with a line saying what it is.","p":["more-p-c38387592b.webp",546,1181]},
 {"id":"referral","t":"Referral Program","r":"referral","n":"The link, the bonus and the earnings on one page, in that order.","d":["referral-d-b7e53ffb69.webp",1320,825],"p":["referral-p-b12e034139.webp",546,1181]},
 {"id":"settings","t":"Settings","r":"settings","n":"Account, sound, connections.","d":["settings-d-e9c84a5291.webp",1320,825],"p":["settings-p-0ece75b11a.webp",546,1181]}]}];
+  /* the wheel shows only these: the moments with light and motion in them, picked with Chun Hee 2026-12-23. Cut from the game's own films and screens; c is the light each one throws */
+  var SHOTS = [
+    {"id":"world","t":"The sign-in","r":"","n":"The world behind the login form.","c":"46,190,190","d":["w-world-d-3f20df7b78.webp",1600,1000,"w-world-d-4b86adb2e8.mp4","w-world-d-4b86adb2e8.mp4"],"p":["w-world-p-521e310252.webp",720,1000,"w-world-p-ccc3d81e6c.mp4","w-world-p-ccc3d81e6c.mp4"]},
+    {"id":"pack","t":"Demo pack","r":"","n":"Open a pack before you have an account.","c":"20,150,165","d":["w-pack-d-5274c3691d.webp",1280,800,"w-pack-d-7bd6916ce7.webm","w-pack-d-416a1861cf.mp4"],"p":["w-pack-p-eac3ec5143.webp",576,800,"w-pack-p-f30842588e.webm","w-pack-p-822289eda3.mp4"]},
+    {"id":"gold","t":"Opening film","r":"","n":"Eighteen seconds with the card before anything is asked.","c":"214,150,62","d":["w-gold-d-b9f72b14ce.webp",1280,800,"w-gold-d-fd6cd6a8c4.webm","w-gold-d-b3079e125f.mp4"],"p":["w-gold-p-0395fe9a1b.webp",576,800,"w-gold-p-226886ac15.webm","w-gold-p-238bc07b8a.mp4"]},
+    {"id":"ring","t":"Refill ring","r":"","n":"Ten refills circle the pack, so the count is something you tap.","c":"40,190,200","d":["w-ring-d-8d4ab34d0f.webp",1280,800],"p":["w-ring-p-c2e4bb8026.webp",576,800]},
+    {"id":"deck","t":"The deck","r":"","n":"Ultra Rare+, fanned out like a winning hand.","c":"30,120,120","d":["w-deck-d-0382a99154.webp",1280,800,"w-deck-d-5d90c72da4.mp4","w-deck-d-5d90c72da4.mp4"],"p":["w-deck-p-8bca2d28cc.webp",576,800,"w-deck-p-1bbb77e3d5.mp4","w-deck-p-1bbb77e3d5.mp4"]},
+    {"id":"edge","t":"Gold edge","r":"","n":"The top rarity wears its metal on the rim.","c":"220,140,50","d":["w-edge-d-7102c96875.webp",1280,800,"w-edge-d-4c4e37921d.webm","w-edge-d-fe15d81310.mp4"],"p":["w-edge-p-8d7e8548a5.webp",576,800,"w-edge-p-a5f06a3179.webm","w-edge-p-8aa20c36b1.mp4"]}];
   var m = /[?&]gs=([abcd0])/.exec(location.search), LOOK = m ? m[1] : 'd';
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var apple = /Apple/.test(navigator.vendor || '');
@@ -324,18 +332,17 @@
      above and below turn away. One number runs it: 0 is the ring, 1 is the drum with the first screen at the front, and so on.
      The original takes the mouse wheel away from the page; here the page scroll itself turns it, so touch, keys and the scrollbar work too. */
   function lookD(root) {
-    var list = ['film', 'pack', 'signin', 'home', 'refills', 'vault', 'card', 'roster', 'forge', 'battle', 'arena', 'report', 'bounty', 'leaderboard', 'skills', 'pulse']
-      .map(function (id) { return ALL.filter(function (s) { return s.id === id; })[0]; }), N = list.length;
-    var STEP = 40, DRUM = 2.22, LENS = 2.7, RING_R = 1.14, BOW = 1.82, CULL = 1.6, EASE = .12, SETTLE = 140;
+    var list = SHOTS, N = list.length, go0 = /[?&]go=([abc])/.exec(location.search), OPEN = go0 ? go0[1] : 'a';
+    var STEP = 50, DRUM = 1.2, LENS = 2.7, BOW = .55, CULL = 1.6, EASE = .12, SETTLE = 140;
     var small = matchMedia('(max-width: 899px) and (orientation: portrait)'), M = {}, turn = 0, target = 0, active = -1, raf = 0, rest = 0, was = 0, spot = -1, tail = 0, open, seen = false;
     var drum = h('div', 'gs-wdrum'), stage = h('div', 'gs-wstage', {}, [drum]);
     var label = h('div', 'gs-wlabel', {}, [h('h2', '', { html: 'Gacha <b>screens</b>' }), h('p', '', { text: 'Scroll to turn it' })]);
     var name = h('h3', 'gs-wname'), note = h('p', 'gs-note'), count = h('span', 'gs-count'), say = h('div', 'gs-wsay', {}, [count, name, note]);
     var index = h('ol', 'gs-windex', { 'aria-label': 'Screens on the wheel' });
-    var pin = h('div', 'gs-wpin', {}, [stage, label, say, index]), tall = h('div', 'gs-tall', {}, [pin]);
+    var glow = h('div', 'gs-wglow', { 'aria-hidden': 'true' }), pin = h('div', 'gs-wpin gs-go-' + OPEN, {}, [glow, stage, h('div', 'gs-wshade', { 'aria-hidden': 'true' }), label, say, index]), tall = h('div', 'gs-tall', {}, [pin]);
     var cards = list.map(function (s, i) {
       var face = h('span', 'gs-wf'), b = h('button', 'gs-wc', { type: 'button', tabindex: '-1', 'aria-label': 'Open ' + s.t }, [face]);
-      b.addEventListener('click', function () { if (moved) return; if (i === active && target >= 1) open(s, ALL, b); else go(i + 1); });
+      b.addEventListener('click', function () { if (moved) return; if (i === active && target >= 1) open(s, list, b); else go(i + 1); });
       drum.appendChild(b);
       var x = h('button', '', { type: 'button', text: s.t }); x.addEventListener('click', function () { go(i + 1); });
       index.appendChild(h('li', '', {}, [x]));
@@ -358,9 +365,8 @@
       var w = stage.clientWidth, H = stage.clientHeight; if (!w || !H) return;
       /* the page above gets taller or shorter with the width: stay on the screen that was in front */
       var keep = M.unit && M.w !== w && spot >= 0 && spot <= N ? Math.round(spot) : -1, past = M.unit && spot > N, page = document.documentElement.style;
-      var up = small.matches, ratio = up ? .72 : 1.6, cw = up ? Math.min(H * .42 * ratio, w * .6) : Math.min(H * .38 * ratio, w * .38), ch = cw / ratio;
-      var ring = Math.min(ch * RING_R, (w / 2 - 10) / (1 + Math.PI / N * .82 / ratio));
-      M = { w: w, ring: ring, scale: clamp(2 * Math.PI * ring / N * .82 / cw, .16, 1), drum: ch * DRUM, bow: ch * BOW * (up ? .35 : 1), unit: up ? 300 : 420 };
+      var up = small.matches, ratio = up ? .72 : 1.6, cw = up ? Math.min(H * .55 * ratio, w * .86) : Math.min(H * (H > 430 ? .64 : .56) * ratio, w * .84), ch = cw / ratio;
+      M = { w: w, h: H, cw: cw, ch: ch, up: up, drum: ch * DRUM, bow: ch * BOW * (up ? .35 : 1), unit: up ? 300 : 420 };
       stage.style.perspective = ch * LENS + 'px';
       pin.style.setProperty('--cw', cw + 'px'); pin.style.setProperty('--ch', ch + 'px');
       var end = tail, tallWas = tall.offsetHeight; tall.style.height = H + N * M.unit + 'px';
@@ -374,6 +380,24 @@
     }
     function read() { var at = tall.getBoundingClientRect(); spot = -at.top / M.unit; tail = at.bottom; var raw = clamp(spot, 0, N); target = reduced ? Math.round(raw) : raw; }
     function go(i) { scrollTo({ top: scrollY + tall.getBoundingClientRect().top + clamp(i, 0, N) * M.unit, behavior: 'instant' }); read(); kick(); }
+    /* where each screen stands before the wheel opens. a: the first one fills the window; b: a wide ring around the title; c: they circle the title in depth */
+    var spin = 0, tick = 0;
+    function gone(now) { var g = tick ? clamp(now - tick, 0, 100) : 0; tick = now; return g; }
+    function pose(i) {
+      var w = M.w, H = M.h, t = (i * 360 / N + spin) * Math.PI / 180, s, x, y;
+      if (OPEN === 'a') {
+        if (i) return { x: 0, y: H * .7, z: 0, ry: 0, rz: 0, s: .8, off: true };
+        s = Math.max(w / M.cw, H / M.ch) * 1.02;
+        return { x: M.up ? 0 : (w - M.cw * s) / 2 * .86, y: H * .04, z: 0, ry: 0, rz: 0, s: s };  /* a narrow window keeps the phone and its cards, not the middle */
+      }
+      if (OPEN === 'b') {
+        s = M.up ? Math.min(w * .29 / M.cw, H * .19 / M.ch) : Math.min(w * .28 / M.cw, H * .25 / M.ch);
+        x = w / 2 - M.cw * s / 2 - 16; y = (M.up ? H * .37 : H / 2) - M.ch * s / 2 - 20;
+        return { x: Math.sin(t) * x, y: -Math.cos(t) * y + H * (M.up ? -.07 : .04), z: 0, ry: 0, rz: Math.sin(t) * 5, s: s };
+      }
+      s = M.up ? .62 : .6; x = w * (M.up ? .5 : .46); y = Math.cos(t);
+      return { x: Math.sin(t) * x, y: y * H * .12 + H * .22, z: (y - 1) * M.ch * .9, ry: -Math.sin(t) * 38, rz: 0, s: s };
+    }
     function draw(now) {
       raf = 0; if (!M.unit) return;
       /* EASE is per 60 Hz frame; a faster screen draws more often and takes smaller steps, so the wheel turns at one speed everywhere */
@@ -381,22 +405,25 @@
       turn = Math.abs(gap) < .0005 || reduced ? target : turn + gap * k; was = turn === target ? 0 : now;
       var m = clamp(turn, 0, 1), pos = Math.max(0, turn - 1), R = Math.PI / 180;
       drum.style.transform = 'translateZ(' + -m * M.drum + 'px)';
+      if (m < 1 && seen && !reduced && OPEN !== 'a') { spin += gone(now) * .006; kick(); }
       cards.forEach(function (c, i) {
-        var d = i - pos, a = d * STEP;
-        c.b.style.transform = 'translateX(' + -m * M.bow * (1 - Math.cos(a * R)) + 'px) rotateZ(' + (1 - m) * d * (360 / N) + 'deg) translateY(' + -(1 - m) * M.ring + 'px) rotateX(' + m * a + 'deg) translateZ(' + m * M.drum + 'px)';
-        var off = m > .5 && Math.abs(d) > CULL; c.b.style.opacity = off ? 0 : 1; c.b.style.pointerEvents = off ? 'none' : '';
+        /* the next screen waits below and comes up as the page goes down */
+        var d = i - pos, a = -d * STEP, o = pose(i), q = 1 - m;
+        c.b.style.transform = 'translate3d(' + (q * o.x - m * M.bow * (1 - Math.cos(a * R))) + 'px,' + q * o.y + 'px,' + q * o.z + 'px) rotateY(' + q * o.ry + 'deg) rotateZ(' + q * o.rz + 'deg) rotateX(' + m * a + 'deg) translateZ(' + m * M.drum + 'px)';
+        var off = m > .5 ? Math.abs(d) > CULL : o.off; c.b.style.opacity = off ? 0 : 1; c.b.style.pointerEvents = off ? 'none' : '';
         c.b.style.zIndex = Math.round(100 - Math.abs(d) * 2);
-        c.face.style.transform = 'scale(' + (M.scale + (1 - M.scale) * m) + ')';
+        c.face.style.transform = 'scale(' + (o.s + (1 - o.s) * m) + ')';
       });
-      label.style.opacity = clamp(1 - m * 2.6, 0, 1); say.style.opacity = m; say.style.visibility = m ? '' : 'hidden'; index.style.opacity = .35 + .65 * m;
-      var at = turn < .5 ? -1 : clamp(Math.round(pos), 0, N - 1);
+      label.style.opacity = clamp(1 - m * 2.6, 0, 1); var told = clamp(m * 2.5 - 1.5, 0, 1); say.style.opacity = told; say.style.visibility = told ? '' : 'hidden'; index.style.opacity = OPEN === 'a' ? .7 + .3 * m : m; index.style.visibility = m || OPEN === 'a' ? '' : 'hidden'; pin.style.setProperty('--m', m.toFixed(3));
+      var at = turn < .5 ? -1 : clamp(Math.round(pos), 0, N - 1); glow.style.backgroundColor = 'rgb(' + list[Math.max(0, at)].c + ')';
       if (at !== active) mark(at);
       if (turn !== target) kick();
     }
+    function front(at) { return at < 0 && OPEN === 'a' ? 0 : at; }  /* the film that fills the window plays before the wheel opens */
     function mark(at) {
       /* the keyboard stays with the screen in front; the ones turned away are out of its reach, the list still names all of them */
       var f = document.activeElement; if (at >= 0 && f !== cards[at].b && cards.some(function (c) { return c.b === f; })) { f = cards[at].b; f.tabIndex = 0; f.focus({ preventScroll: true }); }
-      cards.forEach(function (c, i) { var on = i === at; c.b.setAttribute('aria-hidden', !on && c.b !== f); c.b.tabIndex = on ? 0 : -1; c.b.classList.toggle('gs-front', on); if (on) c.x.setAttribute('aria-current', 'true'); else c.x.removeAttribute('aria-current'); if (on && seen) run(c.m); else halt(c.m); });
+      cards.forEach(function (c, i) { var on = i === at; c.b.setAttribute('aria-hidden', !on && c.b !== f); c.b.tabIndex = on ? 0 : -1; c.b.classList.toggle('gs-front', on); if (on) c.x.setAttribute('aria-current', 'true'); else c.x.removeAttribute('aria-current'); if (i === front(at) && seen) run(c.m); else halt(c.m); });
       active = at; if (at < 0) return;
       name.textContent = list[at].t; note.textContent = list[at].n; count.textContent = (at + 1) + ' / ' + N;
     }
@@ -406,7 +433,7 @@
       if (!M.unit || stage.clientWidth !== M.w) return;  /* a new width: size() comes next and puts it right */
       read(); if (!seen) return; kick(); clearTimeout(rest); rest = setTimeout(function () { target = Math.round(target); kick(); }, SETTLE);
     }, { passive: true });
-    near(tall, function (on) { seen = on; if (on) { size(); target = Math.round(target); if (active >= 0) run(cards[active].m); } else cards.forEach(function (c) { halt(c.m); }); }, '200px');
+    near(tall, function (on) { seen = on; if (on) { size(); target = Math.round(target); var f = cards[front(active)]; if (f) run(f.m); kick(); } else cards.forEach(function (c) { halt(c.m); }); }, '200px');
     if (window.ResizeObserver) new ResizeObserver(size).observe(stage); else addEventListener('resize', size);
     if (small.addEventListener) small.addEventListener('change', function () { dress(); size(); });
     root.addEventListener('keydown', function (e) {
