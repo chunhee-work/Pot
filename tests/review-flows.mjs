@@ -791,6 +791,25 @@ for (const w of WIDTHS) { // everyone is shown in front of their own place, phon
   } catch (e) { log(false, 'An introduction still works when the picture of the place failed', e.message.split('\n')[0]); }
   await ctx.close();
 }
+{ // less motion: the light behind someone leaves with them, and does not stay in the empty place next to them
+  const { ctx, p, errs } = await castPage(1280, { reduced: true });
+  const red = async () => { const b = await p.screenshot(); return p.evaluate(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'), w = i.width, h = i.height; c.width = 80; c.height = h * .2 | 0; const g = c.getContext('2d'); g.drawImage(i, -w * .594 | 0, -h * .5 | 0); const d = g.getImageData(0, 0, 80, c.height).data; let r = 0; for (let k = 0; k < d.length; k += 4) r += d[k] - d[k + 1]; return r / d.length * 4; }, b.toString('base64')); };
+  try {
+    await castReady(p); await p.waitForTimeout(1500); await p.$eval('.cc-hit:nth-child(5)', (e) => e.click()); await p.waitForSelector('.cc-env img.on', { timeout: 12000 }); await p.waitForTimeout(800); await p.keyboard.press('Escape'); await p.waitForTimeout(2500);
+    const a = await red(); log(a < 6 && !errs.length, 'With less motion no light stays behind after going back', `red over green ${a.toFixed(1)}${errs.length ? ', ' + errs[0] : ''}`);
+  } catch (e) { log(false, 'With less motion no light stays behind after going back', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // back to someone whose picture is still fading: it goes on from there instead of going black first (the 3D is not painted, so that frames come quickly)
+  const { ctx, p } = await castPage(1280, { init: (c) => c.addInitScript(() => { for (const k of ['drawElements', 'drawArrays']) WebGL2RenderingContext.prototype[k] = function () {}; }) });
+  try {
+    await castReady(p); await p.waitForTimeout(1500); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => { const i = document.querySelector('.cc-env img.on'); return i && +getComputedStyle(i).opacity > .98; }, null, { timeout: 12000 });
+    const [at, low] = await p.evaluate(() => new Promise((done) => { const i = document.querySelector('.cc-env img.on'), o = () => +getComputedStyle(i).opacity; let at = 0, low = 1, t0 = 0; document.querySelector('.cc-back').click();
+      (function look() { const v = o(); if (!t0 && v < .9) { at = v; t0 = performance.now(); document.querySelector('.cc-hit:nth-child(2)').click(); } else if (t0) low = Math.min(low, v); if (t0 && performance.now() - t0 > 600) done([at, low]); else requestAnimationFrame(look); })(); }));
+    log(low > at - .25, 'Coming back quickly to someone does not flash black', `${at.toFixed(2)} at the click, ${low.toFixed(2)} at the lowest`);
+  } catch (e) { log(false, 'Coming back quickly to someone does not flash black', e.message.split('\n')[0]); }
+  await ctx.close();
+}
 for (const [name, opts] of [['Without WebGL', { noGl: true }], ['With ?cast=0', { path: '/land-of-hope?cast=0' }]]) {
   const { ctx, p } = await castPage(1280, opts);
   try {

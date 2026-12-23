@@ -181,7 +181,7 @@
     if (byHit) focusOn(ui.play, 0);
   }
   /* the place each one lives in: fetched when the mouse is on them or they are chosen, shown once it can be drawn whole */
-  var env = null, places = {};
+  var env = null, places = {}, onTop = 0;
   function place(i) {
     var up = C === L.p ? 1 : 0, o = CAST[i], id = o.s + up, e = places[id];
     if (!e) {
@@ -194,11 +194,13 @@
   }
   function go(i) {
     var e = place(i); show(null);
-    e.ok.then(function () { if (sel !== i || dead) return; show(e); if (!(navigator.connection || {}).saveData) { place((i + 1) % N); place((i + N - 1) % N); } }, function () {});
+    e.ok.then(function () { if (sel !== i || dead) return; if (e.k !== CAST[i].s + (C === L.p ? 1 : 0)) return go(i); show(e); if (!(navigator.connection || {}).saveData) { place((i + 1) % N); place((i + N - 1) % N); } }, function () {});
   }
   function show(e) {
     [].forEach.call(env.children, function (q) { if (q !== e) q.classList.remove('on'); });
-    if (!e) return; env.appendChild(e); while (env.children.length > 2) { var q = env.firstChild; q.remove(); if (places[q.k] === q) delete places[q.k]; } void e.offsetWidth; e.classList.add('on');
+    if (!e) return; if (e.style.zIndex !== '' + onTop) e.style.zIndex = ++onTop;   // the newest lies on top; one that is still here stays in the page, or its fade would start over
+    if (e.parentNode !== env) { env.appendChild(e); void e.offsetWidth; } e.classList.add('on');
+    [].filter.call(env.children, function (q) { return +q.style.zIndex < onTop - 1; }).forEach(function (q) { q.remove(); if (places[q.k] === q) delete places[q.k]; });
   }
   /* the control may still be hidden for a few frames; stop trying once the visitor is somewhere else */
   function focusOn(e, n) {
@@ -499,7 +501,7 @@
       }
       var rim = [.16 + s.h * .3 + k * .5, .5 + near * .5 + s.h * .8 + k * .9 + s.loud * .8, .14 + s.h * .4 + k * .5 + s.loud * .3][glow - 1] * mix(1, .1, K * (1 - k)) * t0;
       (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { if (glow === 2) u.rim.value.set(s.c.r, s.c.g, s.c.b); else u.rim.value.setFromColor(s.w || (s.w = new T.Color(WARM))); u.rim.value.multiplyScalar(rim); });
-      s.b.visible = k > .01 || s.h > .01 && L.fly; if (s.b.visible) {
+      s.b.visible = k > .01 || !!L.fly && s.h > .01; if (s.b.visible) {
         var bu = s.b.material.uniforms; bu.uA.value = Math.max(k * k, L.fly ? s.h * .5 : 0); bu.uV.value = s.loud; bu.uH.value = cv.height;
         tmp.set(x, y + sz * .5, zz).addScaledVector(Fw, sz * .45); s.b.position.copy(tmp); s.b.quaternion.copy(cam.quaternion); s.b.scale.setScalar(sz);
         /* room to the nearest edge of the screen, so the ring is never cut */
