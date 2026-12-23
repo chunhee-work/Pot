@@ -6,7 +6,7 @@
 //   6. KL skyline never crosses the contact rows while scrolling (pixel check, home + /about, 5 widths)
 //   8. Film cards on /land-of-hope and /the-chill-gallery play in place and glow while the mouse is over them, at once and without YouTube
 //   1b. Home first screen: portrait visible, capsule nav hidden, role line not covered, at 390/768/1024/1440
-//   2. /land-of-hope has no "How it's made" screen: after the cast comes the next project, and /process still opens
+//   2. /land-of-hope has no "How it's made" screen: after the cast comes the next project, and /process still opens (old #process links go there too)
 //   3. /#films and /#gameui (old CV links) land on Land of Hope films / The Chill Gallery game UI,
 //      on a fresh load and on a same-page hash change
 //   4. Escape closes every dialog: The Chill Gallery before/after, Land of Hope episode player,
@@ -100,6 +100,16 @@ for (const w of WIDTHS) {
     const ms = await waitUrl(p, /^\/process$/);
     log(ms >= 0, `The link in the episodes text opens /process @${w}`, ms >= 0 ? `arrived in ${ms}ms` : 'stayed on ' + new URL(p.url()).pathname);
   } catch (e) { log(false, `"How it's made" @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+
+for (const w of WIDTHS) for (const from of ['/#process', '/land-of-hope#process']) {
+  const ctx = await ctxFor(w); const p = await ctx.newPage();
+  try {
+    await p.goto(base + from, { waitUntil: 'load' });
+    const ms = await waitUrl(p, /^\/process$/), h = await p.locator('h1').first().textContent();
+    log(ms >= 0 && /made/i.test(h), `Old link ${from} opens /process @${w}`, new URL(p.url()).pathname + ', ' + h.trim());
+  } catch (e) { log(false, `Old link ${from} @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 
