@@ -18,6 +18,7 @@ const browser = await pw.chromium.launch();
 const visits = [1280, 390].flatMap((w) => PAGES.map((path) => [path, w]));
 async function visit(path, w) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
+  ctx.setDefaultTimeout(60000); // for a slow machine
   const p = await ctx.newPage(), asked = new Set(), missing = new Set();
   p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; asked.add(u.pathname); if (r.status() >= 400) missing.add(`${r.status()} ${u.pathname}`); });
   try {

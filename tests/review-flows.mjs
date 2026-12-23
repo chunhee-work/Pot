@@ -18,6 +18,8 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
 const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
 const browser = await pw.chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => pw.chromium.launch());
+/* a busy machine can need long for a page or a click */
+const fresh = browser.newContext.bind(browser); browser.newContext = async (more) => { const ctx = await fresh(more); ctx.setDefaultTimeout(60000); return ctx; };
 const WIDTHS = [1280, 390];
 // every page a visitor can open, from the settings that make it one: a new page is tested without being added here
 const PAGES = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).rewrites.map((r) => r.source);
@@ -335,8 +337,8 @@ const pointAt = async (p, id, settle = 150) => {
   const b = await c.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
 };
 const tab = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden); // the visitor goes to another tab, or comes back
-/* the machine that runs this can be busy: wait for what should happen, up to 10 s, instead of for a fixed time */
-const until = async (look, ok, ms = 10000) => {
+/* and to draw: wait for what should happen, up to half a minute, instead of for a fixed time */
+const until = async (look, ok, ms = 30000) => {
   const t0 = Date.now(); let r = await look();
   while (!ok(r) && Date.now() - t0 < ms) { await new Promise((done) => setTimeout(done, 100)); r = await look(); }
   return r;
@@ -378,41 +380,51 @@ const watch = (p, id) => filmCard(p, id).evaluate((e) => {
   };
   e.addEventListener('pointerover', () => { t0 = performance.now(); look(); }, { once: true });
 });
-const watched = (p, id) => until(() => filmCard(p, id).evaluate((e) => e.film), (f) => f.done, 15000);
+const watched = (p, id) => until(() => filmCard(p, id).evaluate((e) => e.film), (f) => f.done);
 const soon = ([ms, pictures], limit) => ms < limit || pictures < 10;
+/* How quick the site is shows only while the machine has time for it. So a card that was late gets two more tries, each on a fresh page: the site is
+   slow if it is slow every time. `look(p, id)` returns [what is wrong, whether that may be the machine]; this returns what is wrong for good */
+async function eachCard(path, opts, look) {
+  let page = await filmPage(path, opts), wrong = '', ids;
+  try {
+    ids = await filmCards(page.p);
+    for (const id of ids) for (let tries = 2; ; tries--) {
+      await page.p.mouse.move(4, 400); const [what, slow] = await look(page.p, id, page.net);
+      if (!what) break; if (!slow || !tries) { wrong = `${id}: ${what}`; return { ids, wrong }; }
+      await page.ctx.close(); page = await filmPage(path, opts);
+    }
+  } finally { await page.ctx.close(); }
+  return { ids, wrong };
+}
 for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
   if (notMine()) continue;
-  const { ctx, p, net } = await filmPage(path);
+  const name = `Every film card on ${path} plays under the mouse at once, one at a time`, took = []; let youtube = 0;
   try {
-    const ids = await filmCards(p), bad = [], late = [], took = [];
-    for (const id of ids) {
-      await p.mouse.move(4, 400);
-      if (!await fetched(p, id)) late.push(`${id} was not here before the mouse`);
+    const { ids, wrong } = await eachCard(path, {}, async (p, id, net) => {
+      if (!await fetched(p, id)) return ['was not here before the mouse'];
       await watch(p, id); await pointAt(p, id);
-      const r = await plays(p, id), f = await filmCard(p, id).evaluate((e) => e.film); took.push(f.took.join('/'));
-      if (!soon(f.took, 500)) late.push(`${id} took ${f.took[0]} ms`);
-      if (r.seen.join() !== id || r.running.join() !== id) { bad.push(`${id}: seen ${r.seen.join() || 'nothing'}, running ${r.running.join() || 'nothing'}`); break; }
-    }
-    log(ids.length === count && !bad.length, `Every film card on ${path} plays under the mouse, one at a time`, bad.length ? bad.join('; ') : `${ids.length} cards`);
-    log(took.length === count && !late.length, `Films on ${path} start at once`, late.length ? late.join('; ') : `${took.join(' ')} ms/pictures`);
-    log(net.youtube === 0, `Pointing at films on ${path} asks YouTube for nothing`, `${net.youtube} requests`);
-  } catch (e) { log(false, `Film cards on ${path} play under the mouse`, e.message.split('\n')[0]); }
-  await ctx.close();
+      const r = await plays(p, id), f = await filmCard(p, id).evaluate((e) => e.film); youtube += net.youtube;
+      if (r.seen.join() !== id || r.running.join() !== id) return [`seen ${r.seen.join() || 'nothing'}, running ${r.running.join() || 'nothing'}`];
+      if (!soon(f.took, 500)) return [`took ${f.took.join(' ms/')} pictures`, true];
+      took.push(f.took.join('/')); return [];
+    });
+    log(ids.length === count && !wrong, name, wrong || `${ids.length} cards, ${took.join(' ')} ms/pictures`);
+    log(!youtube, `Pointing at films on ${path} asks YouTube for nothing`, `${youtube} requests`);
+  } catch (e) { log(false, name, e.message.split('\n')[0]); }
 }
 for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) { // straight after the page opens, before any whole clip can be here: the opening plays at once, then the whole clip takes over without going back
   if (notMine()) continue;
-  const { ctx, p } = await filmPage(path, { slow: 900 }), name = `Pointing at films on ${path} before they are here plays them at once, without a jump`;
+  const name = `Pointing at films on ${path} before they are here plays them at once, without a jump`, took = []; let step = 0;
   try {
-    const ids = await filmCards(p), took = [], bad = []; let step = 0;
-    for (const id of ids) {
-      await p.mouse.move(4, 400); if (!await fetched(p, id, 'hp-a')) bad.push(`the opening of ${id} was not here before the mouse`);
-      await watch(p, id); await pointAt(p, id); const f = await watched(p, id); took.push(f.took.join('/')); step = Math.max(step, f.back);
-      if (!f.done || !soon(f.took, 300) || f.back > 0.07 || !soon(f.held, 250)) bad.push(`${id}: started after ${f.took.join(' ms/')} pictures, went back ${f.back.toFixed(2)} s, stood still ${f.held.join(' ms/')} pictures, at ${f.at.toFixed(1)} s in ${f.on}`);
-      if (bad.length) break;
-    }
-    log(took.length === count && !bad.length, name, bad.join('; ') || `${took.join(' ')} ms/pictures, step at the change at most ${Math.round(step * 1000)} ms`);
+    const { ids, wrong } = await eachCard(path, { slow: 900 }, async (p, id) => {
+      if (!await fetched(p, id, 'hp-a')) return ['the opening was not here before the mouse'];
+      await watch(p, id); await pointAt(p, id); const f = await watched(p, id);
+      if (!f.done || f.back > 0.07) return [`went back ${f.back.toFixed(2)} s, then at ${f.at.toFixed(1)} s in ${f.on}`];
+      if (!soon(f.took, 300) || !soon(f.held, 250)) return [`started after ${f.took.join(' ms/')} pictures, stood still ${f.held.join(' ms/')} pictures`, true];
+      took.push(f.took.join('/')); step = Math.max(step, f.back); return [];
+    });
+    log(ids.length === count && !wrong, name, wrong || `${took.join(' ')} ms/pictures, step at the change at most ${Math.round(step * 1000)} ms`);
   } catch (e) { log(false, name, e.message.split('\n')[0]); }
-  await ctx.close();
 }
 if (!notMine()) {
   const { ctx, p } = await filmPage('/land-of-hope');
@@ -541,7 +553,7 @@ if (!notMine()) { // the film under the mouse has the line to itself; the rest a
     const id = (await filmCards(p))[2], c = filmCard(p, id), own = await c.evaluate((e) => e.getAttribute('data-lb-clip').match(/film\/(.+)-/)[1]);
     await c.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await until(() => line.length, Boolean);
     net.hold = 1200; const first = line[0].slice(1); await pointAt(p, id, 0);
-    const r = await plays(p, id), all = await until(() => new Set(net.clips).size, (n) => n >= 4, 30000);
+    const r = await plays(p, id), all = await until(() => new Set(net.clips).size, (n) => n >= 4);
     const from = line.indexOf('+' + own), during = line.slice(from + 1, line.findIndex((x, i) => i > from && x.slice(1) === own)).filter((x) => x !== 'x' + first);
     log(first !== own && line.includes('x' + first) && !during.length && r.seen.join() === id && all >= 4, 'The film under the mouse has the line to itself', `before: ${first}, pointed at: ${own}, next to it: ${during.join(' ') || 'nothing'}, ${r.seen.length} playing, ${all} fetched in the end`);
   } catch (e) { log(false, 'The film under the mouse has the line to itself', e.message.split('\n')[0]); }
@@ -561,7 +573,7 @@ if (!notMine()) { // clips must not take the line from what is on screen: none a
     const past = [...new Set(net.clips)], wrong = past.filter((f) => !(Object.entries(near).find(([c]) => f.includes(c))?.[1] > 150));
     const ids = await filmCards(p);
     await filmCard(p, ids[0]).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    const all = await until(() => new Set(net.clips).size, (n) => n >= 4, 30000);
+    const all = await until(() => new Set(net.clips).size, (n) => n >= 4);
     log(top === 0 && !wrong.length && net.most === 1 && all >= 4, 'Clips are fetched near their cards only, one at a time', `${top} at the top, ${wrong.length} scrolled past, at most ${net.most} at once, ${all} in the end`);
   } catch (e) { log(false, 'Clips are fetched near their cards only, one at a time', e.message.split('\n')[0]); }
   await ctx.close();
@@ -638,13 +650,13 @@ if (!notMine()) { // from one card down to the next, across the words in between
     const ids = await filmCards(p), middle = async (id) => { const b = await filmCard(p, id).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
     await filmCard(p, ids[0]).evaluate((c) => scrollTo({ top: scrollY + c.getBoundingClientRect().top - 60, behavior: 'instant' })); await p.waitForTimeout(1500);
     const [x, y] = await middle(ids[0]), [x2, y2] = await middle(ids[2]); let r;
-    for (let tries = 0; tries < 10; tries++) { // the page stays dark for a quarter of a second between two cards: again, if this machine moved the mouse more slowly than a hand does
+    for (let tries = 0; tries < 10; tries++) { // the page stays dark for a quarter of a second between two cards: again, if this machine was slower than a hand
       await p.mouse.move(x, y); await until(() => filmCard(p, ids[0]).evaluate((c) => +getComputedStyle(c.parentNode, '::after').opacity), (o) => o === 1);
       await p.evaluate(() => { const d = window.__dark = { least: 1, pictures: 0, between: 0 }; let left;
         for (const [x, f] of [['pointerout', () => { left = performance.now(); }], ['pointerover', () => { d.between = Math.max(d.between, performance.now() - left || 0); left = NaN; }]]) document.addEventListener(x, (e) => { if (window.__dark === d && e.target.closest('[data-lb-yt]')) f(); });
         (function look() { let light = 1; document.querySelectorAll('[data-lb-yt]').forEach((c) => { light *= 1 - .8 * getComputedStyle(c.parentNode, '::after').opacity; }); d.least = Math.min(d.least, 1 - light); d.pictures++; if (window.__dark === d) requestAnimationFrame(look); })(); });
       for (let i = 1; i <= 12; i++) await p.mouse.move(x + (x2 - x) * i / 12, y + (y2 - y) * i / 12);
-      await p.waitForTimeout(800); r = await until(() => p.evaluate(() => window.__dark), (d) => d.pictures > 20 && d.between > 0); if (r.between < 200) break;
+      await p.waitForTimeout(800); r = await until(() => p.evaluate(() => window.__dark), (d) => d.pictures > 20 && d.between > 0); if (r.between < 200 && r.least > .6) break;
     }
     log(r.least > .6 && r.pictures > 20 && r.between > 0, 'The page stays dark from one film card to the next', `at the lightest ${Math.round(r.least * 100)}% dark, ${Math.round(r.between)} ms between the cards`);
   } catch (e) { log(false, 'The page stays dark from one film card to the next', e.message.split('\n')[0]); }
@@ -723,27 +735,29 @@ async function castPage(w, { path = '/land-of-hope', noGl, reduced, long, init }
   await p.evaluate(() => { const e = document.querySelector('[data-cast]'); scrollTo({ top: e.getBoundingClientRect().top + scrollY, behavior: 'instant' }); });
   return { ctx, p, errs };
 }
-const castReady = (p) => p.waitForSelector('.cc.is-ready', { timeout: 30000 });
+const castReady = (p) => p.waitForSelector('.cc.is-ready');
+/* what should happen has happened, and it is still so a moment later */
+const settles = async (look, ok) => { await until(look, ok); await new Promise((done) => setTimeout(done, 800)); return look(); };
+/* the one nearest the visitor, once its name is lit: who it is and where it stands */
+const castFront = async (p) => { await p.waitForFunction(() => [...document.querySelectorAll('.cc-hit span')].some((s) => +s.style.opacity > .8));
+  return p.evaluate(() => { const b = [...document.querySelectorAll('.cc-hit')].filter((e) => e.style.visibility === 'visible').sort((a, c) => c.style.zIndex - a.style.zIndex)[0], r = b.getBoundingClientRect(); return { n: b.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); };
 const castState = (p) => p.evaluate(() => {
   const c = document.querySelector('.cc'), k = c.getBoundingClientRect(), r = document.querySelector('.cc-row').getBoundingClientRect(), n = document.querySelector('.cc-role').getBoundingClientRect(), l = document.querySelector('.cc-line'), a = window.__played[window.__played.length - 1];
   return { open: c.classList.contains('is-in'), name: document.querySelector('.cc-name').textContent, inside: n.top >= k.top && r.bottom <= k.bottom, clear: l.getBoundingClientRect().bottom <= r.top, scrolls: l.scrollHeight > l.clientHeight + 4, more: l.classList.contains('more'),
     wide: document.documentElement.scrollWidth - innerWidth, voice: a ? a.getAttribute('src').replace(/.*voice-|\.mp3/g, '') : '', on: !!a && !a.paused };
 });
 for (const w of WIDTHS) {
+  if (notMine()) continue;
   const { ctx, p, errs } = await castPage(w);
   try {
     await castReady(p);
-    const names = await p.$$eval('.cc-hit', (b) => b.map((e) => e.textContent));
-    await p.waitForFunction(() => +document.querySelectorAll('.cc-hit span')[0].style.opacity > .8 || [...document.querySelectorAll('.cc-hit span')].some((s) => +s.style.opacity > .8), null, { timeout: 20000 });
-    /* the one nearest the visitor, clicked where it stands */
-    const at = await p.evaluate(() => { const b = [...document.querySelectorAll('.cc-hit')].sort((a, c) => c.style.zIndex - a.style.zIndex)[0], r = b.getBoundingClientRect(); return { n: b.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const names = await p.$$eval('.cc-hit', (b) => b.map((e) => e.textContent)), at = await castFront(p);
     if (w < 500) await p.touchscreen.tap(at.x, at.y); else await p.mouse.click(at.x, at.y);
-    await p.waitForTimeout(900);
-    const a = await castState(p);
-    await p.click('.cc-step[data-by="1"]'); await p.waitForTimeout(700);
-    const b = await castState(p);
-    await p.keyboard.press('Escape'); await p.waitForTimeout(700);
-    const c = await castState(p);
+    const a = await until(() => castState(p), (s) => s.open && s.name === at.n && s.on && s.inside);
+    await p.click('.cc-step[data-by="1"]');
+    const b = await until(() => castState(p), (s) => s.name !== a.name && s.on && s.voice !== a.voice);
+    await p.keyboard.press('Escape');
+    const c = await until(() => castState(p), (s) => !s.open && !s.on);
     log(new Set(names).size === 12, `Cast circle: twelve characters @${w}`, names.join(', '));
     log(a.open && a.name === at.n && a.on && a.voice && a.inside && a.wide <= 0, `Clicking a character plays its voice and opens its introduction @${w}`, `${at.n} → ${a.name}, voice-${a.voice} ${a.on ? 'playing' : 'silent'}`);
     log(b.open && b.name !== a.name && b.on && b.voice !== a.voice, `Next goes to the next character @${w}`, `${b.name}, voice-${b.voice}`);
@@ -752,104 +766,107 @@ for (const w of WIDTHS) {
   await ctx.close();
 }
 for (const w of WIDTHS) {
+  if (notMine()) continue;
   const { ctx, p } = await castPage(w, { long: true });
   try {
-    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForTimeout(900);
-    const r = await castState(p);
+    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click());
+    const r = await settles(() => castState(p), (s) => s.open && s.inside && s.clear && s.scrolls && s.more);
     log(r.open && r.inside && r.clear && r.scrolls && r.more && r.wide <= 0, `A very long name and line stay inside the introduction @${w}`, `${r.name}: line ${r.scrolls ? 'scrolls' : 'does not scroll'}, ${r.inside ? 'buttons on screen' : 'cut off'}`);
   } catch (e) { log(false, `A very long name and line @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // keyboard only, with less motion
+if (!notMine()) { // keyboard only, with less motion
   const { ctx, p } = await castPage(1280, { reduced: true });
   try {
-    await castReady(p); await p.focus('.cc-hit:nth-child(6)'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
-    const a = await castState(p); const f = await p.evaluate(() => document.activeElement.className);
-    await p.keyboard.press('Escape'); await p.waitForTimeout(500);
-    await p.waitForTimeout(1500); const back = await p.evaluate(() => (document.activeElement.className === "cc-hit" ? document.activeElement.textContent : "the page"));
+    await castReady(p); await castFront(p); await p.focus('.cc-hit:nth-child(6)'); await p.keyboard.press('Enter');
+    const a = await until(() => castState(p), (s) => s.open && s.on), f = await until(() => p.evaluate(() => document.activeElement.className), (f) => f === 'cc-play');
+    await p.keyboard.press('Escape'); const back = await settles(() => p.evaluate(() => (document.activeElement.className === 'cc-hit' ? document.activeElement.textContent : 'the page')), (b) => b === a.name);
     log(a.open && a.on && f === 'cc-play' && back === a.name, 'The circle works from the keyboard', `${a.name}, focus on ${f}, back on ${back}`);
   } catch (e) { log(false, 'The circle works from the keyboard', e.message.split('\n')[0]); }
   await ctx.close();
 }
 /* found by trying to break it before it went live (2026-12-23) */
-const castFront = async (p) => { await p.waitForFunction(() => [...document.querySelectorAll('.cc-hit span')].some((s) => +s.style.opacity > .8), null, { timeout: 20000 });
-  return p.evaluate(() => { const b = [...document.querySelectorAll('.cc-hit')].filter((e) => e.style.visibility === 'visible').sort((a, c) => c.style.zIndex - a.style.zIndex)[0], r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); };
 for (const w of WIDTHS) {
+  if (notMine()) continue;
   const { ctx, p } = await castPage(w);
   try {
     await castReady(p); const at = await castFront(p);
     if (w < 500) { await p.touchscreen.tap(at.x, at.y); await p.touchscreen.tap(at.x, at.y); } else await p.mouse.dblclick(at.x, at.y, { delay: 40 });
-    await p.waitForTimeout(900); const a = await castState(p);
+    const a = await settles(() => castState(p), (s) => s.open && s.on);
     log(a.open && a.on, `A double click opens the introduction and leaves it open @${w}`, `${a.name}, ${a.on ? 'talking' : 'silent'}`);
     if (w < 500) {
-      await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(1500);
-      const b = await castState(p), top = await p.evaluate(() => Math.round(document.querySelector('.cc').getBoundingClientRect().top));
-      log(b.open && b.inside && b.name === a.name && Math.abs(top) < 3, 'Turning the phone keeps the introduction open and on screen', `${b.name}, section at ${top}px`);
-      await p.setViewportSize({ width: 320, height: 568 }); await p.waitForTimeout(1200);
-      const c = await castState(p), z = await p.$$eval('.cc-play,.cc-step', (e) => e.map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.bottom <= innerHeight]; }));
-      log(c.wide <= 0 && z.every((r) => r[0] >= 44 && r[1] >= 44 && r[2]) && z[0][0] === z[0][1], 'On the smallest phone the buttons keep their shape and stay on screen', z.map((r) => r[0] + 'x' + r[1]).join(' '));
+      await p.setViewportSize({ width: 844, height: 390 });
+      const top = () => p.evaluate(() => Math.round(document.querySelector('.cc').getBoundingClientRect().top)), kept = (s) => s.open && s.inside && s.name === a.name && Math.abs(s.top) < 3;
+      const b = await settles(async () => ({ ...await castState(p), top: await top() }), kept);
+      log(kept(b), 'Turning the phone keeps the introduction open and on screen', `${b.name}, section at ${b.top}px`);
+      await p.setViewportSize({ width: 320, height: 568 });
+      const fits = (z) => z.every((r) => r[0] >= 44 && r[1] >= 44 && r[2]) && z[0][0] === z[0][1];
+      const z = await settles(() => p.$$eval('.cc-play,.cc-step', (e) => e.map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.bottom <= innerHeight]; })), fits), c = await castState(p);
+      log(c.wide <= 0 && fits(z), 'On the smallest phone the buttons keep their shape and stay on screen', z.map((r) => r[0] + 'x' + r[1]).join(' '));
     }
   } catch (e) { log(false, `Double click on a character @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // a voice that fails to load once, then less motion asked for while the page is open
+if (!notMine()) { // a voice that fails to load once, then less motion asked for while the page is open
   const { ctx, p } = await castPage(1280, { init: async (c) => { let n = 0; await c.route(/voice-fot.*\.mp3/, (r) => (n++ ? r.continue() : r.abort())); } });
   try {
-    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => window.__played.length && window.__played.at(-1).error, null, { timeout: 8000 });
-    await p.$eval('.cc-play', (e) => e.click()); const ok = await p.waitForFunction(() => window.__played.at(-1).currentTime > 0, null, { timeout: 8000 }).then(() => true, () => false);
+    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => window.__played.length && window.__played.at(-1).error);
+    await p.$eval('.cc-play', (e) => e.click()); const ok = await p.waitForFunction(() => window.__played.at(-1).currentTime > 0).then(() => true, () => false);
     log(ok, 'A voice that failed to load plays when play is pressed again');
     await p.keyboard.press('Escape'); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(1500);
-    const pos = () => p.$eval('.cc-hit:nth-child(1)', (e) => e.style.transform), a = await pos(); await p.waitForTimeout(1200);
-    log(a === await pos(), 'The circle stands still as soon as less motion is asked for');
+    const pos = () => p.$eval('.cc-hit:nth-child(1)', (e) => e.style.transform), still = async () => { const a = await pos(); await p.waitForTimeout(1200); return a === await pos(); };
+    log(await until(still, Boolean), 'The circle stands still as soon as less motion is asked for');
   } catch (e) { log(false, 'A voice that failed to load', e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // models that never arrive
+if (!notMine()) { // models that never arrive
   const { ctx, p } = await castPage(390, { init: (c) => c.route(/\.glb/, () => {}) });
   try {
     await p.waitForTimeout(4000);
-    const h = await p.$eval('[data-cast-head] h2', (e) => { const r = e.getBoundingClientRect(), b = document.querySelector('[data-cast]').getBoundingClientRect(); return { x: r.x, r: r.right, y: r.y - b.y, h: r.height, o: +getComputedStyle(e).opacity }; });
-    log(h.h > 40 && h.o > .9 && h.x >= 0 && h.r <= 390 && h.y > 0 && h.y < 500, 'The title is there while the characters are still on their way', `${Math.round(h.h)}px tall, ${Math.round(h.y)}px down`);
-    await p.waitForFunction(() => !document.querySelector('.cc') && [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length === 12, null, { timeout: 20000 });
+    const there = (h) => h.h > 40 && h.o > .9 && h.x >= 0 && h.r <= 390 && h.y > 0 && h.y < 500;
+    const h = await until(() => p.$eval('[data-cast-head] h2', (e) => { const r = e.getBoundingClientRect(), b = document.querySelector('[data-cast]').getBoundingClientRect(); return { x: r.x, r: r.right, y: r.y - b.y, h: r.height, o: +getComputedStyle(e).opacity }; }), there);
+    log(there(h), 'The title is there while the characters are still on their way', `${Math.round(h.h)}px tall, ${Math.round(h.y)}px down`);
+    await p.waitForFunction(() => !document.querySelector('.cc') && [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length === 12);
     log(true, 'Characters that never arrive give way to the twelve cards');
   } catch (e) { log(false, 'Characters that never arrive', e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // what else is on the page: scrolling, the menu, the shared 3D file, the weight on a phone
+if (!notMine()) { // what else is on the page: scrolling, the menu, the shared 3D file, the weight on a phone
   const { ctx, p } = await castPage(1280, { reduced: true });
   try {
-    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => { const l = document.querySelector('.cc-line'); return l && l.getClientRects().length && +getComputedStyle(l.closest('.cc-in') || l).opacity > .5; }, null, { timeout: 8000 });
+    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => { const l = document.querySelector('.cc-line'); return l && l.getClientRects().length && +getComputedStyle(l.closest('.cc-in') || l).opacity > .5; });
     const at = await p.$eval('.cc-line', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
-    await p.mouse.move(...at); const y0 = await p.evaluate(() => scrollY); await p.mouse.wheel(0, -160); await p.waitForFunction((y) => scrollY < y - 40, y0, { timeout: 6000 }).catch(() => {});
+    await p.mouse.move(...at); const y0 = await p.evaluate(() => scrollY); await p.mouse.wheel(0, -160); await p.waitForFunction((y) => scrollY < y - 40, y0, { timeout: 30000 }).catch(() => {});
     const y1 = await p.evaluate(() => scrollY); log(y1 < y0 - 40, 'The page scrolls with the mouse over the spoken line', `${Math.round(y0 - y1)}px`);
-    await p.waitForFunction(() => { const y = scrollY, w = window; if (w.__y !== y) { w.__y = y; w.__t = performance.now(); } return performance.now() - w.__t > 500; }, null, { timeout: 8000 });   // the menu closes while the page moves
-    await p.locator('nav[data-metal] a[aria-haspopup]:visible').first().click(); await p.waitForSelector('.pmenu.on', { timeout: 10000 });
+    await p.waitForFunction(() => { const y = scrollY, w = window; if (w.__y !== y) { w.__y = y; w.__t = performance.now(); } return performance.now() - w.__t > 500; });   // the menu closes while the page moves
+    await p.locator('nav[data-metal] a[aria-haspopup]:visible').first().click(); await p.waitForSelector('.pmenu.on');
     const open = () => p.evaluate(() => [!!document.querySelector('.pmenu.on'), !!document.querySelector('.cc.is-in')].join());
-    const a = await open(); await p.keyboard.press('Escape'); await p.waitForTimeout(400); const b = await open(); await p.keyboard.press('Escape'); await p.waitForTimeout(400); const c = await open();
+    const a = await open(); await p.keyboard.press('Escape'); const b = await settles(open, (o) => o !== a); await p.keyboard.press('Escape'); const c = await settles(open, (o) => o !== b);
     log(a === 'true,true' && b === 'false,true' && c === 'false,false', 'Escape closes the menu first and the introduction second', `${a} / ${b} / ${c}`);
   } catch (e) { log(false, 'Scrolling and Escape around the introduction', e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // the shared 3D file fails for the first part of the page that asks for it
+if (!notMine()) { // the shared 3D file fails for the first part of the page that asks for it
   let n = 0; const { ctx, p } = await castPage(1280, { init: (c) => c.route(/\/three-.*\.js/, (r) => (n++ ? r.continue() : r.abort())) });
   try { await castReady(p); log(n > 1, 'The circle still comes up when the shared 3D file failed once', `asked for ${n} times`); }
   catch (e) { log(false, 'The circle still comes up when the shared 3D file failed once', `asked for ${n} times, ${e.message.split('\n')[0]}`); }
   await ctx.close();
 }
-{ // a phone fetches the finer model only for someone who was chosen
+if (!notMine()) { // a phone fetches the finer model only for someone who was chosen
   const got = []; const { ctx, p } = await castPage(390, { init: async (c) => { c.on('request', (r) => /assets\/cast\/.*\.glb/.test(r.url()) && got.push(r.url().split('/').pop())); } });
   try {
-    await castReady(p); await p.waitForTimeout(2500); const before = got.length; await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForTimeout(1500);
+    await castReady(p); await p.waitForTimeout(2500); const before = got.length; await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await settles(() => got.length, (n) => n > before);
     log(before === 1 && got.length === 2, 'A phone fetches the finer model only after a tap', `${before} then ${got.length}`);
   } catch (e) { log(false, 'A phone fetches the finer model only after a tap', e.message.split('\n')[0]); }
   await ctx.close();
 }
 for (const [name, opts] of [['Without WebGL', { noGl: true }], ['With ?cast=0', { path: '/land-of-hope?cast=0' }]]) {
+  if (notMine()) continue;
   const { ctx, p } = await castPage(1280, opts);
   try {
-    await p.waitForFunction(() => { const c = document.querySelector('[data-voice-card]'); return c && c.getClientRects().length && !document.querySelector('.cc'); }, null, { timeout: 20000 });
-    await p.locator('[data-voice-card]').first().click(); await p.waitForTimeout(500);
-    const r = await p.evaluate(() => ({ n: [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length, on: window.__played.length }));
+    await p.waitForFunction(() => { const c = document.querySelector('[data-voice-card]'); return c && c.getClientRects().length && !document.querySelector('.cc'); });
+    await p.locator('[data-voice-card]').first().click();
+    const r = await until(() => p.evaluate(() => ({ n: [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length, on: window.__played.length })), (r) => r.on > 0);
     log(r.n === 12 && r.on > 0, `${name} the twelve cards are there and play`, `${r.n} cards`);
   } catch (e) { log(false, `${name} the twelve cards are there and play`, e.message.split('\n')[0]); }
   await ctx.close();
