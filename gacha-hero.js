@@ -79,28 +79,38 @@
     if ('IntersectionObserver' in window)
       new IntersectionObserver(function (es) { es.forEach(function (e) {
         seen = e.isIntersecting; if (seen) { prev = 0; if (!raf) raf = requestAnimationFrame(draw); } }); },
-        { rootMargin: '200px 0px' }).observe(cv);
+        { rootMargin: '200px 0px' }).observe(cv.parentNode);
+    /* The section can be many screens tall. The canvas is only a little taller
+       than the window and steps along with it, so a phone never repaints dust
+       nobody can see. SPARE is how far it reaches past the window either way. */
+    var SPARE = 600, at = 0;
     function draw(t) {
       raf = 0;
       if (!seen || !cv.isConnected) return;
-      var CW = cv.clientWidth, CH = cv.clientHeight;
-      var W = Math.round(CW * GRAIN), H = Math.round(CH * GRAIN);
-      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      var sky = cv.parentNode, CW = sky.clientWidth, CH = sky.clientHeight;
+      var tall = Math.min(CH, Math.ceil(innerHeight / 200) * 200 + SPARE * 2), up = -sky.getBoundingClientRect().top - sky.clientTop;
+      if (tall !== cv._tall) { cv._tall = tall; cv.style.height = tall + 'px'; at = -1; }
+      if (at < 0 || Math.abs(up - SPARE - at) > 40) {
+        var to = Math.round(Math.max(0, Math.min(CH - tall, up - SPARE)));
+        if (to !== at) { at = to; cv.style.transform = 'translateY(' + at + 'px)'; }
+      }
+      var W = Math.round(CW * GRAIN), H = Math.round(CH * GRAIN), h = Math.round(tall * GRAIN), y0 = at * GRAIN;
+      if (cv.width !== W || cv.height !== h) { cv.width = W; cv.height = h; }
       if (CH !== was) { was = CH; fill(CH); }
       if (!W || !H) { raf = requestAnimationFrame(draw); return; }
       /* the drift is per second, not per frame — tied to frames it crawls to
          a stop on exactly the devices that are already struggling */
       var dt = prev ? Math.min(0.25, (t - prev) / 1000) : 0; prev = t;
-      x.clearRect(0, 0, W, H);
+      x.clearRect(0, 0, W, h);
       /* only the grains near the window are worth drawing */
-      var top = -cv.getBoundingClientRect().top * GRAIN - 400, end = top + innerHeight * GRAIN + 800;
+      var top = up * GRAIN - 400, end = top + innerHeight * GRAIN + 800;
       for (i = 0; i < p.length; i++) {
         var q = p[i];
         if (!reduced) { q.y -= q.s * dt / k; if (q.y < -0.02) q.y = 1.02; }
         if (q.y * H < top || q.y * H > end) continue;
         var d = q.r * 6.4 * GRAIN;
         x.globalAlpha = q.a * (0.55 + 0.45 * Math.sin(t / 1000 * 1.2 + q.ph));
-        x.drawImage(spr, q.x * W - d / 2, q.y * H - d / 2, d, d);
+        x.drawImage(spr, q.x * W - d / 2, q.y * H - y0 - d / 2, d, d);
       }
       x.globalAlpha = 1;
       raf = requestAnimationFrame(draw);
