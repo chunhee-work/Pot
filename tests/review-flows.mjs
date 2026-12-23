@@ -5,6 +5,7 @@
 //   7. Projects heroes: four projects in order while scrolling, one at a time, bottom-right corner empty
 //   6. KL skyline never crosses the contact rows while scrolling (pixel check, home + /about, 5 widths)
 //   8. Film cards on /land-of-hope and /the-chill-gallery play in place and glow while the mouse is over them, at once and without YouTube
+//   9. The cast on /land-of-hope: circle, click, voice, introduction, back, and the cards when there is no WebGL
 //   1b. Home first screen: portrait visible, capsule nav hidden, role line not covered, at 390/768/1024/1440
 //   2. /land-of-hope has no "How it's made" screen: after the cast comes the next project, and /process still opens (old #process links go there too)
 //   3. /#films and /#gameui (old CV links) land on Land of Hope films / The Chill Gallery game UI,
@@ -706,6 +707,151 @@ for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who a
     }, id);
     log(r.still && !r.covered && (opts.blocked || !r.films), `${name} keeps the still`, `${r.films} films in cards, still ${r.covered ? 'covered' : 'visible'}`);
   } catch (e) { log(false, `${name} keeps the still`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+
+/* 9. The cast stands in a turning circle (Chun Hee, 2026-12-23): twelve characters, a click plays that character's voice
+      and opens its introduction, Escape goes back. Without WebGL the twelve cards are still there and still play. */
+async function castPage(w, { path = '/land-of-hope', noGl, reduced, long, init } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  await ctx.addInitScript(() => { window.__played = []; const o = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (this.tagName === 'AUDIO') window.__played.push(this); return o.call(this); }; });
+  if (noGl) await ctx.addInitScript(() => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : o.call(this, t, ...a); }; });
+  if (long) await ctx.route(/cast-circle\.js/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/l: "Hot bowl[^"]*"/, () => `l: "${'Hot bowl coming through and it keeps on coming. '.repeat(24).trim()}"`).replace("n: 'Fot'", "n: 'Bartholomewington'") }); });
+  if (init) await init(ctx);
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(500);
+  await p.evaluate(() => { const e = document.querySelector('[data-cast]'); scrollTo({ top: e.getBoundingClientRect().top + scrollY, behavior: 'instant' }); });
+  return { ctx, p, errs };
+}
+const castReady = (p) => p.waitForSelector('.cc.is-ready', { timeout: 30000 });
+const castState = (p) => p.evaluate(() => {
+  const c = document.querySelector('.cc'), k = c.getBoundingClientRect(), r = document.querySelector('.cc-row').getBoundingClientRect(), n = document.querySelector('.cc-role').getBoundingClientRect(), l = document.querySelector('.cc-line'), a = window.__played[window.__played.length - 1];
+  return { open: c.classList.contains('is-in'), name: document.querySelector('.cc-name').textContent, inside: n.top >= k.top && r.bottom <= k.bottom, clear: l.getBoundingClientRect().bottom <= r.top, scrolls: l.scrollHeight > l.clientHeight + 4, more: l.classList.contains('more'),
+    wide: document.documentElement.scrollWidth - innerWidth, voice: a ? a.getAttribute('src').replace(/.*voice-|\.mp3/g, '') : '', on: !!a && !a.paused };
+});
+for (const w of WIDTHS) {
+  const { ctx, p, errs } = await castPage(w);
+  try {
+    await castReady(p);
+    const names = await p.$$eval('.cc-hit', (b) => b.map((e) => e.textContent));
+    await p.waitForFunction(() => +document.querySelectorAll('.cc-hit span')[0].style.opacity > .8 || [...document.querySelectorAll('.cc-hit span')].some((s) => +s.style.opacity > .8), null, { timeout: 20000 });
+    /* the one nearest the visitor, clicked where it stands */
+    const at = await p.evaluate(() => { const b = [...document.querySelectorAll('.cc-hit')].sort((a, c) => c.style.zIndex - a.style.zIndex)[0], r = b.getBoundingClientRect(); return { n: b.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    if (w < 500) await p.touchscreen.tap(at.x, at.y); else await p.mouse.click(at.x, at.y);
+    await p.waitForTimeout(900);
+    const a = await castState(p);
+    await p.click('.cc-step[data-by="1"]'); await p.waitForTimeout(700);
+    const b = await castState(p);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+    const c = await castState(p);
+    log(new Set(names).size === 12, `Cast circle: twelve characters @${w}`, names.join(', '));
+    log(a.open && a.name === at.n && a.on && a.voice && a.inside && a.wide <= 0, `Clicking a character plays its voice and opens its introduction @${w}`, `${at.n} → ${a.name}, voice-${a.voice} ${a.on ? 'playing' : 'silent'}`);
+    log(b.open && b.name !== a.name && b.on && b.voice !== a.voice, `Next goes to the next character @${w}`, `${b.name}, voice-${b.voice}`);
+    log(!c.open && !c.on && !errs.length, `Escape goes back to the circle and stops the voice @${w}`, errs[0] || '');
+  } catch (e) { log(false, `Cast circle @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+for (const w of WIDTHS) {
+  const { ctx, p } = await castPage(w, { long: true });
+  try {
+    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForTimeout(900);
+    const r = await castState(p);
+    log(r.open && r.inside && r.clear && r.scrolls && r.more && r.wide <= 0, `A very long name and line stay inside the introduction @${w}`, `${r.name}: line ${r.scrolls ? 'scrolls' : 'does not scroll'}, ${r.inside ? 'buttons on screen' : 'cut off'}`);
+  } catch (e) { log(false, `A very long name and line @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // keyboard only, with less motion
+  const { ctx, p } = await castPage(1280, { reduced: true });
+  try {
+    await castReady(p); await p.focus('.cc-hit:nth-child(6)'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+    const a = await castState(p); const f = await p.evaluate(() => document.activeElement.className);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+    await p.waitForTimeout(1500); const back = await p.evaluate(() => (document.activeElement.className === "cc-hit" ? document.activeElement.textContent : "the page"));
+    log(a.open && a.on && f === 'cc-play' && back === a.name, 'The circle works from the keyboard', `${a.name}, focus on ${f}, back on ${back}`);
+  } catch (e) { log(false, 'The circle works from the keyboard', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+/* found by trying to break it before it went live (2026-12-23) */
+const castFront = async (p) => { await p.waitForFunction(() => [...document.querySelectorAll('.cc-hit span')].some((s) => +s.style.opacity > .8), null, { timeout: 20000 });
+  return p.evaluate(() => { const b = [...document.querySelectorAll('.cc-hit')].filter((e) => e.style.visibility === 'visible').sort((a, c) => c.style.zIndex - a.style.zIndex)[0], r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); };
+for (const w of WIDTHS) {
+  const { ctx, p } = await castPage(w);
+  try {
+    await castReady(p); const at = await castFront(p);
+    if (w < 500) { await p.touchscreen.tap(at.x, at.y); await p.touchscreen.tap(at.x, at.y); } else await p.mouse.dblclick(at.x, at.y, { delay: 40 });
+    await p.waitForTimeout(900); const a = await castState(p);
+    log(a.open && a.on, `A double click opens the introduction and leaves it open @${w}`, `${a.name}, ${a.on ? 'talking' : 'silent'}`);
+    if (w < 500) {
+      await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(1500);
+      const b = await castState(p), top = await p.evaluate(() => Math.round(document.querySelector('.cc').getBoundingClientRect().top));
+      log(b.open && b.inside && b.name === a.name && Math.abs(top) < 3, 'Turning the phone keeps the introduction open and on screen', `${b.name}, section at ${top}px`);
+      await p.setViewportSize({ width: 320, height: 568 }); await p.waitForTimeout(1200);
+      const c = await castState(p), z = await p.$$eval('.cc-play,.cc-step', (e) => e.map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), r.bottom <= innerHeight]; }));
+      log(c.wide <= 0 && z.every((r) => r[0] >= 44 && r[1] >= 44 && r[2]) && z[0][0] === z[0][1], 'On the smallest phone the buttons keep their shape and stay on screen', z.map((r) => r[0] + 'x' + r[1]).join(' '));
+    }
+  } catch (e) { log(false, `Double click on a character @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // a voice that fails to load once, then less motion asked for while the page is open
+  const { ctx, p } = await castPage(1280, { init: async (c) => { let n = 0; await c.route(/voice-fot.*\.mp3/, (r) => (n++ ? r.continue() : r.abort())); } });
+  try {
+    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => window.__played.length && window.__played.at(-1).error, null, { timeout: 8000 });
+    await p.$eval('.cc-play', (e) => e.click()); const ok = await p.waitForFunction(() => window.__played.at(-1).currentTime > 0, null, { timeout: 8000 }).then(() => true, () => false);
+    log(ok, 'A voice that failed to load plays when play is pressed again');
+    await p.keyboard.press('Escape'); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(1500);
+    const pos = () => p.$eval('.cc-hit:nth-child(1)', (e) => e.style.transform), a = await pos(); await p.waitForTimeout(1200);
+    log(a === await pos(), 'The circle stands still as soon as less motion is asked for');
+  } catch (e) { log(false, 'A voice that failed to load', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // models that never arrive
+  const { ctx, p } = await castPage(390, { init: (c) => c.route(/\.glb/, () => {}) });
+  try {
+    await p.waitForTimeout(4000);
+    const h = await p.$eval('[data-cast-head] h2', (e) => { const r = e.getBoundingClientRect(), b = document.querySelector('[data-cast]').getBoundingClientRect(); return { x: r.x, r: r.right, y: r.y - b.y, h: r.height, o: +getComputedStyle(e).opacity }; });
+    log(h.h > 40 && h.o > .9 && h.x >= 0 && h.r <= 390 && h.y > 0 && h.y < 500, 'The title is there while the characters are still on their way', `${Math.round(h.h)}px tall, ${Math.round(h.y)}px down`);
+    await p.waitForFunction(() => !document.querySelector('.cc') && [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length === 12, null, { timeout: 20000 });
+    log(true, 'Characters that never arrive give way to the twelve cards');
+  } catch (e) { log(false, 'Characters that never arrive', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // what else is on the page: scrolling, the menu, the shared 3D file, the weight on a phone
+  const { ctx, p } = await castPage(1280, { reduced: true });
+  try {
+    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => { const l = document.querySelector('.cc-line'); return l && l.getClientRects().length && +getComputedStyle(l.closest('.cc-in') || l).opacity > .5; }, null, { timeout: 8000 });
+    const at = await p.$eval('.cc-line', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await p.mouse.move(...at); const y0 = await p.evaluate(() => scrollY); await p.mouse.wheel(0, -160); await p.waitForFunction((y) => scrollY < y - 40, y0, { timeout: 6000 }).catch(() => {});
+    const y1 = await p.evaluate(() => scrollY); log(y1 < y0 - 40, 'The page scrolls with the mouse over the spoken line', `${Math.round(y0 - y1)}px`);
+    await p.waitForFunction(() => { const y = scrollY, w = window; if (w.__y !== y) { w.__y = y; w.__t = performance.now(); } return performance.now() - w.__t > 500; }, null, { timeout: 8000 });   // the menu closes while the page moves
+    await p.locator('nav[data-metal] a[aria-haspopup]:visible').first().click(); await p.waitForSelector('.pmenu.on', { timeout: 10000 });
+    const open = () => p.evaluate(() => [!!document.querySelector('.pmenu.on'), !!document.querySelector('.cc.is-in')].join());
+    const a = await open(); await p.keyboard.press('Escape'); await p.waitForTimeout(400); const b = await open(); await p.keyboard.press('Escape'); await p.waitForTimeout(400); const c = await open();
+    log(a === 'true,true' && b === 'false,true' && c === 'false,false', 'Escape closes the menu first and the introduction second', `${a} / ${b} / ${c}`);
+  } catch (e) { log(false, 'Scrolling and Escape around the introduction', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // the shared 3D file fails for the first part of the page that asks for it
+  let n = 0; const { ctx, p } = await castPage(1280, { init: (c) => c.route(/\/three-.*\.js/, (r) => (n++ ? r.continue() : r.abort())) });
+  try { await castReady(p); log(n > 1, 'The circle still comes up when the shared 3D file failed once', `asked for ${n} times`); }
+  catch (e) { log(false, 'The circle still comes up when the shared 3D file failed once', `asked for ${n} times, ${e.message.split('\n')[0]}`); }
+  await ctx.close();
+}
+{ // a phone fetches the finer model only for someone who was chosen
+  const got = []; const { ctx, p } = await castPage(390, { init: async (c) => { c.on('request', (r) => /assets\/cast\/.*\.glb/.test(r.url()) && got.push(r.url().split('/').pop())); } });
+  try {
+    await castReady(p); await p.waitForTimeout(2500); const before = got.length; await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForTimeout(1500);
+    log(before === 1 && got.length === 2, 'A phone fetches the finer model only after a tap', `${before} then ${got.length}`);
+  } catch (e) { log(false, 'A phone fetches the finer model only after a tap', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+for (const [name, opts] of [['Without WebGL', { noGl: true }], ['With ?cast=0', { path: '/land-of-hope?cast=0' }]]) {
+  const { ctx, p } = await castPage(1280, opts);
+  try {
+    await p.waitForFunction(() => { const c = document.querySelector('[data-voice-card]'); return c && c.getClientRects().length && !document.querySelector('.cc'); }, null, { timeout: 20000 });
+    await p.locator('[data-voice-card]').first().click(); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => ({ n: [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length, on: window.__played.length }));
+    log(r.n === 12 && r.on > 0, `${name} the twelve cards are there and play`, `${r.n} cards`);
+  } catch (e) { log(false, `${name} the twelve cards are there and play`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 
