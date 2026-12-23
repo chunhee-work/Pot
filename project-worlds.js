@@ -5,14 +5,62 @@
    white wireframes / as finished cars. A depth map per world lets the
    camera move inside it. The pointer (or a finger, or, left alone, a slow light) paints the second state; a click or tap sends a wave
    through the depth that turns the whole world over.
-   Looks: ?wd=a liquid light (default), b thousands of tiles that turn over, c a glass lens and a portal; 0 = the plain black of before.
+   Looks: d the worlds modelled and lit live by code, no pictures at all (default since 2026-12-23, code-worlds/). The painted worlds below are
+   what a visitor gets who has no WebGL2, no real graphics card, a data saver on, or a machine that could not keep up (?wd=d skips those checks).
+   ?wd=a liquid light, b thousands of tiles that turn over, c a glass lens and a portal; 0 = the plain black of before;
    Used by project-crt.js, which owns the canvas: window.__worlds(gl) -> { draw(o), want(i), near(ms) }. */
 (function () {
   if (window.__worlds) return;
   var A = {"loh":{"map":"assets/worlds/loh-map-90becb459f.webp","a":"assets/worlds/loh-a-76f2ad96be.webp","am":"assets/worlds/loh-a-m-164179b0ef.webp","b":"assets/worlds/loh-b-64fbf590bf.webp","bm":"assets/worlds/loh-b-m-49033c4cf0.webp"},"tcg":{"map":"assets/worlds/tcg-map-d50429748e.webp","a":"assets/worlds/tcg-a-0b099bd8e8.webp","b":"assets/worlds/tcg-b-8e08210a87.webp","am":"assets/worlds/tcg-a-m-62e5489c4a.webp","bm":"assets/worlds/tcg-b-m-09ced3fe1f.webp","mapm":"assets/worlds/tcg-mapm-8b34068624.webp"},"oeru":{"map":"assets/worlds/oeru-map-79824fbff7.webp","a":"assets/worlds/oeru-a-f25567b04c.webp","am":"assets/worlds/oeru-a-m-0ddee8c9f8.webp","b":"assets/worlds/oeru-b-9b0b595d65.webp","bm":"assets/worlds/oeru-b-m-0e93f7ed0f.webp"},"apc":{"map":"assets/worlds/apc-map-d286b6079e.webp","a":"assets/worlds/apc-a-75b2840858.webp","am":"assets/worlds/apc-a-m-3edfc718f6.webp","b":"assets/worlds/apc-b-25a36fc75d.webp","bm":"assets/worlds/apc-b-m-0ba742c63d.webp"}};
   var ORDER = ['loh', 'tcg', 'oeru', 'apc'];
   var ACC = [[1, .77, .36], [.32, 1, .9], [.36, .68, 1], [.75, .91, 1]], BACK = [[.09, .07, .05], [.03, .07, .08], [.95, .96, .98], [.05, .055, .06]];
-  var MODE = (/[?&]wd=([abc0])/.exec(location.search) || [0, 'a'])[1];
+  var MODE = (/[?&]wd=([abc0])/.exec(location.search) || [0, 'a'])[1], ASK = /[?&]wd=d/.test(location.search), CODE = ASK || !/[?&]wd=[abc0]/.test(location.search), code = 0, left = -1;
+  function box(tab) { return tab ? sessionStorage : localStorage; }
+  function keep(k, v, tab) { try { if (v) box(tab).setItem(k, v); else box(tab).removeItem(k); } catch (e) {} }
+  function kept(k, tab) { try { return +box(tab).getItem(k) || 0; } catch (e) { return 0; } }
+  function lately(k) { var t = Date.now() - kept(k); return t >= 0 && t < 12096e5; }   /* noted within the last two weeks (a note from the future, by a clock that was wrong, does not count) */
+  function notes(tab) { keep('wd-note', 1, tab); var ok = kept('wd-note', tab) === 1; keep('wd-note', 0, tab); return ok; }
+  /* a phone that runs out of memory closes the page while the worlds are being made and opens it again (or the app around it does, as a new page). While they are
+     being tried the tab keeps a mark of its own (wd-try) and writes down the time every second (wd-live, seen by all tabs): the mark still there, or a time that
+     stopped a while ago, means the page went down. A second window is no crash: it has no mark and the time is fresh. That visit gets the painted worlds, the next
+     one tries once more, and after a second time (wd-died) it stays with them. */
+  var trying = 0;
+  function mark(on) { if (!trying) return; keep('wd-try', on ? 1 : 0, 1); keep('wd-live', on ? Date.now() : 0); }
+  setInterval(function () { if (!document.hidden) mark(true); }, 1000);
+  document.addEventListener('visibilitychange', function () { mark(!document.hidden); }); addEventListener('pagehide', function () { mark(false); }); addEventListener('pageshow', function () { mark(!document.hidden); });
+  function able() { /* can this machine draw them? asked once, before anything is fetched */
+    if (lately('wd-slow') || !notes() || !notes(1)) return false;   /* a browser that keeps no notes would not know about a crash and repeat it for ever */
+    var live = kept('wd-live'), gone = Date.now() - live;
+    if (kept('wd-try', 1) || live && gone > 3000 && gone < 864e5) { keep('wd-try', 0, 1); keep('wd-live', 0); if (kept('wd-died')) { keep('wd-died', 0); keep('wd-slow', Date.now()); } else keep('wd-died', 1); return false; }
+    if (navigator.connection && navigator.connection.saveData) return false;
+    try { var g = document.createElement('canvas').getContext('webgl2'); if (!g) return false; var x = g.getExtension('WEBGL_debug_renderer_info'), r = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER), l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); if (/swiftshader|llvmpipe|software|basic render/i.test(r)) return false; } catch (e) { return false; }
+    trying = 1; mark(!document.hidden); return true;
+  }
+  function painted() { mark(false); trying = 0; CODE = false; window.__worldsCode = false; }
+  /* called by project-crt.js when the code worlds cannot go on: painted worlds for the rest of this visit. Too slow, or a world that will not build here (not once): the second time within two weeks it stays that way for two weeks */
+  window.__worldsSlow = function (once) { if (ASK || !CODE) return false; painted(); if (!once) keep(lately('wd-lag') ? 'wd-slow' : 'wd-lag', Date.now()); return true; };
+  /* all four built and drawn for some seconds: this machine is fine */
+  function watch(w) { var n = 0, d = w.draw; w.draw = function (o) { d(o); if (trying && ++n % 60 === 0) { if (!w.look().on.every(Boolean)) n = 0; else if (n >= 240) { mark(false); trying = 0; keep('wd-died', 0); } } }; return w; }
+  function get(n, ok, no) { var s = document.createElement('script'); s.async = false; s.src = 'code-worlds/' + n + '.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }
+  /* the shape of the cars, the one big file: nothing waits for it, that world joins when it is here */
+  function cars(again) { get('car', null, function () { if (again) window.__worldsSlow(true); else setTimeout(function () { cars(true); }, 3000); }); }
+  /* once the page itself has loaded, so that a file that hangs cannot hold the page (and the films, which wait for it) back. Not all here after 12 seconds: painted */
+  function fetchAll() {
+    if (left >= 0) return; left = 5;
+    ['engine', 'loh', 'tcg', 'oeru', 'apc'].forEach(function (n) { get(n, function () { left--; }, function () { left--; code = 2; }); }); cars();
+    setTimeout(function () { if (left > 0) window.__worldsSlow(true); }, 12000);
+  }
+  /* look d: true once its files are here (or have failed); the first call, made by the home page only, fetches them */
+  window.__worldsReady = function () {
+    if (!CODE) return true;
+    if (!code) {
+      if (!ASK && !able()) { painted(); return true; }
+      code = 1; if (document.readyState === 'complete') fetchAll(); else { addEventListener('load', fetchAll, { once: true }); setTimeout(fetchAll, 6000); }
+    }
+    if (left === 0 && (code === 2 || !window.__codeWorlds || !window.__code.all())) window.__worldsSlow(true);   /* one of them did not arrive, or something else came in its place */
+    return left === 0;
+  };
+  window.__worldsCode = CODE;
 
   var QV = 'attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*.5+.5;gl_Position=vec4(aP,0.,1.);}';
   var CP = 'precision highp float;varying vec2 vUv;uniform sampler2D uT;void main(){gl_FragColor=vec4(texture2D(uT,vUv).rgb,1.);}';
@@ -114,6 +162,7 @@
 
   window.__worlds = function (gl) {
     if (MODE === '0') return null;
+    if (CODE && window.__codeWorlds && window.WebGL2RenderingContext && gl instanceof WebGL2RenderingContext) { var cw = null; try { cw = window.__codeWorlds(gl); } catch (e) { console.warn(e); } if (cw) return watch(cw); }
     var MO = { a: 0, b: 1, c: 2 }[MODE], small = innerWidth < 768 || innerHeight > innerWidth * 1.15, sfx = small ? 'm' : '';
     var W4 = ORDER.map(function (k) { return { k: k, st: 0, t: {}, flip: 0, q: [] }; }), queue = [], prog = {}, quad, seeds, NP = small ? 130 : 260;
     var soft = false; try { var ex = gl.getExtension('WEBGL_debug_renderer_info'); soft = /swiftshader|llvmpipe|software/i.test(gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) {}
