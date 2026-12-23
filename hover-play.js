@@ -4,10 +4,10 @@
    page). Each card names its clip in data-lb-clip, without the ending: .webm and
    .mp4 lie side by side, and next to them -a.webm and -a.mp4, the same clip's
    first second and a half (cut, not encoded again: the pictures are the same).
-   The openings are fetched as soon as the cards are on the page, so any card can
-   start at once; the whole clip takes over where the opening is when it arrives.
-   Whole clips are fetched when their card comes near the window. Both are kept in
-   memory. (Left to itself the browser lets go of a waiting clip and asks for it
+   On a quick line the openings are fetched as soon as the cards are on the page, so
+   any card can start at once; the whole clip takes over where the opening is when it
+   arrives. Whole clips are fetched when their card comes near the window, and on a
+   slow line the openings too. Both are kept in memory. (Left to itself the browser lets go of a waiting clip and asks for it
    again, twice, when the mouse arrives.)
    A finger never triggers it, nor does a visitor who asked for less motion, and
    neither fetches anything. A clip that cannot play leaves the still in place.
@@ -19,7 +19,7 @@
   if (window.__hp) return; window.__hp = 1; // the page runtime runs this file twice: one copy is enough
   var less = matchMedia('(prefers-reduced-motion: reduce)');
   var cur = null;
-  var openings = [], queue = [], loads = []; // cards to fetch the opening and the whole clip for, the fetches under way
+  var openings = [], queue = [], loads = []; // cards to fetch the opening for, cards near the window (both), the fetches under way
   var wait = null; // the card whose film the mouse is waiting for
 
   var css = document.createElement('style');
@@ -42,7 +42,10 @@
     ':root:has(.hp-lit) .hp-was::after{transition-delay:0s}' + // the next card's dark takes over
     '.hp-lit::before,.hp-lit::after{opacity:1;transition-delay:0s}' +
     '.hp-top{z-index:81!important}.hp-was{z-index:80!important}' + // above the page, below the menu, which dims by itself
-    'nav[data-metal]{transition:filter .4s cubic-bezier(.32,.72,0,1) .25s}:root:has(.hp-lit) nav[data-metal]{filter:brightness(.4);transition-delay:0s}';
+    ':root nav[data-metal]{transition:opacity .45s ease,visibility .45s,filter .4s cubic-bezier(.32,.72,0,1) .25s}' + // the first two are the menu's own
+    ':root:has(.hp-lit) nav[data-metal]{filter:brightness(.4);transition-delay:0s}' +
+    '[data-navprogress]{transition:opacity .4s cubic-bezier(.32,.72,0,1) .25s}:root:has(.hp-lit) [data-navprogress]{opacity:.25;transition-delay:0s}' + // and the line at the top
+    '@media print{:has(>[data-lb-yt])::before,:has(>[data-lb-yt])::after{display:none}}';
   document.head.appendChild(css);
 
   /* one film in the card, over the still: from memory if it was fetched ahead, else straight off the line */
@@ -74,7 +77,7 @@
     });
     a.addEventListener('ended', function () { if (card === cur && !takeOver(card, 3)) card.classList.add('hp-wait'); }); // a slow line: it holds its last picture
     card.insertBefore(a, card._hp || null); // the whole clip lies on top
-    if (card === cur && card._hp.readyState < 3) { // the mouse is waiting for it
+    if (card === cur && card._hp.readyState < 3 && !card.classList.contains('hp-on')) { // the mouse is waiting for it
       card._hp.pause(); // it was to start at the beginning: now it takes over
       a.play().catch(function () {});
     }
@@ -104,16 +107,20 @@
   }
 
   /* the opening is playing: let the whole clip go on from the same picture, once enough of it is here.
-     It gets ready a little further on and starts when the opening reaches that point. */
+     It gets ready a little further on and starts when the opening reaches that point. If getting ready
+     took longer than that (a slow line), it tries again further on, at the latest at the opening's end. */
   function takeOver(card, enough) {
     var a = card._hpA, v = card._hp;
     if (!a || !v || card !== cur || v.readyState < enough || !v.paused) return false;
     if (v._hpTurn) return true; // already on its way
     v._hpTurn = true;
-    var at = v.currentTime = Math.min(a.currentTime + .2, a.duration);
+    var ahead = .2, at;
+    function aim() { at = v.currentTime = Math.min(a.currentTime + ahead, a.duration); }
+    aim();
     (function ready() {
       var now = card === cur && card._hp === v && v.paused;
-      if (now && (v.seeking || document.hidden || a.currentTime < at - .02)) { requestAnimationFrame(ready); return; }
+      if (now && !v.seeking && a.currentTime > at + .04) { ahead *= 2; aim(); }
+      if (now && (v.seeking || v.readyState < 3 || document.hidden || a.currentTime < at - .02)) { requestAnimationFrame(ready); return; }
       v._hpTurn = false;
       if (now) v.play().catch(function () {});
     })();
@@ -141,12 +148,20 @@
     if (!on) el._hpWas = setTimeout(function () { el.classList.remove('hp-was'); }, 700);
   }
 
+  /* not while the page slides past under a mouse that rests: it would go dark and bright all the way */
+  var slid = -1e3, soon;
+  addEventListener('scroll', function () { slid = performance.now(); }, { passive: true });
+  function lightUp(box) {
+    clearTimeout(soon);
+    if (performance.now() - slid < 120) soon = setTimeout(lightUp, 60, box); else light(box, true);
+  }
+
   document.addEventListener('pointerover', function (e) {
     if (e.pointerType !== 'mouse') return;
     var card = e.target.closest && e.target.closest('[data-lb-yt]');
     if (!card || card === cur || card.contains(e.relatedTarget)) return;
     card.parentNode.style.setProperty('--hp-still', 'url("' + new URL(card.getAttribute('data-lb'), document.baseURI) + '")');
-    light(card.parentNode, true);
+    lightUp(card.parentNode);
     if (less.matches || !card.hasAttribute('data-lb-clip')) return;
     stop();
     cur = card;
@@ -163,37 +178,54 @@
     if (e.pointerType !== 'mouse') return;
     var card = e.target.closest && e.target.closest('[data-lb-yt]');
     if (!card || card.contains(e.relatedTarget)) return;
-    light(card.parentNode, false);
+    clearTimeout(soon);
+    if (card.parentNode.classList.contains('hp-lit')) light(card.parentNode, false);
     stop(); go();
   });
   document.addEventListener('click', function () { stop(); go(); }, true); // the big player takes over
   document.addEventListener('visibilitychange', function () { // another tab: hold the film, and go on when the visitor is back
     var v = cur && (cur.classList.contains('hp-on') || !cur._hpA ? cur._hp : cur._hpA);
-    if (v) document.hidden ? v.pause() : v.play().catch(function () {});
+    if (v && !v.ended) document.hidden ? v.pause() : v.play().catch(function () {}); // an opening at its end stays there
   });
 
-  /* fetch ahead, for a mouse and a line that can spare it. First the openings, all
-     together on a quick line, else one by one. Then whole clips, only for cards the
-     visitor lingers near and one at a time, so what is on screen keeps the line */
+  /* fetch ahead, for a mouse and a line that can spare it. On a quick line all the
+     openings together, right after the page's own film if that is on screen. Then,
+     or first on any other line, only for cards the visitor lingers near and one at a
+     time, so what is on screen keeps the line */
   var ext = document.createElement('video').canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4';
-  function quick() { // going by the files this page has fetched so far: 8 Mbps and up. None yet, or all kept from an earlier visit: quick too
-    var big = performance.getEntriesByType('resource').filter(function (r) { return r.transferSize > 15e3; });
-    return !big.length || big.some(function (r) { return r.transferSize / (r.responseEnd - r.responseStart) > 1000; });
+  function quick() { // going by the page itself and the files it has fetched so far: 8 Mbps and up. Nothing to go by: not quick
+    return performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource')).some(function (r) {
+      return r.transferSize > 15e3 && r.transferSize / (r.responseEnd - r.responseStart) > 1000;
+    });
+  }
+  var late; // the page has been open long enough: no more waiting for its own film
+  function busy() { // the page's own film is on screen and not here yet
+    return !late && [].some.call(document.querySelectorAll('section-video video'), function (v) {
+      var b = v.getBoundingClientRect();
+      return v.readyState < 4 && !v.error && b.height && b.bottom > 0 && b.top < innerHeight;
+    });
   }
   function next() {
     if (wait) return;
-    while (openings.length && (!loads.length || quick())) get(openings, '_hpA', '-a', opening);
-    while (queue.length && !loads.length) get(queue, '_hp', '', film);
+    if (openings.length && quick() && !busy()) openings.splice(0).forEach(function (card) { get(card, '_hpA', '-a', opening, openings); });
+    while (queue.length && !loads.length) {
+      if (queue[0]._hpA === undefined) get(queue[0], '_hpA', '-a', opening, queue); // once: a card without its opening does with the whole clip
+      if (!loads.length) get(queue.shift(), '_hp', '', film, queue);
+    }
   }
-  function get(list, have, part, put) {
-    var card = list.shift(), load = new AbortController();
+  function get(card, have, part, put, list) {
     if (card._hp || card[have]) return;
-    if (part) load._hpFor = card;
+    var load = new AbortController();
+    if (part) { load._hpFor = card; card._hpA = null; }
     loads.push(load);
     fetch(card.getAttribute('data-lb-clip') + part + '.' + ext, { priority: 'low', signal: load.signal })
       .then(function (r) { if (!r.ok) throw r; return r.blob(); })
       .then(function (b) { put(card, b); })
-      .catch(function (e) { if (e.name === 'AbortError') list.unshift(card); }) // made way for the mouse: try later. Failed: the mouse will ask again
+      .catch(function (e) { // made way for the mouse: try later. Failed: the mouse will ask again
+        if (e.name !== 'AbortError') return;
+        if (part) card._hpA = undefined;
+        if (list.indexOf(card) < 0) list.unshift(card);
+      })
       .then(function () { loads.splice(loads.indexOf(load), 1); next(); });
   }
   function go() { wait = null; setTimeout(next, 100); } // not at once: the mouse may be on its way to the next card
@@ -211,7 +243,8 @@
       var here = [].filter.call(document.querySelectorAll('[data-lb-clip]'), function (c) { return c.getClientRects().length; }), done = document.readyState === 'complete';
       if (!here.length && !done) { setTimeout(soon, 50); return; }
       openings = here.slice(); next();
-      function watch() { here.forEach(function (c) { near.observe(c); }); }
+      document.addEventListener('canplaythrough', function (e) { if (e.target.closest('section-video')) next(); }, true);
+      function watch() { setTimeout(function () { late = true; next(); }, 4000); next(); here.forEach(function (c) { near.observe(c); }); }
       if (done) watch(); else addEventListener('load', watch);
     })();
   }
