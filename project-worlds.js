@@ -152,7 +152,7 @@
     addEventListener('touchmove', function (e) { var t = e.touches[0]; put(t.clientX, t.clientY); if (drag && box) pan[2] = Math.max(-1, Math.min(1, drag.p - (t.clientX - drag.x) / box.width * 1.6)); }, { passive: true });
     addEventListener('touchend', function () { drag = null; }, { passive: true });
     addEventListener('deviceorientation', function (e) { if (e.gamma == null) return; tilt = [Math.max(-1, Math.min(1, e.gamma / 28)), Math.max(-1, Math.min(1, (e.beta - 45) / 28))]; });
-    addEventListener('click', function (e) { if (!live || !box || e.defaultPrevented || (e.target.closest && e.target.closest('a,button,input,textarea,select,label,[role=button],[tabindex]'))) return; if (e.clientY < box.top || e.clientY > box.bottom) return; put(e.clientX, e.clientY); hit(hand.x, hand.y); });
+    addEventListener('click', function (e) { if (!live || performance.now() - last > 250 || !box || e.defaultPrevented || (e.target.closest && e.target.closest('a,button,input,textarea,select,label,[role=button],[tabindex]:not([tabindex="-1"])'))) return; if (e.clientY < box.top || e.clientY > box.bottom) return; put(e.clientX, e.clientY); hit(hand.x, hand.y); });
     function hit(x, y) { if (wave) land(); wave = { x: x, y: y, t: performance.now() }; }
     function land() { W4.forEach(function (w) { if (w.seen) w.flip = 1 - w.flip; }); wave = null; }
 
@@ -184,7 +184,7 @@
       if (!fq) { /* keep it smooth: a slower machine gets a softer picture, never a stutter */ if (dt > 27) { slow++; fast = 0; } else if (dt < 19) { fast++; slow = Math.max(0, slow - .5); } if (slow > 14 && scale > .3) { scale = Math.max(.3, scale * .8); slow = 0; } }
       var w = Math.max(2, Math.round(o.W * o.dpr * scale)), h = Math.max(2, Math.round(o.H * o.dpr * scale)); if (!big || big.w !== w || big.h !== h) { if (big) { gl.deleteFramebuffer(big.f); gl.deleteTexture(big.t); } big = fbo(w, h); }
       gl.bindFramebuffer(gl.FRAMEBUFFER, big.f); gl.viewport(0, 0, w, h);
-      var ra = wa.on, rb = wb.on, mix = o.mix; if (!ra && rb) mix = 1; if (!rb && mix < 1) mix = 0;
+      var ra = wa.on, rb = wb.on, mix = o.mix; if (!ra && rb) mix = 1; if (!rb) mix = 0;
       var bc = BACK[o.mix < .5 ? o.a : o.b]; gl.clearColor(bc[0], bc[1], bc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT);
       if (!ra && !rb) { blit(o); return; }
       function common(p) { gl.uniform2f(u(p, 'uRes'), w, h); gl.uniform2f(u(p, 'uPan'), pan[0], pan[1]); gl.uniform1f(u(p, 'uTime'), T % 1000); gl.uniform1f(u(p, 'uAsp'), asp); gl.uniform1f(u(p, 'uPlate'), small ? 1536 / 1440 : 16 / 9); gl.uniform2f(u(p, 'uMapX'), small ? .2 : 0, small ? .6 : 1); gl.uniform2f(u(p, 'uCam'), cam[0], cam[1]); }

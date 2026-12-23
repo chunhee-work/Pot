@@ -22,7 +22,14 @@
   var WD = SW === '0' && !!window.__worlds && !/[?&]wd=0/.test(location.search), worlds = null;
   var T = WD ? 2 : .8, H = 1;              /* stretch of scroll for a hand-over and for a hold, in project units */
   if (WD) d.setAttribute('data-wd', '1');  /* the longer track, see project-hero.css */
-  function plain() { WD = false; worlds = null; T = .8; d.removeAttribute('data-wd'); }
+  /* without the film the page goes back to its shorter track; whoever is in it stays at the same project */
+  function plain() {
+    var tr = document.querySelector('[data-ph-track]'), a = tr && tr.getBoundingClientRect(), sp = tr ? tr.offsetHeight - innerHeight : 0, f = sp > 0 ? -a.top / sp : -1;
+    WD = false; worlds = null; T = .8; d.removeAttribute('data-wd'); lightOff();
+    if (f >= 0) requestAnimationFrame(function () { var h = tr.offsetHeight - innerHeight, y = tr.getBoundingClientRect().top + scrollY; if (h !== sp) scrollTo({ top: f <= 1 ? y + (Math.min(3, window.__crtK0 || 0) + .4) / 4 * h : scrollY + h - sp, behavior: 'instant' }); });
+  }
+  function lightOff() { d.classList.remove('ph-light'); var st = document.querySelector('.ph-stage.is-light'); if (st) st.classList.remove('is-light'); }
+
   function on() { return d.getAttribute('data-pc') === 'c' && d.getAttribute('data-pt') === 'd' && d.getAttribute('data-view') === 'home'; }
   function sm(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -94,7 +101,7 @@
   function source(i, it) {
     var s = srcs[i]; if (s) return s;
     var vid = it.querySelector('video'), img = new Image();
-    s = srcs[i] = { it: it, vid: vid, img: img, ready: false, w: 16, h: 9, pos: pos(vid && vid.style.objectPosition), crop: it.querySelector('.ph-vis-tcg') ? 1.16 : 1, cropC: [.5, .55], cube: !!it.querySelector('.ph-vis-oeru') && !!window.__oeruCube };
+    s = srcs[i] = { it: it, vid: vid, img: img, ready: false, w: 16, h: 9, pos: pos(vid && vid.style.objectPosition), crop: it.querySelector('.ph-vis-tcg') ? 1.16 : 1, cropC: [.5, .55], white: !!it.querySelector('.ph-oeru-still'), cube: !!it.querySelector('.ph-oeru-still') && !!window.__oeruCube };
     img.onload = function () { s.ready = true; s.w = img.naturalWidth; s.h = img.naturalHeight; s.dirty = true; };
     if (vid && vid.getAttribute('data-poster')) img.src = vid.getAttribute('data-poster');
     else if (it.querySelector('.ph-oeru-still')) img.src = it.querySelector('.ph-oeru-still').getAttribute('src');
@@ -128,7 +135,7 @@
   }
   function place(W, Hh, st) {
     var mob = W < 768, cs = mob ? .74 : .5, cw = W * cs, ch = Hh * cs, off = Hh / 2 + ch / 2 + 60;
-    var o = { bow: 0, x: 0, y: 0, w: W, h: Hh, tilt: 0, bulge: 0, zoom: 1, bezel: 0, rad: 0, glitch: 0, blur: 0, dim: 1, barrel: 0 };
+    var o = { bow: 0, x: 0, y: 0, w: W + 3, h: Hh + 3, tilt: 0, bulge: 0, zoom: 1, bezel: 0, rad: 0, glitch: 0, blur: 0, dim: 1, barrel: 0 };
     function card(e) { o.w = lerp(cw, W + 3, e); o.h = lerp(ch, Hh + 3, e); o.rad = lerp(mob ? 16 : 20, 0, e); }
     var push = 1.22, alpha = 1, q0 = st.q, incoming = st.role === 'in';
     if (st.role === 'hold') { o.zoom = 1 + (push - 1) * st.h; }
@@ -211,7 +218,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     var stage = document.querySelector('.ph-stage'), track = document.querySelector('[data-ph-track]');
-    if (!on() || !stage || !track) { if (wasOn) { d.classList.remove('crt-on'); window.__crtK = undefined; } wasOn = false; return; }
+    if (!on() || !stage || !track) { if (wasOn) { d.classList.remove('crt-on'); window.__crtK = undefined; lightOff(); } wasOn = false; return; }
     if (!cv || !stage.contains(cv)) { if (!setup(stage)) return; srcs = []; tex = []; markTex = null; ok = true; }
     if (!ok) return;
     if (!wasOn) d.classList.add('crt-on'); wasOn = true;
@@ -225,16 +232,16 @@
       fx = fx === null || Math.abs(x - fx) > 1.2 ? x : Math.abs(x - fx) < .0005 ? x : lerp(fx, x, 1 - Math.exp(-Math.min(100, dt) / 80)); x = fx;
     }
     var A = at(x, n);
-    window.__crtK = A.k;
+    window.__crtK = window.__crtK0 = A.k;
     var sr = stage.getBoundingClientRect(), W = sr.width, Hh = sr.height, dpr = Math.min(devicePixelRatio || 1, 1.5);
-    if (sr.bottom < 0 || sr.top > innerHeight) return;
+    if (sr.bottom < 0 || sr.top > innerHeight) { lightOff(); return; }
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
     gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(.027, .027, .027, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     var vis = {};
     A.list.forEach(function (st) { vis[st.i] = st; });
     its.forEach(function (it, i) {
       source(i, it);
-      var cube = srcs[i].cube, near = !!vis[i]; it.classList.toggle('is-near', near); it.classList.toggle('is-cube', cube);
+      var cube = srcs[i].cube, near = !!vis[i]; it.classList.toggle('is-near', near); it.classList.toggle('is-cube', srcs[i].white);
       var sv = it.querySelector('section-video'); if (near && sv && !cube) { sv.offstage = false; if (sv.play) sv.play(); }
       /* the words show while the project fills the screen */
       var bd = it.querySelector('.ph-body'), st = vis[i], op = 0;
@@ -253,13 +260,13 @@
       if (A.list.length === 2) {
         var q = A.list[0].q;
         worlds.draw({ a: A.list[0].i, b: A.list[1].i, mix: Math.max(0, Math.min(1, (q - .385) / .23)), qa: Math.min(1, q / .6), qb: Math.max(0, 1 - (q - .4) / .6) * .8, live: q > .04 && q < .96, now: now, W: W, H: Hh, dpr: dpr, rect: sr,
-          cards: put.map(function (o) { return [o.x, o.y, o.w, o.h, o.gone ? 0 : Math.min(1, (1 - o.w / W) * 4)]; }) });
+          cards: put.map(function (o) { return [o.x, o.y, o.w, o.h, o.gone ? 0 : Math.max(0, Math.min(1, (1 - o.w / W) * 4))]; }) });
       } else worlds.rest();
       film(); gl.viewport(0, 0, cv.width, cv.height);
     }
     /* on the white oeru picture the marks of the page turn dark */
     var light = A.list.some(function (st, i) { return st.i === 2 && (st.role === 'hold' || put[i].w > W * .9); });
-    light = !!(light && srcs[2] && srcs[2].cube); stage.classList.toggle('is-light', light); d.classList.toggle('ph-light', light && sr.top < 60 && sr.bottom > 60);
+    light = !!(light && srcs[2] && srcs[2].white); stage.classList.toggle('is-light', light); d.classList.toggle('ph-light', light && sr.top < 60 && sr.bottom > 60);
     A.list.forEach(function (st, i) { if (put[i].gone) return; upload(st.i, W, Hh, now); draw(W, Hh, now, st, srcs[st.i], put[i]); });
   }
   requestAnimationFrame(frame);
