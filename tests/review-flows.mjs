@@ -284,17 +284,24 @@ for (const w of [390, 1280, 1440]) {
       fetched keeps the still. */
 const filmPage = async (path, opts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: opts.touch ? 390 : 1280, height: 800 }, isMobile: !!opts.touch, hasTouch: !!opts.touch, reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
-  const net = { clips: [], youtube: 0, now: new Set(), most: 0, down: !!opts.blocked, hold: opts.slow || 0 };
+  const net = { clips: [], openings: [], youtube: 0, now: new Set(), most: 0, down: !!opts.blocked, hold: opts.slow || 0 }; // openings: the first second and a half of each clip
   await ctx.route('**/www.youtube-nocookie.com/**', (r) => { net.youtube++; return r.fulfill({ contentType: 'text/html', body: '' }); });
   await ctx.route('**/assets/film/**', async (r) => {
-    const file = new URL(r.request().url()).pathname; net.clips.push(file);
+    const file = new URL(r.request().url()).pathname, opening = /-a\.\w+$/.test(file); (opening ? net.openings : net.clips).push(file);
     if (net.down) return r.abort();
+    if (opening) { await new Promise((ok) => setTimeout(ok, opts.slowOpenings || 0)); return r.continue().catch(() => {}); }
     net.now.add(file); net.most = Math.max(net.most, net.now.size);
     if (net.hold) await new Promise((ok) => setTimeout(ok, net.hold));
     net.now.delete(file);
     return r.continue().catch(() => {});
   });
+  if (opts.slowTop) await ctx.route('**/assets/workintro-*', async (r) => { await new Promise((ok) => setTimeout(ok, opts.slowTop)); net.early ??= net.openings.length; return r.continue().catch(() => {}); }); // early: openings asked for before the film at the top was here
+  if (opts.still) await ctx.route('**/assets/gameui/three-*.js', (r) => r.abort()); // no 3D: without a graphics card it holds the pictures up for seconds
   const p = await ctx.newPage();
+  if (opts.line !== undefined) await p.addInitScript((line) => { // how quick the files so far came in, bytes per ms; 0: nothing to go by, all kept from an earlier visit
+    const real = performance.getEntriesByType.bind(performance);
+    performance.getEntriesByType = (type) => !/resource|navigation/.test(type) ? real(type) : line && type === 'resource' ? [{ transferSize: 3e5, responseStart: 0, responseEnd: 3e5 / line }] : [];
+  }, opts.line);
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(800);
   return { ctx, p, net };
 };
@@ -306,11 +313,11 @@ const pointAt = async (p, id, settle = 150) => {
 };
 /* the films a visitor can see moving inside a card right now, and the ones running at all */
 const playing = (p) => p.evaluate(async () => {
-  const all = [...document.querySelectorAll('[data-lb-yt]')].map((c) => [c, c.querySelector('video')]).filter(([, v]) => v), t = all.map(([, v]) => v.currentTime);
+  const all = [...document.querySelectorAll('[data-lb-yt]')].flatMap((c) => [...c.querySelectorAll('video')].map((v) => [c, v])), t = all.map(([, v]) => v.currentTime);
   await new Promise((ok) => setTimeout(ok, 200));
   const run = all.filter(([c, v], i) => !v.paused && v.muted && v.currentTime !== t[i] && (v.currentSrc.startsWith('blob:') || v.currentSrc.includes(c.getAttribute('data-lb-clip'))));
   const id = ([c]) => c.getAttribute('data-lb-yt');
-  return { running: run.map(id), seen: run.filter(([, v]) => +getComputedStyle(v).opacity > 0.9).map(id) };
+  return { running: [...new Set(run.map(id))], seen: [...new Set(run.filter(([, v]) => +getComputedStyle(v).opacity > 0.9).map(id))] };
 });
 for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
   const { ctx, p, net } = await filmPage(path);
@@ -319,7 +326,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     for (const id of ids) {
       await p.mouse.move(4, 400);
       await p.locator(`[data-lb-yt="${id}"]`).evaluate((e) => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); // from the mouse reaching the card to the film moving in it
-        e.addEventListener('pointerover', () => { const t0 = performance.now(), look = () => { const v = e.querySelector('video'); v && !v.paused && v.currentTime > 0 && +getComputedStyle(v).opacity > 0.5 ? e.took = performance.now() - t0 : requestAnimationFrame(look); }; look(); }, { once: true }); });
+        e.addEventListener('pointerover', () => { const t0 = performance.now(), look = () => { [...e.querySelectorAll('video')].some((v) => !v.paused && v.currentTime > 0 && +getComputedStyle(v).opacity > 0.5) ? e.took = performance.now() - t0 : requestAnimationFrame(look); }; look(); }, { once: true }); });
       await p.waitForTimeout(900); // the time it takes to scroll to a card and reach for it
       await pointAt(p, id); await p.waitForTimeout(600);
       const r = await playing(p), took = await p.locator(`[data-lb-yt="${id}"]`).evaluate((e) => e.took); ms.push(took);
@@ -331,6 +338,23 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
   } catch (e) { log(false, `Film cards on ${path} play under the mouse`, e.message.split('\n')[0]); }
   await ctx.close();
 }
+for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) { // straight after the page opens, before any whole clip can be here: the opening plays at once, then the whole clip takes over without going back
+  const { ctx, p, net } = await filmPage(path, { slow: 900 });
+  try {
+    const ids = await filmCards(p), ms = [], bad = []; let step = 0;
+    for (const id of ids) {
+      const c = p.locator(`[data-lb-yt="${id}"]`); await p.mouse.move(4, 400);
+      await c.evaluate((e) => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); e.at = [];
+        e.addEventListener('pointerover', () => { const t0 = performance.now(), look = () => { const top = [...e.querySelectorAll('video')].filter((v) => v.currentTime > 0 && +getComputedStyle(v).opacity > 0.5).pop(); // the later one lies on top
+          if (top && !top.paused) { e.took ??= performance.now() - t0; } if (top) e.at.push([top.currentTime, top.className, performance.now() - t0]); if (performance.now() - t0 < 2600) requestAnimationFrame(look); }; look(); }, { once: true }); });
+      await pointAt(p, id, 250); await p.waitForTimeout(2700);
+      const { took, back, held, end, whole } = await c.evaluate((e) => ({ took: e.took, back: Math.max(0, ...e.at.map(([t], i) => i ? e.at[i - 1][0] - t : 0)), held: Math.max(0, ...e.at.map(([t, , n], i) => i && t !== e.at[i - 1][0] ? 0 : n - (e.at.slice(0, i).reverse().find(([u]) => u !== t) || [0, 0, n])[2])), end: e.at.at(-1)[0], whole: /hp-w/.test(e.at.at(-1)[1]) }));
+      step = Math.max(step, back); ms.push(Math.round(took)); if (!(took < 300) || back > 0.07 || held > 250 || !whole || end < 2) bad.push(`${id}: started ${Math.round(took)} ms, went back ${back.toFixed(2)} s, stood still ${Math.round(held)} ms, at ${end.toFixed(1)} s in ${whole ? 'the whole clip' : 'the opening'}`);
+    }
+    log(ms.length === count && !bad.length, `Pointing at films on ${path} before they are here plays them at once, without a jump`, bad.join('; ') || `${ms.join(' ')} ms, step at the change at most ${Math.round(step * 1000)} ms`);
+  } catch (e) { log(false, `Pointing at films on ${path} before they are here plays them at once, without a jump`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
 {
   const { ctx, p } = await filmPage('/land-of-hope');
   try {
@@ -338,11 +362,11 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     await pointAt(p, id); await p.waitForTimeout(900);
     const on = await playing(p);
     await p.mouse.move(4, 400); await p.waitForTimeout(700);
-    const off = await playing(p), cover = await p.locator(`[data-lb-yt="${id}"] video`).evaluate((v) => +getComputedStyle(v).opacity);
+    const off = await playing(p), cover = await p.locator(`[data-lb-yt="${id}"]`).evaluate((c) => Math.max(...[...c.querySelectorAll('video')].map((v) => +getComputedStyle(v).opacity)));
     log(on.seen.length === 1 && !off.running.length && cover === 0, 'Moving off a film card stops it and brings the still back', `while over: ${on.seen.length} playing, after: ${off.running.length}, film cover ${cover}`);
     await pointAt(p, id); await p.waitForTimeout(600);
     const again = await playing(p), n = await p.locator(`[data-lb-yt="${id}"] video`).count();
-    log(again.seen.join() === id && n === 1, 'Pointing at the same card again plays it again', `${again.seen.join() || 'nothing'}, ${n} film(s) in the card`);
+    log(again.seen.join() === id && n === 2, 'Pointing at the same card again plays it again', `${again.seen.join() || 'nothing'}, ${n} films in the card (opening and whole)`);
     await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(700);
     const r = await playing(p), big = await isOpen(p, '[data-lightbox]');
     const src = await p.evaluate(() => document.querySelector('[data-lb-frame]').getAttribute('src') || '');
@@ -366,7 +390,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
   await ctx.close();
 }
 { // a slow line: the film starts when it arrives, unless the mouse has left by then
-  const { ctx, p } = await filmPage('/land-of-hope', { slow: 2500 });
+  const { ctx, p } = await filmPage('/land-of-hope', { slow: 2500, slowOpenings: 2500 });
   try {
     const [a, b] = await filmCards(p);
     await pointAt(p, a, 0); await p.waitForTimeout(400);
@@ -375,6 +399,52 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     const r = await playing(p);
     log(ring && r.seen.join() === b && r.running.join() === b, 'On a slow line the card shows it is loading, and only the film still pointed at plays', `ring ${ring ? 'shown' : 'missing'}, running ${r.running.join() || 'nothing'}`);
   } catch (e) { log(false, 'Film card on a slow line', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // pointed at while the card's own opening is still on its way: that one is let through, and plays the moment it is here
+  const { ctx, p } = await filmPage('/land-of-hope', { slow: 2000, slowOpenings: 1300 });
+  try {
+    const id = (await filmCards(p))[4]; await pointAt(p, id, 0); await p.waitForTimeout(1300);
+    const early = await playing(p); await p.waitForTimeout(1800); const r = await playing(p);
+    const at = await p.locator(`[data-lb-yt="${id}"]`).evaluate((c) => Math.max(...[...c.querySelectorAll('video')].map((v) => v.currentTime)));
+    log(early.seen.join() === id && r.seen.join() === id && at > 1.5, 'An opening on its way is not thrown away when its card is pointed at', `after 1.3 s: ${early.seen.join() || 'nothing'}, later at ${at.toFixed(1)} s`);
+  } catch (e) { log(false, 'An opening on its way is not thrown away when its card is pointed at', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // a slow line: the whole clip needs longer to find the opening's place than the opening needs to move on. And a visitor who changes tabs while the opening holds its last picture does not see it again from the start
+  const { ctx, p, net } = await filmPage('/land-of-hope', { slow: 300 });
+  const tab = (hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+  const watch = (id) => p.locator(`[data-lb-yt="${id}"]`).evaluate((e) => { e.at = []; const look = () => { const top = [...e.querySelectorAll('video')].filter((v) => v.currentTime > 0 && +getComputedStyle(v).opacity > 0.5).pop(); if (top) e.at.push([top.currentTime, top.className]); requestAnimationFrame(look); }; look(); });
+  const back = (id) => p.locator(`[data-lb-yt="${id}"]`).evaluate((e) => [Math.max(0, ...e.at.map(([t], i) => i ? e.at[i - 1][0] - t : 0)), e.at.at(-1)?.[1] || 'nothing', e.at.at(-1)?.[0] || 0]);
+  try {
+    const ids = await filmCards(p);
+    await p.evaluate(() => { const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'), busy = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'seeking');
+      Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { ...real, set(t) { this.until = performance.now() + 500; real.set.call(this, t); } });
+      Object.defineProperty(HTMLMediaElement.prototype, 'seeking', { ...busy, get() { return busy.get.call(this) || performance.now() < this.until; } }); });
+    await pointAt(p, ids[4], 250); await watch(ids[4]); await p.waitForTimeout(3200); const [b, on, at] = await back(ids[4]);
+    log(b < 0.07 && /hp-w/.test(on) && at > 1.6, 'The whole clip takes over without going back on a slow line', `went back ${b.toFixed(2)} s, then ${on} at ${at.toFixed(1)} s`);
+    net.hold = 4000; await pointAt(p, ids[0], 250); await watch(ids[0]); await p.waitForTimeout(2300); await tab(true); await p.waitForTimeout(200); await tab(false); await p.waitForTimeout(3600);
+    const [b2, on2, at2] = await back(ids[0]);
+    log(b2 < 0.07 && /hp-w/.test(on2) && at2 > 1.6, 'Changing tabs while an opening waits for the rest does not start it again', `went back ${b2.toFixed(2)} s, then ${on2} at ${at2.toFixed(1)} s`);
+  } catch (e) { log(false, 'The whole clip takes over on a slow line', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+for (const [name, line] of [['On a slow line', 500], ['With nothing to tell how quick the line is', 0]]) { // the openings too must not take the line from the top of the page
+  const { ctx, p, net } = await filmPage('/land-of-hope', { line });
+  try {
+    const ids = await filmCards(p); await p.waitForTimeout(1200); const top = net.openings.length + net.clips.length;
+    await p.locator(`[data-lb-yt="${ids[5]}"]`).evaluate((c) => c.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(2500);
+    const near = new Set(net.openings).size;
+    log(top === 0 && near > 0 && near < ids.length && net.clips.length > 0, `${name} openings come with their cards, not at the top of the page`, `${top} at the top, then ${near} openings and ${new Set(net.clips).size} clips near the card`);
+  } catch (e) { log(false, `${name} openings come with their cards`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // so does a line that is quick, but not that quick (16 Mbps)
+  const { ctx, p, net } = await filmPage('/land-of-hope', { line: 2000, slowTop: 1200 });
+  try {
+    const ids = await filmCards(p); await p.waitForTimeout(1500);
+    log(net.early === 0 && new Set(net.openings).size === ids.length, 'At 16 Mbps the openings come right after the film at the top', `${net.early} before it, ${new Set(net.openings).size} of ${ids.length} after`);
+  } catch (e) { log(false, 'At 16 Mbps the openings come right after the film at the top', e.message.split('\n')[0]); }
   await ctx.close();
 }
 { // no connection the first time, back the second
@@ -399,7 +469,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     net.down = true; const before = net.clips.length;
     for (const id of ids) {
       await p.mouse.move(4, 400); await pointAt(p, id); await p.waitForTimeout(500);
-      const r = await playing(p), n = await p.locator(`[data-lb-yt="${id}"] video`).evaluate(async (v) => v.currentSrc.startsWith('blob:') ? (await (await fetch(v.currentSrc)).blob()).size : 0).catch(() => 0);
+      const r = await playing(p), n = await p.locator(`[data-lb-yt="${id}"] video.hp-w`).evaluate(async (v) => v.currentSrc.startsWith('blob:') ? (await (await fetch(v.currentSrc)).blob()).size : 0).catch(() => 0);
       if (r.seen.join() !== id || !size[id].includes(n)) bad.push(id);
     }
     log(!bad.length && net.clips.length === before, 'A clip that has arrived plays with the line cut', bad.length ? 'did not play: ' + bad.join(' ') : `${ids.length} cards, ${net.clips.length - before} requests when pointed at`);
@@ -409,7 +479,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
 { // the film under the mouse has the line to itself; the rest are fetched once it is running
   const { ctx, p, net } = await filmPage('/land-of-hope', { slow: 1200 });
   try {
-    const live = new Set(), clip = (r) => (r.url().match(/assets\/film\/(.+)-/) || [])[1];
+    const live = new Set(), clip = (r) => (r.url().match(/assets\/film\/([a-z0-9-]+)-[0-9a-f]{10}\./) || [])[1];
     p.on('request', (r) => clip(r) && live.add(r)); for (const x of ['requestfinished', 'requestfailed']) p.on(x, (r) => live.delete(r));
     const id = (await filmCards(p))[2], c = p.locator(`[data-lb-yt="${id}"]`), own = await c.evaluate((e) => e.getAttribute('data-lb-clip').match(/film\/(.+)-/)[1]);
     await c.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(600);
@@ -436,7 +506,7 @@ for (const [name, path, opts] of [['Home', '/', {}], ['A phone', '/land-of-hope'
   const { ctx, p, net } = await filmPage(path, opts);
   try {
     await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((ok) => setTimeout(ok, 60)); } });
-    log(!net.clips.length, `${name} fetches no card films`, `${net.clips.length} fetched`);
+    log(!net.clips.length && !net.openings.length, `${name} fetches no card films`, `${net.clips.length + net.openings.length} fetched`);
   } catch (e) { log(false, `${name} fetches no card films`, e.message.split('\n')[0]); }
   await ctx.close();
 }
@@ -457,6 +527,93 @@ for (const [name, opts, glows] of [['Every film card glows under the mouse, one 
     if (!opts.touch) { await p.mouse.move(4, 400); await p.waitForTimeout(900); const r = await lit(p); if (r.length) bad.push(`after leaving: ${r.join()} lit`); }
     log(!bad.length, name, bad.join('; ') || 'as expected');
   } catch (e) { log(false, name, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+/* a spotlight: the card stays lit, the rest of what is on screen goes dark, and all of it comes back; the menu stays in front */
+for (const [path, which] of [['/land-of-hope', [0, 3, 6]], ['/the-chill-gallery', [0]]]) {
+  const { ctx, p } = await filmPage(path, { blocked: true, still: true }), name = `The page goes dark round the film being pointed at on ${path}`;
+  try {
+    const ids = await filmCards(p), bad = [], seen = [];
+    const light = async (box) => p.evaluate(async ([png, b]) => { // mean light of the card's words, and of everything further than 150 px from the card
+      const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode();
+      const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); const d = c.getImageData(0, 0, i.width, i.height).data;
+      let words = 0, w = 0, rest = 0, n = 0;
+      for (let y = 0; y < i.height; y += 2) for (let x = 0; x < i.width; x += 2) {
+        const k = 4 * (y * i.width + x), l = (d[k] + d[k + 1] + d[k + 2]) / 3;
+        if (x > b.x + 20 && x < b.x + b.width - 20 && y > b.y + b.width * .6 && y < b.y + b.height - 10) { words += l; w++; }
+        else if (y > 4 && (x < b.x - 150 || x > b.x + b.width + 150 || y < b.y - 150 || y > b.y + b.height + 150)) { rest += Math.max(0, l - 12); n++; }
+      }
+      return [words / w, rest / n];
+    }, [(await p.screenshot()).toString('base64'), box]);
+    for (const id of which.map((k) => ids[k])) {
+      const card = p.locator(`[data-lb-yt="${id}"]`), box = () => card.evaluate((c) => { const { x, y, width, height } = c.parentNode.getBoundingClientRect(); return { x, y, width, height }; });
+      await p.mouse.move(4, 400); await card.evaluate((c) => c.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(2000); // the page's own fade-in comes first
+      const off = await light(await box()); await pointAt(p, id); await p.waitForTimeout(900);
+      const on = await light(await box()); await p.mouse.move(4, 400); await p.waitForTimeout(1300); const back = await light(await box()), left = await p.evaluate(() => document.querySelectorAll('.hp-lit, .hp-top, .hp-was').length);
+      seen.push(`${off[1].toFixed(1)} to ${on[1].toFixed(1)}`);
+      if (on[1] > off[1] * .3 || on[0] < off[0] * .95 || back[1] < off[1] * .7 || left) bad.push(`${id}: words ${off[0].toFixed(1)} to ${on[0].toFixed(1)}, rest ${off[1].toFixed(1)} to ${on[1].toFixed(1)}, afterwards ${back[1].toFixed(1)}, ${left} left in front`);
+    }
+    log(!bad.length, name, bad.join('; ') || `light elsewhere ${seen.join(', ')}`);
+    if (path === '/land-of-hope') { // a lit card slides under the menu, never over it
+      const card = p.locator(`[data-lb-yt="${ids[2]}"]`);
+      await card.evaluate((c) => scrollTo({ top: scrollY + c.getBoundingClientRect().top + 120, behavior: 'instant' })); await p.waitForTimeout(300);
+      await card.evaluate(() => scrollBy({ top: -110, behavior: 'instant' })); await p.waitForTimeout(900);
+      const q = await card.boundingBox(); await p.mouse.move(q.x + 60, q.y + 200, { steps: 4 }); await p.waitForTimeout(500);
+      const r = await p.evaluate(() => { const n = document.querySelector('nav[data-metal]').getBoundingClientRect(), x = n.left + 40, y = n.top + n.height / 2, c = document.querySelector('.hp-lit').getBoundingClientRect(); return { over: x > c.left && x < c.right && y > c.top && y < c.bottom, menu: !!document.elementFromPoint(x, y).closest('nav[data-metal]') }; });
+      log(r.over && r.menu, 'The menu stays in front of a lit card', JSON.stringify(r));
+    }
+  } catch (e) { log(false, name, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // from one card down to the next, across the words in between: the page does not flash
+  const { ctx, p } = await filmPage('/land-of-hope', { blocked: true, still: true });
+  try {
+    const ids = await filmCards(p), middle = async (id) => { const b = await p.locator(`[data-lb-yt="${id}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    await p.locator(`[data-lb-yt="${ids[0]}"]`).evaluate((c) => scrollTo({ top: scrollY + c.getBoundingClientRect().top - 60, behavior: 'instant' })); await p.waitForTimeout(1500);
+    const [x, y] = await middle(ids[0]), [x2, y2] = await middle(ids[2]); await p.mouse.move(x, y); await p.waitForTimeout(700);
+    await p.evaluate(() => { window.__dark = []; (function look() { let light = 1; document.querySelectorAll('[data-lb-yt]').forEach((c) => { light *= 1 - .8 * getComputedStyle(c.parentNode, '::after').opacity; }); window.__dark.push(1 - light); requestAnimationFrame(look); })(); });
+    for (let i = 1; i <= 12; i++) await p.mouse.move(x + (x2 - x) * i / 12, y + (y2 - y) * i / 12);
+    await p.waitForTimeout(800); const r = await p.evaluate(() => [Math.min(...window.__dark), window.__dark.length]);
+    log(r[0] > .6 && r[1] > 20, 'The page stays dark from one film card to the next', `at the lightest ${Math.round(r[0] * 100)}% dark`);
+  } catch (e) { log(false, 'The page stays dark from one film card to the next', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // cards sliding past under a mouse that rests: no light show, it comes on where the visitor stops
+  const { ctx, p } = await filmPage('/land-of-hope', { blocked: true, still: true });
+  try {
+    const ids = await filmCards(p), c = p.locator(`[data-lb-yt="${ids[0]}"]`); await p.mouse.move(400, 500);
+    await c.evaluate((e) => scrollTo({ top: scrollY + e.getBoundingClientRect().top - 760, behavior: 'instant' })); await p.waitForTimeout(700);
+    const past = await p.evaluate(() => new Promise((ok) => { let n = 0; const t0 = performance.now(), over = () => document.elementFromPoint(400, 500).closest('[data-lb-yt]');
+      (function step() { if (document.querySelector('.hp-lit')) n++; const t = performance.now() - t0; if ((t > 1300 && over()) || t > 5000) return ok(n); scrollBy({ top: 14, behavior: 'instant' }); requestAnimationFrame(step); })(); }));
+    await p.waitForTimeout(700); const r = await lit(p);
+    log(past === 0 && r.length === 1, 'Films sliding past under a resting mouse do not switch the light on and off', `${past} pictures lit on the way, ${r.join() || 'none'} lit where it stops`);
+  } catch (e) { log(false, 'Films sliding past under a resting mouse', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // the menu goes dark and comes back together with the page; on paper nothing is dark
+  const { ctx, p } = await filmPage('/land-of-hope', { blocked: true, still: true });
+  try {
+    const ids = await filmCards(p); await p.mouse.move(4, 400);
+    await p.locator(`[data-lb-yt="${ids[2]}"]`).evaluate((c) => c.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(1200);
+    const watch = () => p.evaluate(() => { const all = window.__both = [], t0 = performance.now(), box = [...document.querySelectorAll('[data-lb-yt]')].filter((c) => c.getClientRects().length)[2].parentNode; (function look() { const f = getComputedStyle(document.querySelector('nav[data-metal]')).filter; all.push([(1 - (f === 'none' ? 1 : +f.match(/[\d.]+/)[0])) / .6, +getComputedStyle(box, '::after').opacity]); if (performance.now() - t0 < 1000) requestAnimationFrame(look); })(); });
+    const apart = () => p.evaluate(() => Math.max(...window.__both.map(([a, b]) => Math.abs(a - b))));
+    await watch(); await pointAt(p, ids[2], 0); await p.waitForTimeout(1100); const on = await apart(); await p.emulateMedia({ media: 'print' });
+    const paper = await p.evaluate(() => ['::before', '::after'].map((x) => getComputedStyle(document.querySelector('.hp-lit'), x).display).join()); await p.emulateMedia({ media: 'screen' });
+    await watch(); await p.mouse.move(4, 400); await p.waitForTimeout(1100); const off = await apart();
+    log(on < .25 && off < .25, 'The menu goes dark and comes back with the page', `apart by at most ${Math.round(on * 100)}% going dark, ${Math.round(off * 100)}% coming back`);
+    log(paper === 'none,none', 'A page printed with the mouse on a film is not dark', paper);
+  } catch (e) { log(false, 'The menu goes dark with the page', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // the page's 3D title takes a moment to set up: not while the visitor is already down at the films
+  const { ctx, p } = await filmPage('/land-of-hope', { blocked: true });
+  try {
+    const ids = await filmCards(p), up = () => p.evaluate(() => !!document.querySelector('landofhope-3d canvas'));
+    await pointAt(p, ids[6]); await p.waitForTimeout(3500); const away = await up();
+    await p.evaluate(() => { document.querySelector('landofhope-3d').scrollIntoView({ block: 'center', behavior: 'instant' }); });
+    const there = await p.waitForFunction(() => !!document.querySelector('landofhope-3d canvas'), null, { timeout: 8000 }).then(() => true, () => false);
+    log(!away && there, 'The 3D title is set up where it is seen, not while a film is starting', `down at the films: ${away ? 'set up' : 'not yet'}, back at the title: ${there ? 'set up' : 'missing'}`);
+  } catch (e) { log(false, 'The 3D title is set up where it is seen, not while a film is starting', e.message.split('\n')[0]); }
   await ctx.close();
 }
 for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who asked for less motion', { reduced: true }], ['A film that cannot be fetched', { blocked: true }]]) {
