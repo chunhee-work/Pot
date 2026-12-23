@@ -89,9 +89,27 @@ gacha-screens .gs-card{display:flex;flex-direction:column;width:100%;border:1px 
 
 /* the opened screen (B and C) */
 .gs-dlg{border:0;padding:0;margin:auto;width:min(1180px,94vw);max-width:none;max-height:none;background:none;color:#f5f5f2;overflow:visible}
+.gs-dlg:focus,.gs-dlg:focus-visible{outline:0!important}
 .gs-dlg::backdrop{background:rgba(4,7,8,.97)}
 .gs-dlg .gs-view{max-width:calc((100vh - 190px)*1.72);margin:0 auto}
 .gs-dlg .gs-foot{max-width:calc((100vh - 190px)*1.72);margin:22px auto 0;width:auto;padding-right:27%;min-height:84px}
+
+/* a phone, or a window too short to hold it all: the whole screen, scrolls, buttons stay in reach */
+@media (max-width:899px),(max-height:620px){
+.gs-dlg{width:100vw;height:100vh;height:100dvh;margin:0;overflow-y:auto;overscroll-behavior:contain;background:#060a0b}
+.gs-dlgin{display:flex;flex-direction:column;padding:0 22px 60px}
+.gs-dlg .gs-foot{display:contents}
+.gs-dlg .gs-ctl{order:0;position:sticky;top:0;z-index:3;margin:0 -22px;padding:10px 22px;justify-content:flex-start;background:#060a0b;border-bottom:1px solid var(--line)}
+.gs-dlg .gs-count{order:0;margin:0 auto 0 0}
+.gs-dlg .gs-say{order:1;flex:none;margin:18px 0 20px}
+.gs-dlg .gs-view{order:2;width:100%;max-width:980px}
+}
+@media (max-width:599px){
+.gs-dlg .gs-view{display:flex;flex-direction:column;align-items:center;gap:18px}
+.gs-dlg .gs-win{width:100%;order:1}
+.gs-dlg .gs-only-p .gs-win{display:none}
+.gs-dlg .gs-ph{position:relative;right:auto;bottom:auto;transform:none!important;width:min(74vw,300px)}
+}
 
 /* C */
 .gs-tall{position:relative}
@@ -100,19 +118,20 @@ gacha-screens .gs-card{display:flex;flex-direction:column;width:100%;border:1px 
 .gs-first{flex:0 0 clamp(280px,30vw,420px);align-self:center}
 .gs-first .gu-h{margin:0;font-size:clamp(34px,4.2vw,58px)}
 .gs-fig{flex:0 0 auto;margin:0}
-gacha-screens .gs-shot{display:block;height:var(--fh);overflow:hidden;border:1px solid var(--line);background:#05080a;transition:border-color .25s}
+gacha-screens .gs-shot{position:relative;display:block;height:var(--fh);overflow:hidden;border:1px solid var(--line);background:#05080a;transition:border-color .25s}
 .gs-shot:hover{border-color:rgba(78,205,196,.7)}
 gacha-screens .gs-sd{aspect-ratio:1320/825;border-radius:14px}
 gacha-screens .gs-sp{aspect-ratio:390/844;border-radius:26px}
 .gs-shot .gs-m{width:100%}
+.gs-long::after{content:'';position:absolute;left:0;right:0;bottom:0;height:96px;pointer-events:none;background:linear-gradient(180deg,rgba(5,8,10,0),rgba(5,8,10,.94))}
 .gs-fig figcaption{margin-top:18px;min-height:104px;contain:inline-size}
 .gs-fig b{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em}
 .gs-fig span{display:block;margin-top:6px;font-size:14.5px;font-weight:300;line-height:1.5;color:var(--mute);max-width:46ch;text-wrap:pretty}
 .gs-rail{position:absolute;left:12vw;right:12vw;bottom:5vh;height:1px;background:rgba(245,245,242,.14)}
 .gs-rail i{display:block;height:1px;background:var(--teal);transform-origin:0 50%;transform:scaleX(0)}
 .gs-free .gs-pin{position:relative;display:block;height:auto}
-.gs-free .gs-track{overflow-x:auto;scroll-snap-type:x proximity;padding:0 22px 22px;scrollbar-width:none;gap:18px;--fh:min(62vh,500px)}
-.gs-free .gs-track::-webkit-scrollbar{display:none}
+.gs-free .gs-track{overflow-x:auto;scroll-snap-type:x proximity;padding:0 22px 22px;scrollbar-width:thin;scrollbar-color:rgba(245,245,242,.22) transparent;gap:18px;--fh:max(300px,min(62vh,500px))}
+@media (pointer:coarse){.gs-free .gs-track{scrollbar-width:none}.gs-free .gs-track::-webkit-scrollbar{display:none}}
 .gs-free .gs-fig{scroll-snap-align:center}
 .gs-free .gs-sd{height:auto;width:min(86vw,620px)}
 .gs-free .gs-rail{left:22px;right:22px;bottom:0}
@@ -150,13 +169,6 @@ gacha-screens .gs-chip{flex:0 0 auto}
 .gs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .gs-binder{height:min(78vh,640px);padding:10px}
 .gs-cb i:first-child{display:none}
-.gs-dlg{width:100vw;height:100dvh;margin:0;overflow-y:auto;background:#060a0b}
-.gs-dlgin{padding:18px 22px 28px}
-.gs-dlg .gs-view{max-width:none;display:flex;flex-direction:column-reverse;align-items:center;gap:18px}
-.gs-dlg .gs-win{width:100%}
-.gs-dlg .gs-only-p .gs-win{display:none}
-.gs-dlg .gs-ph{position:relative;right:auto;bottom:auto;transform:none!important;width:min(64vw,270px)}
-.gs-dlg .gs-foot{padding:0;margin-top:18px}
 }
 @media (min-width:600px) and (max-width:899px){.gs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){gacha-screens *,gacha-screens *::after{transition-duration:.01ms!important}}

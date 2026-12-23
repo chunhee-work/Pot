@@ -1,5 +1,5 @@
-// "Every screen, in one window" on /the-chill-gallery (Chun Hee, 2026-12-23): all 38 screens of the live game open,
-// nothing is cut off, it runs by itself and stops the moment someone takes over.
+// Every screen of the live game on /the-chill-gallery. Live is C, the long strip (Chun Hee picked it 2026-12-23):
+// 16 screens roll past sideways, any of them opens and steps through all 38. ?gs=a (one window) and ?gs=b (collection) stay.
 // Run: node tests/gacha-screens.mjs [baseUrl]   (default http://localhost:8080)
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
@@ -22,7 +22,7 @@ const jobs = [];
 
 /* A: every screen, at three sizes */
 for (const [w, h] of [[1440, 900], [1280, 720], [390, 844]]) jobs.push(async () => {
-  const { ctx, p } = await open(w, h);
+  const { ctx, p } = await open(w, h, 'a');
   try {
     await p.waitForSelector('gacha-screens .gs-view'); await p.waitForTimeout(600); await top(p); await p.waitForTimeout(500);
     const first = await at(p); await p.waitForFunction((f) => document.querySelector('.gs-count').textContent !== f, first, { timeout: 25000 });
@@ -56,7 +56,7 @@ for (const [w, h] of [[1440, 900], [1280, 720], [390, 844]]) jobs.push(async () 
 
 /* A: inner scroll, keyboard, reduced motion, off screen */
 jobs.push(async () => {
-  const { ctx, p } = await open(1440, 900);
+  const { ctx, p } = await open(1440, 900, 'a');
   await p.waitForSelector('gacha-screens .gs-view'); await p.waitForTimeout(500); await top(p);
   await p.evaluate(() => [...document.querySelectorAll('.gs-i')].find((b) => b.textContent === 'The Gallery Guide').click()); await p.waitForTimeout(900);
   const box = await p.locator('.gs-win .gs-sc').boundingBox(); await p.mouse.move(box.x + 200, box.y + 200); const y0 = await p.evaluate(() => scrollY);
@@ -72,7 +72,7 @@ jobs.push(async () => {
   await ctx.close();
 });
 jobs.push(async () => {
-  const { ctx, p } = await open(1440, 900, '', { reducedMotion: 'reduce' });
+  const { ctx, p } = await open(1440, 900, 'a', { reducedMotion: 'reduce' });
   await p.waitForSelector('gacha-screens .gs-view'); await top(p); const a = await at(p); await p.waitForTimeout(6000);
   log(a === await at(p) && await p.evaluate(() => [...document.querySelectorAll('gacha-screens video')].every((v) => v.paused)), 'Reduced motion: nothing moves until it is asked to');
   await ctx.close();
@@ -92,15 +92,64 @@ for (const w of [1440, 390]) jobs.push(async () => {
   log(n === 7 && o.open && o.fits && c, `Collection: filter, open, Escape @${w}`, `${n} in Battle, opened ${o.t}, fits ${o.fits}, closed ${c}`);
   log(!p.bad.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Collection: nothing missing, no sideways slide @${w}`, p.bad.slice(0, 3).join(', ')); await ctx.close();
 });
-for (const w of [1440, 390]) jobs.push(async () => {
-  const { ctx, p } = await open(w, w < 500 ? 844 : 900, 'c');
-  await p.waitForSelector('.gs-track'); await p.waitForTimeout(500); await top(p);
-  const x = (s) => p.evaluate((s) => document.querySelectorAll('.gs-fig')[s].getBoundingClientRect().left, s), a = await x(15);
-  if (w > 900) await p.evaluate(() => { const t = document.querySelector('.gs-tall'); scrollTo({ top: scrollY + t.getBoundingClientRect().top + t.offsetHeight - innerHeight, behavior: 'instant' }); });
-  else await p.evaluate(() => { const t = document.querySelector('.gs-track'); t.scrollLeft = t.scrollWidth; });
-  await p.waitForTimeout(600); const b = await x(15), end = await p.evaluate(() => [...document.querySelectorAll('.gs-fig')].pop().getBoundingClientRect().right <= innerWidth + 1);
-  log(b < a - 2000 && end, `Long strip: runs to its last screen @${w}`, `${Math.round(a - b)}px`);
-  log(!p.bad.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Long strip: nothing missing, no sideways slide @${w}`, p.bad.slice(0, 3).join(', ')); await ctx.close();
+/* C, the live one: no flag in the address */
+for (const [w, h] of [[1440, 900], [1280, 720], [390, 844]]) jobs.push(async () => {
+  const { ctx, p } = await open(w, h); const free = w < 900;
+  try {
+    await p.waitForSelector('gacha-screens.gs-c .gs-track'); await p.waitForTimeout(500); await top(p);
+    const to = (k) => p.evaluate(([k, free]) => { const t = document.querySelector('.gs-tall'), r = t.getBoundingClientRect(), q = document.querySelector('.gs-track'); if (free) q.scrollLeft = (q.scrollWidth - q.clientWidth) * k; else scrollTo({ top: scrollY + r.top + (r.height - innerHeight) * k, behavior: 'instant' }); }, [k, free]);
+    const x = () => p.evaluate(() => document.querySelectorAll('.gs-fig')[15].getBoundingClientRect().left), a = await x(), whole = new Set();
+    for (let k = 0; k <= 40; k++) { await to(k / 40); await p.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(f))))); (await p.evaluate(() => [...document.querySelectorAll('.gs-fig')].map((f, i) => { const r = f.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && (r.bottom <= innerHeight + 1) ? i : -1; }).filter((i) => i >= 0))).forEach((i) => whole.add(i)); }
+    log(whole.size === 16, `Long strip: each of the 16 is seen whole on the way @${w}`, [...Array(16).keys()].filter((i) => !whole.has(i)).join(', '));
+    await p.waitForFunction(() => [...document.querySelectorAll('.gs-fig img')].every((m) => m.complete && m.naturalWidth), null, { timeout: 8000 }).catch(() => {});
+    log(await p.evaluate(() => [...document.querySelectorAll('.gs-fig img')].every((m) => m.complete && m.naturalWidth)), `Long strip: every picture arrives @${w}`);
+    log(await p.evaluate(() => [...document.querySelectorAll('.gs-shot')].every((b) => { const m = b.querySelector('img'); return !m || (m.offsetHeight > b.clientHeight + 6) === b.classList.contains('gs-long'); })), `Long strip: a screen that goes on fades at the bottom @${w}`);
+    log(await p.evaluate(() => [...document.querySelectorAll('.gs-fig')].every((f) => [...f.querySelectorAll('b,span')].every((e) => e.scrollWidth <= e.clientWidth + 1))), `Long strip: no words cut @${w}`);
+    const b = await x(), end = await p.evaluate(() => [...document.querySelectorAll('.gs-fig')].pop().getBoundingClientRect().right <= innerWidth + 1);
+    log(b < a - 2000 && end, `Long strip: runs to its last screen @${w}`, `${Math.round(a - b)}px`);
+    /* open one half way, step through all, close: the page and the strip are where they were */
+    await to(.5); await p.waitForTimeout(400);
+    const pos = () => p.evaluate(() => [scrollY, document.querySelectorAll('.gs-fig')[8].getBoundingClientRect().left].map(Math.round)), p0 = await pos();
+    const mid = await p.evaluate(() => [...document.querySelectorAll('.gs-shot')].findIndex((s) => { const r = s.getBoundingClientRect(); return r.left > 0 && r.right < innerWidth; }));
+    const box = await p.locator('.gs-shot').nth(mid).boundingBox(), cx = box.x + box.width / 2, cy = box.y + 160;
+    if (free) await p.touchscreen.tap(cx, cy); else await p.mouse.click(cx, cy); await p.waitForTimeout(600);
+    const name = await p.evaluate((i) => [document.querySelector('.gs-dlg .gs-cap').textContent, document.querySelectorAll('.gs-fig b')[i].textContent], mid), seen = new Set();
+    for (let i = 0; i < 38; i++) { seen.add(await p.evaluate(() => document.querySelector('.gs-dlg .gs-cap').textContent)); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(40); }
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400); const p1 = await pos();
+    log(name[0] === name[1] && seen.size === 38, `Long strip: opens the one you picked and steps through all 38 @${w}`, `${name.join(' / ')}, ${seen.size}`);
+    log(p0.every((v, i) => Math.abs(v - p1[i]) < 3) && await p.evaluate(() => !document.querySelector('.gs-dlg').open && !document.body.style.overflow), `Long strip: closing leaves you where you were @${w}`, `${p0} → ${p1}`);
+    log(!p.bad.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Long strip: nothing missing, no sideways slide @${w}`, p.bad.slice(0, 3).join(', '));
+  } catch (e) { log(false, `Long strip @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+});
+jobs.push(async () => {
+  const { ctx, p } = await open(1440, 900, '', { reducedMotion: 'reduce' });
+  await p.waitForSelector('.gs-track'); await top(p); await p.waitForTimeout(1500);
+  log(await p.evaluate(() => document.querySelector('.gs-tall').offsetHeight < innerHeight * 1.2 && [...document.querySelectorAll('gacha-screens video')].every((v) => v.paused)), 'Long strip, reduced motion: no pinned roll, clips stay still');
+  await ctx.close();
+});
+/* found by trying to break it (2026-12-23) */
+for (const [w, h] of [[1440, 900], [390, 844]]) jobs.push(async () => {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 500, hasTouch: w < 500 }), p = await ctx.newPage();
+  await p.goto(base + '/the-chill-gallery#films', { waitUntil: 'load' }); await p.waitForFunction(() => document.querySelector('gacha-screens .gs-tall') && scrollY > 500); await p.waitForTimeout(1200);
+  const r = await p.evaluate(() => [Math.round(document.getElementById('films').getBoundingClientRect().top), document.querySelectorAll('gacha-screens .gs-tall').length]);
+  log(Math.abs(r[0] - 104) < 4 && r[1] === 1, `Long strip: a link to the films still lands on the films @${w}`, `top ${r[0]}, ${r[1]} strip`); await ctx.close();
+});
+for (const [w, h] of [[375, 667], [932, 430], [1024, 500], [1280, 600], [768, 1024]]) jobs.push(async () => {
+  const { ctx, p } = await open(w, h); await p.waitForSelector('.gs-shot'); await p.waitForTimeout(400); await top(p); await p.evaluate(() => document.querySelectorAll('.gs-shot')[6].click()); await p.waitForTimeout(900);
+  const see = () => p.evaluate(() => { const d = document.querySelector('.gs-dlg'), q = (s) => d.querySelector(s).getBoundingClientRect(), x = q('[aria-label="Close"]'), n = q('.gs-note'), v = q('.gs-view'); return { at: d.scrollTop, close: x.top >= 0 && x.bottom <= innerHeight && x.right <= innerWidth, note: n.width > 240, cut: v.top < 0 && !d.scrollTop, all: v.bottom <= innerHeight + 40 || d.scrollHeight > d.clientHeight, wide: d.scrollWidth <= d.clientWidth }; });
+  const a = await see(); await p.evaluate(() => { const d = document.querySelector('.gs-dlg'); d.scrollTop = 9999; }); const b = await see();
+  log(a.at === 0 && a.close && b.close && a.note && !a.cut && a.all && a.wide, `Long strip: an opened screen can be read and closed @${w}x${h}`, JSON.stringify(a)); await ctx.close();
+});
+jobs.push(async () => {
+  const { ctx, p } = await open(1440, 900); await p.waitForSelector('.gs-shot'); await p.setViewportSize({ width: 720, height: 900 }); await p.waitForTimeout(600);
+  const s = () => p.evaluate(() => [Math.max(...[...document.querySelectorAll('.gs-shot')].map((b) => b.offsetWidth)), document.querySelector('.gs-tall').offsetHeight, document.querySelector('.gs-c').classList.contains('gs-free')]), a = await s();
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(600); const b = await s();
+  log(a[0] < 700 && a[1] < 1000 && a[2] && b[1] > 6000 && !b[2], 'Long strip: follows a window made narrow and wide again', `${a} | ${b}`); await ctx.close();
+});
+jobs.push(async () => {
+  const { ctx, p } = await open(1440, 900, '', { reducedMotion: 'reduce' }); await p.waitForSelector('.gs-track'); await p.waitForTimeout(300);
+  log(await p.evaluate(() => getComputedStyle(document.querySelector('.gs-track')).scrollbarWidth !== 'none'), 'Long strip, reduced motion: a mouse has a scrollbar to pull'); await ctx.close();
 });
 /* the other pages do not get it */
 for (const path of ['/', '/about', '/oeru', '/land-of-hope']) jobs.push(async () => {
@@ -108,6 +157,8 @@ for (const path of ['/', '/about', '/oeru', '/land-of-hope']) jobs.push(async ()
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(1500);
   log(!got.length && !(await p.evaluate(() => { const g = document.querySelector('gacha-screens'); return g && g.getClientRects().length > 0; })), `Nothing extra on ${path}`, `${got.length} files`); await p.close();
 });
+/* node tests/gacha-screens.mjs <url> 'Long strip' runs only the jobs whose text has it */
+if (process.argv[3]) for (let i = jobs.length; i--;) if (!String(jobs[i]).includes(process.argv[3])) jobs.splice(i, 1);
 const run = async () => { while (jobs.length) await jobs.shift()().catch((e) => log(false, 'A check stopped', e.message.split('\n')[0])); };
 await Promise.all([run(), run(), run(), run(), run()]);
 await browser.close();

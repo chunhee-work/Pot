@@ -1,5 +1,5 @@
 /* The Chill Gallery: every screen of the live game, desktop and phone.
-   ?gs=a one window that runs through all of them (default), ?gs=b a binder of cards, ?gs=c one long strip, ?gs=0 none.
+   ?gs=c one long strip (default, picked by Chun Hee 2026-12-23), ?gs=a one window that runs through all of them, ?gs=b a binder of cards, ?gs=0 none.
    Everything below is built once inside <gacha-screens>, so the page runtime never re-renders it. */
 (function () {
   if (window.customElements && customElements.get('gacha-screens')) return;
@@ -42,7 +42,7 @@
 {"g":"Account","s":[{"id":"more","t":"Menu","r":"more","n":"Everything that is not a daily action, each with a line saying what it is.","p":["more-p-c38387592b.webp",546,1181]},
 {"id":"referral","t":"Referral Program","r":"referral","n":"The link, the bonus and the earnings on one page, in that order.","d":["referral-d-b7e53ffb69.webp",1320,825],"p":["referral-p-b12e034139.webp",546,1181]},
 {"id":"settings","t":"Settings","r":"settings","n":"Account, sound, connections. Sign out is the only red on the page.","d":["settings-d-e9c84a5291.webp",1320,825],"p":["settings-p-0ece75b11a.webp",546,1181]}]}];
-  var m = /[?&]gs=([abc0])/.exec(location.search), LOOK = m ? m[1] : 'a';
+  var m = /[?&]gs=([abc0])/.exec(location.search), LOOK = m ? m[1] : 'c';
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var apple = /Apple/.test(navigator.vendor || '');
   var ALL = [];
@@ -71,7 +71,8 @@
     var a = s[k];
     if (!a) return null;
     if (a.length > 3) {
-      var v = h('video', 'gs-m', { width: a[1], height: a[2], playsinline: '', preload: 'none', poster: BASE + a[0], 'aria-label': alt(s, k) });
+      var v = h('video', 'gs-m', { width: a[1], height: a[2], playsinline: '', preload: 'none', 'aria-label': alt(s, k) });
+      if (lazy) v._poster = BASE + a[0]; else v.poster = BASE + a[0];  /* a poster loads even while its page is hidden */
       v.muted = true; v.loop = true; v.defaultMuted = true;
       v._src = BASE + ((!apple && v.canPlayType('video/webm; codecs="vp9"')) ? a[3] : a[4]);
       return v;
@@ -234,17 +235,17 @@
   function sheet(root) {
     var v = viewer(), at = 0, set = ALL, cap = h('h3', 'gs-cap'), note = h('p', 'gs-note'), count = h('span', 'gs-count');
     var close = btn('close', 'Close'), prev = btn('prev', 'Previous screen'), next = btn('next', 'Next screen'), back = null;
-    var d = h('dialog', 'gs-dlg', { 'aria-label': 'Screen, enlarged' }, [h('div', 'gs-dlgin', {}, [v.el,
+    var d = h('dialog', 'gs-dlg', { 'aria-label': 'Screen, enlarged', tabindex: '-1' }, [h('div', 'gs-dlgin', {}, [v.el,
       h('div', 'gs-foot', {}, [h('div', 'gs-say', {}, [cap, note]), h('div', 'gs-ctl', {}, [count, prev, next, close])])])]);
-    function show(i) { at = (i + set.length) % set.length; var s = set[at]; cap.textContent = s.t; note.textContent = s.n; count.textContent = (at + 1) + ' / ' + set.length; v.show(s); v.play(); }
+    function show(i) { at = (i + set.length) % set.length; var s = set[at]; cap.textContent = s.t; note.textContent = s.n; count.textContent = (at + 1) + ' / ' + set.length; v.show(s); v.play(); d.scrollTop = 0; }
     prev.addEventListener('click', function () { show(at - 1); });
     next.addEventListener('click', function () { show(at + 1); });
     close.addEventListener('click', function () { d.close(); });
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
-    d.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') show(at - 1); if (e.key === 'ArrowRight') show(at + 1); });
+    document.addEventListener('keydown', function (e) { var by = d.open && ({ ArrowLeft: -1, ArrowRight: 1 })[e.key]; if (!by) return; e.preventDefault(); show(at + by); });  /* on the document: the next screen can hide the focused frame, and then the strip behind would take the key */
     d.addEventListener('close', function () { v.halt(); document.body.style.removeProperty('overflow'); if (back) back.focus({ preventScroll: true }); });
     root.appendChild(d);
-    return function (s, list, from) { set = list; back = from; document.body.style.overflow = 'hidden'; d.showModal(); show(set.indexOf(s)); };
+    return function (s, list, from) { set = list; back = from; document.body.style.overflow = 'hidden'; d.showModal(); show(set.indexOf(s)); d.focus({ preventScroll: true }); d.scrollTop = 0; };
   }
 
   /* ───────── B: the binder ───────── */
@@ -280,35 +281,46 @@
   /* ───────── C: one long strip ───────── */
   function lookC(root) {
     var pickC = ['film', 'pack', 'signin', 'home', 'refills', 'reveal', 'vault', 'card', 'forge', 'battle', 'arena', 'report', 'bounty', 'leaderboard', 'skills', 'pulse'];
-    var wide = { film: 1, signin: 1, vault: 1, battle: 1, report: 1, leaderboard: 1, skills: 1 };
-    if (matchMedia('(max-width: 899px)').matches) wide = {};  /* a small screen gets the phone version of every step */
+    var WIDE = { film: 1, signin: 1, vault: 1, battle: 1, report: 1, leaderboard: 1, skills: 1 };
+    var small = matchMedia('(max-width: 899px)'), coarse = matchMedia('(pointer: coarse)'), free = false;
     var list = pickC.map(function (id) { return ALL.filter(function (s) { return s.id === id; })[0]; });
-    var track = h('div', 'gs-track'), clips = [], bar = h('i'), ticks = h('div', 'gs-ticks'), open;
-    track.appendChild(h('div', 'gs-first', {}, [h('h2', 'gu-h', { html: 'From the first tap <b>to the top of the board.</b>' }), h('p', 'gu-lede', { text: 'One player’s way through the live game, in the order the screens appear.' }), h('p', 'gs-src', { text: NOTE })]));
-    list.forEach(function (s) {
-      var k = wide[s.id] ? 'd' : 'p', md = media(s, k, true); if (md.tagName === 'VIDEO') clips.push(md);
-      var b = h('button', 'gs-shot gs-s' + k, { type: 'button', 'aria-label': 'Open ' + s.t }, [md]);
+    var track = h('div', 'gs-track'), bar = h('i'), open;
+    track.appendChild(h('div', 'gs-first', {}, [h('h2', 'gu-h', { html: 'From the first tap <b>to the top of the board.</b>' }), h('p', 'gu-lede', { text: 'One player’s way through the live game, in the order the screens appear. Open one to step through all ' + ALL.length + '.' }), h('p', 'gs-src', { text: NOTE })]));
+    var figs = list.map(function (s) {
+      var b = h('button', 'gs-shot', { type: 'button', 'aria-label': 'Open ' + s.t });
       b.addEventListener('click', function () { open(s, ALL, b); });
-      track.appendChild(h('figure', 'gs-fig gs-fig' + k, {}, [b, h('figcaption', '', {}, [h('b', '', { text: s.t }), h('span', '', { text: s.n })])]));
+      var f = h('figure', 'gs-fig', {}, [b, h('figcaption', '', {}, [h('b', '', { text: s.t }), h('span', '', { text: s.n })])]);
+      track.appendChild(f); return { s: s, b: b, f: f, k: '' };
     });
+    /* a small screen gets the phone version of every step, also when a window is made small later */
+    function dress() {
+      figs.forEach(function (o) {
+        var k = WIDE[o.s.id] && !small.matches ? 'd' : 'p', s = o.s; if (o.k === k) return; o.k = k;
+        var md = media(s, k, true), long = md.tagName === 'IMG' && s[k][2] / s[k][1] > (k === 'd' ? .63 : 2.18);  /* goes on below its frame: fade it, the rest is in the opened screen */
+        o.b.className = 'gs-shot gs-s' + k + (long ? ' gs-long' : ''); o.f.className = 'gs-fig gs-fig' + k; o.b.textContent = ''; o.b.appendChild(md);
+        if (md.tagName === 'VIDEO') { near(md, function (on) { if (on) md.poster = md._poster; }, '900px'); near(md, function (on) { if (on) run(md); else halt(md); }, '0px 200px'); }
+      });
+      free = reduced || small.matches || coarse.matches; root.classList.toggle('gs-free', free);
+    }
     var view = h('div', 'gs-pin', {}, [track, h('div', 'gs-rail', { 'aria-hidden': 'true' }, [bar])]);
     var tall = h('div', 'gs-tall', {}, [view]);
     root.appendChild(tall); open = sheet(root);
-    clips.forEach(function (v) { near(v, function (on) { if (on) run(v); else halt(v); }, '0px 200px'); });
-    var free = reduced || matchMedia('(max-width: 899px)').matches || matchMedia('(pointer: coarse)').matches, span = 0, raf = 0;
-    if (free) { root.classList.add('gs-free'); track.addEventListener('scroll', function () { bar.style.transform = 'scaleX(' + (track.scrollLeft / Math.max(1, track.scrollWidth - track.clientWidth)) + ')'; }, { passive: true }); return; }
-    function size() { span = Math.max(0, track.scrollWidth - innerWidth); tall.style.height = Math.round(innerHeight + span * .72) + 'px'; paint(); }
-    function paint() { raf = 0; var r = tall.getBoundingClientRect(), k = Math.max(0, Math.min(1, -r.top / Math.max(1, r.height - innerHeight))); track.style.transform = 'translate3d(' + (-k * span) + 'px,0,0)'; bar.style.transform = 'scaleX(' + k + ')'; }
+    var span = 0, raf = 0;
+    track.addEventListener('scroll', function () { if (free) bar.style.transform = 'scaleX(' + (track.scrollLeft / Math.max(1, track.scrollWidth - track.clientWidth)) + ')'; }, { passive: true });
+    function size() { if (free) { tall.style.height = track.style.transform = ''; return; } span = Math.max(0, track.scrollWidth - innerWidth); tall.style.height = Math.round(innerHeight + span * .72) + 'px'; paint(); }
+    function paint() { raf = 0; if (free) return; var r = tall.getBoundingClientRect(), k = Math.max(0, Math.min(1, -r.top / Math.max(1, r.height - innerHeight))); track.style.transform = 'translate3d(' + (-k * span) + 'px,0,0)'; bar.style.transform = 'scaleX(' + k + ')'; }
     addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
     addEventListener('resize', size);
     if (window.ResizeObserver) new ResizeObserver(size).observe(track);
     /* keyboard focus brings its own shot into view */
-    track.addEventListener('focusin', function (e) { var f = e.target.closest('.gs-fig'); if (!f || !e.target.matches(':focus-visible')) return; var want = Math.max(0, Math.min(1, (f.offsetLeft - innerWidth * .3) / Math.max(1, span))); view.scrollLeft = 0; scrollTo({ top: scrollY + tall.getBoundingClientRect().top + want * (tall.offsetHeight - innerHeight), behavior: 'instant' }); });
-    size();
+    track.addEventListener('focusin', function (e) { var f = e.target.closest('.gs-fig'); if (free || !f || !e.target.matches(':focus-visible')) return; var r = f.getBoundingClientRect(); if (r.left >= 0 && r.right <= innerWidth && Math.abs(view.getBoundingClientRect().top) < 2) return; var want = Math.max(0, Math.min(1, (f.offsetLeft - innerWidth * .3) / Math.max(1, span))); view.scrollLeft = 0; scrollTo({ top: scrollY + tall.getBoundingClientRect().top + want * (tall.offsetHeight - innerHeight), behavior: 'instant' }); });
+    [small, coarse].forEach(function (q) { if (q.addEventListener) q.addEventListener('change', function () { dress(); track.scrollLeft = 0; size(); }); });
+    dress(); size();
   }
 
   function build(el) {
     if (el._gs || LOOK === '0') return;
+    if (el.closest('x-dc')) return;  /* the page runtime copies its template from here: built now, everything below would be on the page twice */
     el._gs = 1; el.classList.add('gs', 'gs-' + LOOK);
     ({ a: lookA, b: lookB, c: lookC })[LOOK](el);
   }
