@@ -7,8 +7,9 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
 const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
 const browser = await pw.chromium.launch();
-/* a busy machine can need long for a page or a click */
-const fresh = browser.newContext.bind(browser); browser.newContext = async (more) => { const ctx = await fresh(more); ctx.setDefaultTimeout(60000); return ctx; };
+const all = process.env.LOOKS === 'all';
+/* a busy machine can need long for a page or a click. Without a graphics card it paints every point by itself: half as sharp is much quicker, and nothing here looks at colours */
+const fresh = browser.newContext.bind(browser); browser.newContext = async (more) => { const ctx = await fresh({ deviceScaleFactor: .5, ...more }); ctx.setDefaultTimeout(60000); return ctx; };
 const rows = [];
 const log = (ok, name, detail) => { rows.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  — ' + detail : '')); };
 async function open(w, h, look = '', more = {}) {
@@ -244,7 +245,7 @@ jobs.push(async () => {  /* edges: keys and mouse */
   await p.evaluate(() => scrollBy({ top: 2500, behavior: 'instant' })); await p.waitForTimeout(400); const y0 = (await spot(p)).y; await p.keyboard.press('ArrowUp'); await p.waitForTimeout(500); const y1 = (await spot(p)).y;
   log(Math.abs(y1 - y0) < 200, 'Wheel, edges: arrow keys further down the page do not jump back to the wheel', `${y1 - y0}px`); await ctx.close();
 });
-for (const look of ['', 'c']) jobs.push(async () => {  /* edges: reload half way */
+for (const look of all ? ['', 'c'] : ['']) jobs.push(async () => {  /* edges: reload half way */
   const { ctx, p } = await open(1440, 900, look); await p.waitForSelector('.gs-tall'); await p.waitForTimeout(600); const off = [];
   for (const d of [1260, 1700, 4500]) { await p.evaluate((d) => scrollTo({ top: scrollY + document.querySelector('.gs-tall').getBoundingClientRect().top + d, behavior: 'instant' }), d); await p.waitForTimeout(500); await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.gs-tall'); await p.waitForTimeout(1200); off.push(Math.round(await until(() => p.evaluate((d) => -document.querySelector('.gs-tall').getBoundingClientRect().top - d, d), (x) => Math.abs(x) < 120))); }
   log(off.every((x) => Math.abs(x) < 120), `Wheel, edges: a reload comes back to the same place${look ? ' (long strip too)' : ''}`, off.join(', ') + 'px off'); await ctx.close();
@@ -279,7 +280,7 @@ for (const [w, h] of [[768, 1024], [1024, 768], [390, 844]]) for (const k of [0,
   const runs = () => until(() => p.evaluate(() => [...document.querySelectorAll('gacha-screens video')].filter((v) => !v.paused).length), (n) => n === 1), a = await runs(); await p.setViewportSize({ width: h, height: w }); await p.waitForTimeout(1200);
   log(a === 1 && await runs() === 1, `Wheel, edges: the film goes on after the screen is turned @${w}x${h}, stop ${k}`, `${a}, ${await runs()}`); await ctx.close();
 });
-for (const go of ['a', 'b', 'c']) jobs.push(async () => {  /* edges: the keyboard gets into the wheel from the page above */
+for (const go of all ? ['a', 'b', 'c'] : ['a']) jobs.push(async () => {  /* edges: the keyboard gets into the wheel from the page above */
   const { ctx, p } = await open(1440, 900, 'd&go=' + go); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 0, go === 'a' /* the two others turn by themselves until you scroll */); await p.waitForTimeout(300);
   await p.evaluate(() => { const l = [...document.querySelectorAll('a[href],button')].filter((e) => e.getClientRects().length && document.querySelector('.gs-tall').compareDocumentPosition(e) & 2); for (const e of l.reverse()) { e.focus({ preventScroll: true }); if (document.activeElement === e) break; } }); await p.keyboard.press('Tab');  /* the closed menu's links come last but take no focus */
   await p.waitForTimeout(400);
@@ -287,7 +288,7 @@ for (const go of ['a', 'b', 'c']) jobs.push(async () => {  /* edges: the keyboar
   log(o[0] === 'The sign-in' && o[1] === '1', `Wheel, edges: Tab reaches the list before the wheel opens, and shows it (opening ${go})`, o.join(', ')); await ctx.close();
 });
 /* the two other openings: every screen is there, the title is readable, and both open into the same wheel */
-for (const go of ['b', 'c']) for (const [w, h] of [[1440, 900], [966, 953], [844, 390], [390, 844], [320, 568]]) jobs.push(async () => {
+for (const go of all ? ['b', 'c'] : []) for (const [w, h] of [[1440, 900], [966, 953], [844, 390], [390, 844], [320, 568]]) jobs.push(async () => {
   const { ctx, p } = await open(w, h, 'd&go=' + go); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await p.evaluate(() => scrollTo({ top: scrollY + document.querySelector('.gs-tall').getBoundingClientRect().top, behavior: 'instant' })); await p.waitForTimeout(500); const worst = [];
   for (let i = 0; i < 10; i++) { worst.push(await p.evaluate((go) => { const g = document.createRange(); g.selectNodeContents(document.querySelector('.gs-wlabel h2')); const t = g.getBoundingClientRect(), c = [...document.querySelectorAll('.gs-wf')].map((x) => x.getBoundingClientRect()); return { seen: c.filter((x) => x.right > 30 && x.left < innerWidth - 30 && x.bottom > 20 && x.top < innerHeight - 20).length, gap: Math.round(Math.min(...c.map((x) => Math.max(x.left - t.right, t.left - x.right, x.top - t.bottom, t.top - x.bottom)))), at: Math.round(c[0].left + c[0].top) }; }, go)); await p.waitForTimeout(1000); }  /* ten seconds: by then each picture stands where the next one stood */
   log(worst.every((x) => x.seen === N && x.gap > -14) && worst[0].at !== worst[9].at, `Wheel, other opening ${go}: all ${N} around the title, turning by themselves @${w}x${h}`, JSON.stringify(worst)); await turnTo(p, 2); const bad = await laps(p); log(!bad.length && (await spot(p)).s === 'Demo pack' && !p.bad.length, `Wheel, other opening ${go}: opens into the same wheel @${w}x${h}`, bad.join('; ')); await ctx.close();
@@ -329,9 +330,9 @@ for (const path of ['/', '/about', '/oeru', '/land-of-hope']) jobs.push(async ()
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(1500);
   log(!got.length && !(await p.evaluate(() => { const g = document.querySelector('gacha-screens'); return g && g.getClientRects().length > 0; })), `Nothing extra on ${path}`, `${got.length} files`); await p.close();
 });
-/* node tests/gacha-screens.mjs <url> 'Long strip' runs only the jobs whose text has it. Without that: what visitors see, and that is D.
-   Before another look goes live again: LOOKS=all node tests/gacha-screens.mjs. PART=2/6 is every sixth job starting with the second. */
-const [only, all] = [process.argv[3], process.env.LOOKS === 'all'], [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
+/* node tests/gacha-screens.mjs <url> 'Long strip' runs only the jobs whose text has it. Without that: what visitors see, and that is look D with
+   opening A. Before another one goes live: LOOKS=all node tests/gacha-screens.mjs. PART=2/6 is every sixth job starting with the second. */
+const only = process.argv[3], [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
 const mine = jobs.filter((job) => only ? String(job).includes(only) : all || !/open\([^)]*'[abc]'|gs=[abc]/.test(job)).filter((job, i) => i % parts === part - 1);
 for (const job of mine) { // one page at a time: two on one processor need three times as long for the same, four need fifteen times
   await job().catch((e) => log(false, 'A check stopped', e.message.split('\n')[0]));
