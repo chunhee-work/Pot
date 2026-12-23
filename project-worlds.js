@@ -1,16 +1,17 @@
 /* The worlds behind the project cards (Chun Hee 2026-12-23: "keep the switching as it is, but the empty black behind it becomes something
    huge, in each project's own colours and style, so detailed that people stay to look" + "a huge interaction while switching").
    Each project has a painted world in two states, pixel for pixel the same place: Land of Hope by day / by moonlight, The Chill Gallery's
-   vault dark / unlocked, oeru's cube city by day / by night, Autopilotclaim's cars as x-ray / as real cars. A depth map per world lets the
+   vault with the game's own cards and packs, locked / unlocked, oeru's white studio with a glass Kuala Lumpur / the same in sapphire, Autopilotclaim's cars as
+   white wireframes / as finished cars. A depth map per world lets the
    camera move inside it. The pointer (or a finger, or, left alone, a slow light) paints the second state; a click or tap sends a wave
    through the depth that turns the whole world over.
    Looks: ?wd=a liquid light (default), b thousands of tiles that turn over, c a glass lens and a portal; 0 = the plain black of before.
    Used by project-crt.js, which owns the canvas: window.__worlds(gl) -> { draw(o), want(i), near(ms) }. */
 (function () {
   if (window.__worlds) return;
-  var A = {"loh":{"map":"assets/worlds/loh-map-8c7108ec9c.webp","a":"assets/worlds/loh-a-c6c7a927ba.webp","am":"assets/worlds/loh-a-m-27423fd537.webp","b":"assets/worlds/loh-b-ab4885e135.webp","bm":"assets/worlds/loh-b-m-ce63b3966b.webp"},"tcg":{"map":"assets/worlds/tcg-map-d506a527d8.webp","a":"assets/worlds/tcg-a-e23cf5a1b2.webp","am":"assets/worlds/tcg-a-m-43d7957341.webp","b":"assets/worlds/tcg-b-623b4ccbc3.webp","bm":"assets/worlds/tcg-b-m-d34ca937bf.webp"},"oeru":{"map":"assets/worlds/oeru-map-60dd34627d.webp","a":"assets/worlds/oeru-a-d372da4e24.webp","am":"assets/worlds/oeru-a-m-1742e5543d.webp","b":"assets/worlds/oeru-b-c2fa4b96c7.webp","bm":"assets/worlds/oeru-b-m-187c5c806e.webp"},"apc":{"map":"assets/worlds/apc-map-017cc680f9.webp","a":"assets/worlds/apc-a-4c67a7d061.webp","am":"assets/worlds/apc-a-m-11216d17fc.webp","b":"assets/worlds/apc-b-30f4816770.webp","bm":"assets/worlds/apc-b-m-a5c2c300a7.webp"}};
+  var A = {"loh":{"map":"assets/worlds/loh-map-90becb459f.webp","a":"assets/worlds/loh-a-76f2ad96be.webp","am":"assets/worlds/loh-a-m-164179b0ef.webp","b":"assets/worlds/loh-b-64fbf590bf.webp","bm":"assets/worlds/loh-b-m-49033c4cf0.webp"},"tcg":{"map":"assets/worlds/tcg-map-e4f562ddff.webp","a":"assets/worlds/tcg-a-0b099bd8e8.webp","b":"assets/worlds/tcg-b-8e08210a87.webp","am":"assets/worlds/tcg-a-m-6f2913d621.webp","bm":"assets/worlds/tcg-b-m-02b63da90d.webp","mapm":"assets/worlds/tcg-mapm-94072a33d9.webp"},"oeru":{"map":"assets/worlds/oeru-map-79824fbff7.webp","a":"assets/worlds/oeru-a-f25567b04c.webp","am":"assets/worlds/oeru-a-m-0ddee8c9f8.webp","b":"assets/worlds/oeru-b-9b0b595d65.webp","bm":"assets/worlds/oeru-b-m-0e93f7ed0f.webp"},"apc":{"map":"assets/worlds/apc-map-d286b6079e.webp","a":"assets/worlds/apc-a-75b2840858.webp","am":"assets/worlds/apc-a-m-3edfc718f6.webp","b":"assets/worlds/apc-b-25a36fc75d.webp","bm":"assets/worlds/apc-b-m-0ba742c63d.webp"}};
   var ORDER = ['loh', 'tcg', 'oeru', 'apc'];
-  var ACC = [[1, .77, .36], [.32, 1, .9], [.36, .68, 1], [1, .68, .3]], BACK = [[.09, .07, .05], [.03, .07, .08], [.86, .9, .94], [.05, .055, .06]];
+  var ACC = [[1, .77, .36], [.32, 1, .9], [.36, .68, 1], [.75, .91, 1]], BACK = [[.09, .07, .05], [.03, .07, .08], [.95, .96, .98], [.05, .055, .06]];
   var MODE = (/[?&]wd=([abc0])/.exec(location.search) || [0, 'a'])[1];
 
   var QV = 'attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*.5+.5;gl_Position=vec4(aP,0.,1.);}';
@@ -46,13 +47,13 @@
     'a=mix(texture2D(c0,t-f*(p0-.5)*am).rgb,texture2D(c0,t-f*(p1-.5)*am).rgb,w);b=mix(texture2D(c1,t-f*(p0-.5)*am).rgb,texture2D(c1,t-f*(p1-.5)*am).rgb,w);}' +
     'else{a=texture2D(c0,t).rgb;b=texture2D(c1,t).rgb;}' +
     'float la=dot(a,vec3(.3,.59,.11)),lb=dot(b,vec3(.3,.59,.11));' +
-    /* small lives: lamps breathe, lightning flickers, light runs over the cubes */
+    /* small lives: lamps breathe, lightning flickers, a gleam runs over the glass */
     'float tw=ns(t*vec2(64.,36.)+uTime*vec2(.0,.9));b+=b*smoothstep(.45,.95,lb)*(tw-.35)*.75;' +
-    'if(k.y>.5&&k.y<1.5){float fk=pow(ns(vec2(uTime*5.,t.x*3.)),3.)*1.6;a+=a*smoothstep(.55,.95,la)*fk;b+=b*smoothstep(.6,.95,lb)*fk*.6;}' +
-    'if(k.y>1.5&&k.y<2.5){float g=fract(t.x*.8+t.y*.5-uTime*.07);g=smoothstep(.0,.06,g)*smoothstep(.13,.06,g);a+=vec3(.55,.8,1.)*g*(1.-la)*.5;b+=vec3(.3,.62,1.)*g*(1.-lb)*.35;}' +
+    'if(k.y>.5&&k.y<1.5){float fk=pow(ns(vec2(uTime*1.2,t.x*3.)),2.)*.5;a+=a*smoothstep(.55,.95,la)*fk;b+=b*smoothstep(.6,.95,lb)*fk*.6;}' +
+    'if(k.y>1.5&&k.y<2.5){float g=fract(t.x*.8+t.y*.5-uTime*.07);g=smoothstep(.0,.06,g)*smoothstep(.13,.06,g)*smoothstep(.02,.2,z);a+=vec3(.55,.8,1.)*g*(1.-la)*.5;b+=vec3(.3,.62,1.)*g*(1.-lb)*.35;}' +
     'if(k.y<.5){float an=(t.x-.62)*1.2+(t.y-1.)*.75;float ray=ns(vec2(an*26.,uTime*.22))*ns(vec2(an*9.+4.,uTime*.13));ray*=smoothstep(.1,.95,t.y)*smoothstep(.42,.0,abs(an+.06));a+=vec3(1.,.82,.5)*ray*.55;b+=vec3(.5,.66,1.)*ray*.4;}' +
     /* Autopilotclaim: a sheet of light goes through the depth of the hall and shows the finished cars where it passes */
-    'float scan=0.;if(k.y>2.5){float s=fract(uTime*.11)*1.35-.12;scan=smoothstep(.09,.0,abs(z-s))*smoothstep(-.1,.06,s);}' +
+    'float scan=0.;if(k.y>2.5){float s=fract(uTime*.11)*1.35-.12;scan=smoothstep(.09,.0,abs(z-s))*smoothstep(.40,.48,z);}' +
     'if(force>=0.)rv=force;else{float T=texture2D(uTr,uv).r;rv=smoothstep(.42,.50,T+(lb-.45)*.2+(ns(t*34.)-.5)*.3*(1.-T));rv=max(rv,scan*.85);float w=wav(uv,z);float base=k.z;rv=mix(rv,1.-rv,base);rv=mix(rv,1.-rv,w);' +
     'float e=4.*w*(1.-w);a+=acc*e*.6;b+=acc*e*.6;}' +
     'vec3 c=mix(a,b,rv);float e=4.*rv*(1.-rv);if(force<0.){float lm=dot(c,vec3(.3,.59,.11));c+=acc*e*e*(.10+.9*lm)*.8;c+=acc*exp(-pow((rv-.5)*9.,2.))*.35;}c+=acc*scan*scan*.16;' +
@@ -89,7 +90,7 @@
     'else c*=1.-.35*exp(-pow((d-R)*13.,2.))*step(.01,R);' +
     'if(uMix>0.){vec3 ir=.5+.5*cos(6.283*(length((vUv-.5)*k)*3.+vec3(0.,.33,.67)));c=mix(c,mix(uAccA,uAccB,uMix)*.6+ir*.7,ed*ed*.7);}if(uWave.w>.5)c+=mix(uAccA,uAccB,uMix)*exp(-pow((wl-uWave.z)*60.,2.))*.8;' +
     '\n#endif\n' +
-    'vec2 px=(vUv-.5)*uRes;float s=max(sh(uC1,px)*uCS.x,sh(uC2,px)*uCS.y);c*=1.-vec3(.62,.56,.48)*s*mix(1.,.36,uLight);vec2 vn=vUv*2.-1.;c*=1.-uBack*.24*dot(vn,vn)*.5;' +
+    'vec2 px=(vUv-.5)*uRes;float s=max(sh(uC1,px)*uCS.x,sh(uC2,px)*uCS.y);c*=1.-vec3(.62,.56,.48)*s*mix(1.,.16,uLight);vec2 vn=vUv*2.-1.;c*=1.-uBack*mix(.12,.02,uLight)*dot(vn,vn);' +
     'gl_FragColor=vec4(c,1.);}';
 
   /* what floats in the air of each world: petals and fireflies, sparks, falling bars of light, dust in the beams */
@@ -107,9 +108,9 @@
     'if(texture2D(uM,mp(at(gl_FragCoord.xy/uRes,vZ,uZoom))).r>vZ+.05)discard;' +
     'if(vK<.5){float s=sin(vR),k=cos(vR);vec2 q=vec2(g.x*k-g.y*s,g.x*s+g.y*k);q.y*=1.6+1.2*sin(vR*1.7);float e=length(q-vec2(0.,.12*q.x*q.x));float pet=smoothstep(.62,.5,e)*(.75+.25*q.x);float r=length(g);float fly=exp(-r*r*9.)+exp(-r*r*70.);' +
     'c=mix(mix(vec3(1.,.66,.78),vec3(1.,.9,.92),vG)*.9,mix(vec3(1.,.8,.35),vec3(.5,1.,.85),step(.6,vG)),uNight);a=mix(pet,fly*.9,uNight);gl_FragColor=vec4(c*a*vA,mix(a,a*.15,uNight)*vA);return;}' +
-    'if(vK<1.5){float r=length(g);a=exp(-r*r*7.)*.5+exp(-r*r*60.);c=mix(mix(vec3(.4,1.,.95),vec3(1.),vG*.5),mix(vec3(1.,.75,.3),vec3(1.,.4,.9),step(.5,vG)),uNight);gl_FragColor=vec4(c*a*vA,0.);return;}' +
+    'if(vK<1.5){float r=length(g);a=exp(-r*r*7.)*.5+exp(-r*r*60.);c=mix(mix(vec3(.4,1.,.95),vec3(1.),vG*.5),mix(vec3(1.,.78,.4),vec3(1.,.93,.76),step(.5,vG)),uNight);gl_FragColor=vec4(c*a*vA,0.);return;}' +
     'if(vK<2.5){vec2 q=vec2(g.x*9.,g.y);q=vec2(q.x,max(abs(q.y)-.89,0.)*9.);float d=length(q);a=smoothstep(1.,.75,d);float y=gl_PointCoord.y;c=mix(vec3(.93,.97,1.),vec3(.37,.675,.953),smoothstep(.0,.9,y));float al=a*mix(.55,1.,y);float gw=exp(-g.x*g.x*24.)*smoothstep(1.,.6,abs(g.y))*uNight;gl_FragColor=vec4((c*al+vec3(.2,.55,1.)*gw*.55)*vA,al*vA);return;}' +
-    'float r=length(g);a=exp(-r*r*5.);c=mix(vec3(.8,.95,1.),vec3(1.,.78,.45),uNight);gl_FragColor=vec4(c*a*vA*.8,0.);}';
+    'float r=length(g);a=exp(-r*r*5.);c=mix(vec3(.75,.91,1.),vec3(1.),uNight);gl_FragColor=vec4(c*a*vA*.8,0.);}';
 
   window.__worlds = function (gl) {
     if (MODE === '0') return null;
@@ -138,7 +139,7 @@
     /* a world is fetched when its project is the next or the last one; the pictures go to the graphics card one per frame */
     function want(i) {
       var w = W4[i]; if (!w || w.st) return; w.st = 1; var a = A[w.k];
-      [['m', a.map], ['a', a['a' + sfx]], ['b', a['b' + sfx]]].forEach(function (f) {
+      [['m', a['map' + sfx] || a.map], ['a', a['a' + sfx]], ['b', a['b' + sfx]]].forEach(function (f) {
         var im = new Image(); im.decoding = 'async'; im.onload = function () { (im.decode ? im.decode().catch(function () {}) : Promise.resolve()).then(function () { queue.push([w, f[0], im]); }); }; im.onerror = function () { w.bad = true; }; im.src = f[1];
       });
     }
@@ -198,7 +199,7 @@
       /* the air */
       P = prog.p; gl.useProgram(P); common(P); gl.uniform1f(u(P, 'uDolly'), dl); gl.bindBuffer(gl.ARRAY_BUFFER, seeds); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform1f(u(P, 'uH'), h); gl.uniform4f(u(P, 'uPtr'), hand.sx, hand.sy, 0, idle ? .3 : .4 + hand.v); gl.uniform4f(u(P, 'uWave'), wave ? wave.x : .5, wave ? wave.y : .5, wr, wave ? 1 : 0);
-      [[wa, o.a, 1 - mix, za], [wb, o.b, mix, zb]].forEach(function (q) { var al = Math.max(0, Math.min(1, q[2] * 1.6 - .2)); if (al <= .01 || !q[0].on) return; bind(0, q[0].t.m, P, 'uM'); gl.uniform1f(u(P, 'uKind'), q[1]); gl.uniform1f(u(P, 'uAl'), al); gl.uniform1f(u(P, 'uZoom'), q[3]); var n = q[0].flip; if (wave) n = lerp(n, 1 - n, Math.min(1, wr / 1.6)); gl.uniform1f(u(P, 'uNight'), n); gl.drawArrays(gl.POINTS, 0, q[1] === 2 ? NP * .4 | 0 : NP); });
+      [[wa, o.a, 1 - mix, za], [wb, o.b, mix, zb]].forEach(function (q) { var al = Math.max(0, Math.min(1, q[2] * 1.6 - .2)); if (al <= .01 || !q[0].on) return; bind(0, q[0].t.m, P, 'uM'); gl.uniform1f(u(P, 'uKind'), q[1]); gl.uniform1f(u(P, 'uAl'), al); gl.uniform1f(u(P, 'uZoom'), q[3]); var n = q[0].flip; if (wave) n = lerp(n, 1 - n, Math.min(1, wr / 1.6)); gl.uniform1f(u(P, 'uNight'), n); gl.drawArrays(gl.POINTS, 0, NP * [.45, .6, .09, .6][q[1]] | 0); });
       blit(o);
     }
     function blit(o) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Math.round(o.W * o.dpr), Math.round(o.H * o.dpr)); full(prog.c); bind(0, big.t, prog.c, 'uT'); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.activeTexture(gl.TEXTURE0); }
