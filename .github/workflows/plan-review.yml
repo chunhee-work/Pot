@@ -1,4 +1,4 @@
-# «/review» on an issue with the label `plan` sends the plan to Grok and Dots. See scripts/plan-review.mjs and CLAUDE.md.
+# «/review» on an issue with the label `plan` sends the plan to Grok and Dots. See scripts/plan-review.mjs.
 name: plan-review
 
 on:
@@ -11,12 +11,13 @@ permissions:
 
 concurrency:
   group: plan-review-${{ github.event.issue.number }}
+  queue: max # else any new comment would push out a «/review» that is still waiting its turn
 
 jobs:
   review:
     if: ${{ !github.event.issue.pull_request && startsWith(github.event.comment.body, '/review') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20 # Grok gets ten of them to answer
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6

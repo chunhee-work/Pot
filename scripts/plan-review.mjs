@@ -2,17 +2,18 @@
 /**
  * Plan review: before a new feature is built, two AI reviewers read its plan (an issue with the label `plan`).
  * Comment «/review» on the issue, or «/review grok» / «/review dots» for one of them.
- *   Grok  a routine in the Grok app. This only calls its webhook; it reads the issue by itself and answers as chunhee00.
+ *   Grok  a routine in the Grok app. This calls its webhook and waits: it reads the issue by itself and answers as chunhee00.
  *   Dots  an OpenAI model. Its answer is posted from here with what it cost, and it stops at a monthly ceiling.
  * Every round leaves one comment per reviewer, headed «Grok plan review GPR-<issue>-<round>» (Dots: DPR), with numbered
- * findings and the last line «Verdict: ready to build» or «Verdict: fix the musts first».
- * When it is needed and what counts as passed: CLAUDE.md. Test: tests/plan-review.mjs.
+ * findings and the last line «Verdict: ready to build» or «Verdict: fix the musts first». A must changes the plan in the issue;
+ * every finding gets a reply in a comment that starts with «Answers to»; then «/review» again. Test: tests/plan-review.mjs.
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const TRUSTED = ['chunhee-work', 'chunhee00'] // the repository is public: nobody else can ask, answer or stand in for Grok
 const MAX_ROUNDS = 5
+const GROK_MINUTES = 10 // it took 47 seconds in November 2026
 // US$ per million tokens, from https://developers.openai.com/api/docs/pricing (2026-12-21)
 const DOTS = { model: 'gpt-6.2-sol', inUsd: 2, outUsd: 10, monthUsd: 20, maxTokens: 16000 }
 const WHO = {
@@ -33,8 +34,10 @@ const instructions = ({ name, mark }) => [
 /** A failure we may say in public. Anything else stays in the run's log, where GitHub hides our keys. */
 class Failed extends Error {}
 
-/** Answers the comment in the event. True when every reviewer that was asked has been reached. */
-export async function review({ issue, comment }, env, fetch) {
+const minute = () => new Promise((done) => setTimeout(done, 60_000))
+
+/** Answers the comment in the event. True when every reviewer that was asked has answered. */
+export async function review({ issue, comment }, env, fetch, wait = minute) {
   const ask = /^\/review(?: +(grok|dots))?\s*$/.exec(comment.body.split('\n')[0])
   if (!ask || issue.pull_request || !TRUSTED.includes(comment.user.login)) return true
 
@@ -64,7 +67,7 @@ export async function review({ issue, comment }, env, fetch) {
   }
 
   const comments = await all(`/issues/${n}/comments`)
-  let fine = true
+  let fine = true, grok = '' // the review Grok owes us
   for (const w of ask[1] ? [ask[1]] : ['grok', 'dots']) {
     const { name, id: kind, by } = WHO[w]
     const heading = new RegExp(`^${name} plan review ${kind}-${n}-\\d+`, 'm')
@@ -84,7 +87,7 @@ export async function review({ issue, comment }, env, fetch) {
           body: JSON.stringify({ task: 'plan-review', repo: env.GITHUB_REPOSITORY, issue: n, review_id: id, url: issue.html_url, heading: `Grok plan review ${id}`, instructions: instructions(WHO.grok) }),
         })
         if (!r.ok) throw new Failed(`webhook 回了 ${r.status}`)
-        console.log(`Grok has been asked for ${id}`)
+        grok = `Grok plan review ${id}`
         continue
       }
       const now = new Date(), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
@@ -118,6 +121,15 @@ export async function review({ issue, comment }, env, fetch) {
       console.log(`::error::${name}: ${e.message}`)
       await say(`${name} 这次没有审成（${e instanceof Failed ? e.message : '连不上'}）。[运行日志](https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID})${spent}`)
     }
+  }
+  for (let i = 0; grok && i < GROK_MINUTES; i++) {
+    await wait()
+    const now = await all(`/issues/${n}/comments`).catch(() => []) // GitHub hiccuped: look again in a minute
+    if (now.some((c) => WHO.grok.by.includes(c.user?.login) && new RegExp(`^${grok}`, 'm').test(c.body))) grok = ''
+  }
+  if (grok) {
+    fine = false
+    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答。可能是 Grok app 里那个 routine 停了。修好后用 \`/review grok\` 再问一次。`)
   }
   return fine
 }

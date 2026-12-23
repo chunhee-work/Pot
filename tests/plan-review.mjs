@@ -8,17 +8,18 @@ const env = { GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't', GITHUB_RUN_ID: '1', O
 const said = (login, body, created_at = new Date().toISOString()) => ({ user: { login }, body, created_at });
 const answer = (text, extra = {}) => ({ status: 'completed', output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text }] }], usage: { input_tokens: 1000, output_tokens: 2000 }, ...extra });
 
-/** One «/review» on plan 7. Returns what went to Grok, to OpenAI and onto the issue. */
-async function ask(body, { by = 'chunhee00', comments = [], labels = ['plan'], openai = [200, answer('D1 [could] x - y. Fix: z.\nVerdict: ready to build')], grok = 200, world = env } = {}) {
-  const out = { grok: [], openai: [], posted: [] };
+/** One «/review» on plan 7. Returns what went to Grok, to OpenAI and onto the issue. Grok answers in its second minute. */
+async function ask(body, { by = 'chunhee00', comments = [], labels = ['plan'], openai = [200, answer('D1 [could] x - y. Fix: z.\nVerdict: ready to build')], grok = 200, answers = (id) => said('chunhee00', `Grok plan review ${id}\nVerdict: ready to build`), world = env } = {}) {
+  const out = { grok: [], openai: [], posted: [], minutes: 0 };
   const reply = (status, data) => new Response(JSON.stringify(data), { status });
   out.fine = await review({ issue: { number: 7, title: 'T', body: 'B', html_url: 'u', labels: labels.map((name) => ({ name })) }, comment: { body, user: { login: by } } }, world, async (url, o = {}) => {
     if (url === undefined) throw new TypeError('no address');
     if (url === env.GROK_WEBHOOK_URL) { out.grok.push({ key: o.headers.authorization, ...JSON.parse(o.body) }); return reply(grok, {}); }
     if (url.startsWith('https://api.openai.com/')) { out.openai.push(JSON.parse(o.body)); return reply(...openai); }
     if (o.method === 'POST') { out.posted.push(JSON.parse(o.body).body); return reply(201, {}); }
-    return reply(200, /[?&]page=1$/.test(url) ? comments : []);
-  });
+    if (out.minutes === 1) return reply(502, {}); // GitHub is away for a minute
+    return reply(200, /[?&]page=1$/.test(url) ? [...comments, ...(out.minutes > 1 ? [answers(out.grok[0].review_id)] : [])] : []);
+  }, async () => { out.minutes++; });
   return out;
 }
 const dots = (round, by = 'github-actions[bot]') => said(by, `Dots plan review DPR-7-${round}\n\nD1 [must] first finding\nVerdict: fix the musts first\n\n<!-- plan-review:dots usd=0.0400 -->`);
@@ -28,7 +29,7 @@ check(r.fine && r.grok[0]?.review_id === 'GPR-7-1' && r.grok[0].key === 's' && r
 check(r.openai.length === 1 && r.posted.length === 1 && r.posted[0].startsWith('Dots plan review DPR-7-1\n\nD1 ') && r.posted[0].includes('Verdict: ready to build\n\n<!-- plan-review:dots usd=0.0220 -->'), '/review posts what Dots says, with its cost', r.posted.join('|'));
 
 r = await ask('/review dots'); check(!r.grok.length && r.openai.length === 1, '/review dots asks only Dots');
-r = await ask('/review grok'); check(r.grok.length === 1 && !r.openai.length, '/review grok asks only Grok');
+r = await ask('/review grok'); check(r.fine && r.grok.length === 1 && r.minutes === 2 && !r.openai.length && !r.posted.length, '/review grok asks only Grok, and waits for the answer', JSON.stringify(r));
 r = await ask('/reviewed it'); check(!r.grok.length && !r.openai.length && !r.posted.length, 'Another word that starts the same asks nobody');
 r = await ask('/review', { by: 'stranger' }); check(!r.grok.length && !r.openai.length && !r.posted.length, 'A stranger can ask for nothing');
 r = await ask('/review', { labels: [] }); check(!r.grok.length && !r.openai.length && r.posted.length === 1, 'Without the plan label nobody is asked, and the issue says so');
@@ -48,6 +49,8 @@ r = await ask('/review dots', { openai: [200, answer('half', { status: 'incomple
 check(!r.fine && /没有审成（回答不完整：max_output_tokens）[^]*usd=0\.0220/.test(r.posted[0]) && !/plan review DPR/.test(r.posted[0]), 'Half an answer is not a review, and its cost still counts', r.posted.join('|'));
 r = await ask('/review', { grok: 500 });
 check(!r.fine && /Grok 这次没有审成（webhook 回了 500）/.test(r.posted[0]) && r.posted[1]?.startsWith('Dots plan review'), "When Grok's webhook fails, the issue says so and Dots is still asked", r.posted.join('|'));
+r = await ask('/review grok', { answers: () => said('stranger', 'Grok plan review GPR-7-1\nVerdict: ready to build') });
+check(!r.fine && r.minutes === 10 && r.posted.length === 1 && /Grok 收到了请求，但 10 分钟内没有回答/.test(r.posted[0]), 'When Grok stays silent, or a stranger answers for it, the issue says so', JSON.stringify(r));
 r = await ask('/review grok', { world: { ...env, GROK_WEBHOOK_URL: undefined } });
 check(!r.fine && /Grok 这次没有审成（连不上）/.test(r.posted[0]), "Without Grok's address, the issue says so", r.posted.join('|'));
 
