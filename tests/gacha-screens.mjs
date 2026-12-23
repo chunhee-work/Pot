@@ -206,6 +206,40 @@ jobs.push(async () => {
   const { ctx, p } = await open(1440, 900, '', { reducedMotion: 'reduce' }); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 5); await p.waitForTimeout(200);
   log(await p.evaluate(() => document.querySelector('.gs-wname').textContent === 'Refill ring' && [...document.querySelectorAll('gacha-screens video')].every((v) => v.paused)), 'Wheel, reduced motion: jumps screen to screen, films stay still'); await ctx.close();
 });
+/* what a second pair of eyes found before it went live */
+const spot = (p) => p.evaluate(() => { const f = document.querySelector('.gs-front'), t = document.querySelector('.gs-tall'); return { s: f ? f.getAttribute('aria-label').slice(5) : 'ring', tilt: f ? Math.abs(parseFloat(/rotateX\((-?[\d.e-]+)/.exec(f.style.transform)[1])) : 0, y: Math.round(scrollY), raw: -t.getBoundingClientRect().top / ((t.offsetHeight - innerHeight) / 16) }; });
+jobs.push(async () => {  /* edges: resize and turn the phone */
+  const { ctx, p } = await open(1440, 900, ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 5); const got = [];
+  for (const [w, h] of [[1100, 900], [760, 900], [1440, 900], [844, 390], [390, 844], [844, 390]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(1500); const s = await spot(p); got.push(`${w}: ${s.s} ${s.tilt.toFixed(1)}`); }
+  log(got.every((g) => /: Refill ring 0\.0$/.test(g)), 'Wheel, edges: a new window size or a turned phone keeps the same screen, straight', got.join(', '));
+  await turnTo(p, 16); await p.evaluate(() => scrollBy({ top: 1500, behavior: 'instant' })); await p.waitForTimeout(300); const y0 = await p.evaluate(() => document.querySelector('.gs-tall').getBoundingClientRect().bottom < 0); await p.setViewportSize({ width: 900, height: 900 }); await p.waitForTimeout(800);
+  log(y0 && await p.evaluate(() => document.querySelector('.gs-tall').getBoundingClientRect().bottom < innerHeight), 'Wheel, edges: a new window size further down the page does not pull it back to the wheel'); await ctx.close();
+});
+jobs.push(async () => {  /* edges: keys and mouse */
+  const { ctx, p } = await open(1440, 900, ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 5);
+  await p.mouse.move(720, 450); await p.mouse.down(); for (let i = 1; i <= 14; i++) { await p.mouse.move(720, 450 - i * 30); await p.waitForTimeout(16); } await p.mouse.up(); await p.waitForTimeout(1200);
+  await p.evaluate(() => document.querySelector('.gs-front').focus({ preventScroll: true })); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  log(await p.evaluate(() => document.querySelector('.gs-dlg').open), 'Wheel, edges: Enter opens the front screen after a mouse has pulled the wheel'); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  const took = []; await p.evaluate(() => addEventListener('keydown', (e) => { window.__took = e.defaultPrevented; }));
+  for (const k of ['Control+ArrowDown', 'Meta+ArrowDown', 'Alt+ArrowDown', 'Shift+ArrowDown']) { await p.keyboard.press(k); if (await p.evaluate(() => window.__took)) took.push(k); }
+  log(!took.length, 'Wheel, edges: Cmd, Ctrl, Alt or Shift with an arrow is left to the browser', took.join(', '));
+  await p.waitForTimeout(700);  /* the browser's own key scrolling glides to a stop */
+  await turnTo(p, 0); await p.evaluate(() => document.querySelector('.gs-windex button').focus({ preventScroll: true })); await p.keyboard.press('ArrowUp'); const up = await p.evaluate(() => window.__took);
+  await turnTo(p, 16); await p.keyboard.press('ArrowDown'); const down = await p.evaluate(() => window.__took);
+  log(!up && !down, 'Wheel, edges: at either end the arrow keys scroll the page on', `${up}, ${down}`);
+  await p.evaluate(() => scrollBy({ top: 2500, behavior: 'instant' })); await p.waitForTimeout(400); const y0 = (await spot(p)).y; await p.keyboard.press('ArrowUp'); await p.waitForTimeout(500); const y1 = (await spot(p)).y;
+  log(Math.abs(y1 - y0) < 200, 'Wheel, edges: arrow keys further down the page do not jump back to the wheel', `${y1 - y0}px`); await ctx.close();
+});
+for (const look of ['', 'c']) jobs.push(async () => {  /* edges: reload half way */
+  const { ctx, p } = await open(1440, 900, look); await p.waitForSelector('.gs-tall'); await p.waitForTimeout(600); const off = [];
+  for (const d of [2940, 3300, 9000]) { await p.evaluate((d) => scrollTo({ top: scrollY + document.querySelector('.gs-tall').getBoundingClientRect().top + d, behavior: 'instant' }), d); await p.waitForTimeout(500); await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.gs-tall'); await p.waitForTimeout(1200); off.push(Math.round(await p.evaluate((d) => -document.querySelector('.gs-tall').getBoundingClientRect().top - d, d))); }
+  log(off.every((x) => Math.abs(x) < 120), `Wheel, edges: a reload comes back to the same place${look ? ' (long strip too)' : ''}`, off.join(', ') + 'px off'); await ctx.close();
+});
+for (const [w, h] of [[320, 568], [844, 390], [667, 375]]) jobs.push(async () => {  /* edges: the smallest phones, upright and on their side */
+  const { ctx, p } = await open(w, h, ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); const bad = new Set();
+  for (const k of [0, 4, 10, 12]) { await turnTo(p, k); await p.waitForTimeout(300); (await laps(p)).forEach((x) => bad.add(k + ': ' + x)); }
+  log(!bad.size, `Wheel, edges: every word readable and inside the window @${w}x${h}`, [...bad].join('; ')); await ctx.close();
+});
 /* a 120 Hz screen draws twice as often as a 60 Hz one; the wheel must not turn twice as fast on it */
 jobs.push(async () => {
   const { ctx, p } = await open(1440, 900, ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400);

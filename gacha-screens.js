@@ -327,7 +327,7 @@
     var list = ['film', 'pack', 'signin', 'home', 'refills', 'vault', 'card', 'roster', 'forge', 'battle', 'arena', 'report', 'bounty', 'leaderboard', 'skills', 'pulse']
       .map(function (id) { return ALL.filter(function (s) { return s.id === id; })[0]; }), N = list.length;
     var STEP = 40, DRUM = 2.22, LENS = 2.7, RING_R = 1.14, BOW = 1.82, CULL = 1.6, EASE = .12, SETTLE = 140;
-    var small = matchMedia('(max-width: 899px) and (orientation: portrait)'), M = {}, turn = 0, target = 0, active = -1, raf = 0, rest = 0, was = 0, open, seen = false;
+    var small = matchMedia('(max-width: 899px) and (orientation: portrait)'), M = {}, turn = 0, target = 0, active = -1, raf = 0, rest = 0, was = 0, spot = -1, open, seen = false;
     var drum = h('div', 'gs-wdrum'), stage = h('div', 'gs-wstage', {}, [drum]);
     var label = h('div', 'gs-wlabel', {}, [h('h2', '', { html: 'Gacha <b>screens</b>' }), h('p', '', { text: 'Scroll to turn it' })]);
     var name = h('h3', 'gs-wname'), note = h('p', 'gs-note'), count = h('span', 'gs-count'), say = h('div', 'gs-wsay', {}, [count, name, note]);
@@ -356,15 +356,18 @@
     }
     function size() {
       var w = stage.clientWidth, H = stage.clientHeight; if (!w || !H) return;
+      /* the page above gets taller or shorter with the width: stay on the screen that was in front */
+      var keep = M.unit && M.w !== w && spot >= 0 && spot <= N ? Math.round(spot) : -1;
       var up = small.matches, ratio = up ? .72 : 1.6, cw = up ? Math.min(H * .42 * ratio, w * .6) : Math.min(H * .38 * ratio, w * .38), ch = cw / ratio;
       var ring = Math.min(ch * RING_R, (w / 2 - 10) / (1 + Math.PI / N * .82 / ratio));
-      M = { ring: ring, scale: clamp(2 * Math.PI * ring / N * .82 / cw, .16, 1), drum: ch * DRUM, bow: ch * BOW * (up ? .35 : 1), unit: up ? 300 : 420 };
+      M = { w: w, ring: ring, scale: clamp(2 * Math.PI * ring / N * .82 / cw, .16, 1), drum: ch * DRUM, bow: ch * BOW * (up ? .35 : 1), unit: up ? 300 : 420 };
       stage.style.perspective = ch * LENS + 'px';
       pin.style.setProperty('--cw', cw + 'px'); pin.style.setProperty('--ch', ch + 'px');
       tall.style.height = H + N * M.unit + 'px';
-      read(); kick();
+      if (keep < 0) read(); else go(keep);
+      target = Math.round(target); kick();
     }
-    function read() { var raw = clamp(-tall.getBoundingClientRect().top / M.unit, 0, N); target = reduced ? Math.round(raw) : raw; }
+    function read() { spot = -tall.getBoundingClientRect().top / M.unit; var raw = clamp(spot, 0, N); target = reduced ? Math.round(raw) : raw; }
     function go(i) { scrollTo({ top: scrollY + tall.getBoundingClientRect().top + clamp(i, 0, N) * M.unit, behavior: 'instant' }); read(); kick(); }
     function draw(now) {
       raf = 0; if (!M.unit) return;
@@ -387,34 +390,44 @@
     }
     function mark(at) {
       cards.forEach(function (c, i) { var on = i === at; c.b.tabIndex = on ? 0 : -1; c.b.classList.toggle('gs-front', on); if (on) c.x.setAttribute('aria-current', 'true'); else c.x.removeAttribute('aria-current'); if (on && seen) run(c.m); else halt(c.m); });
-      active = at; if (at < 0) return;
+      active = at; pin.classList.toggle('gs-turned', at >= 0); if (at < 0) return;
       name.textContent = list[at].t; note.textContent = list[at].n; count.textContent = (at + 1) + ' / ' + N;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(draw); }
     /* scrolling stops anywhere; the wheel does not: it settles on the nearest screen */
     addEventListener('scroll', function () {
-      if (!M.unit || !seen) return;
+      if (!M.unit || !seen || stage.clientWidth !== M.w) return;  /* a new width: size() comes next and puts it right */
       read(); kick(); clearTimeout(rest); rest = setTimeout(function () { target = Math.round(target); kick(); }, SETTLE);
     }, { passive: true });
     near(tall, function (on) { seen = on; if (on) { size(); target = Math.round(target); if (active >= 0) run(cards[active].m); } else cards.forEach(function (c) { halt(c.m); }); }, '200px');
     if (window.ResizeObserver) new ResizeObserver(size).observe(stage); else addEventListener('resize', size);
     if (small.addEventListener) small.addEventListener('change', function () { dress(); size(); });
     root.addEventListener('keydown', function (e) {
-      var by = ({ ArrowDown: 1, ArrowUp: -1 })[e.key]; if (!by || e.target.closest('dialog')) return;
-      var to = clamp(Math.round(target) + by, 0, N); e.preventDefault(); go(to); if (document.activeElement.classList.contains('gs-wc')) { var n = cards[Math.max(0, to - 1)]; n.b.tabIndex = 0; n.b.focus({ preventScroll: true }); }
+      var by = ({ ArrowDown: 1, ArrowUp: -1 })[e.key]; if (!by || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('dialog')) return;
+      read(); target = Math.round(target); var to = clamp(target + by, 0, N); if (to === target || spot < -.5 || spot > N + .5) return;  /* at either end, or away from the wheel, the page scrolls as usual */
+      e.preventDefault(); go(to); if (document.activeElement.classList.contains('gs-wc')) { var n = cards[Math.max(0, to - 1)]; n.b.tabIndex = 0; n.b.focus({ preventScroll: true }); }
     });
     /* a mouse can also take hold of it */
     var from = null, moved = false;
     stage.addEventListener('pointerdown', function (e) { moved = false; if (e.pointerType === 'mouse' && e.button === 0) from = e.clientY; });
     addEventListener('pointermove', function (e) { if (from === null) return; var dy = from - e.clientY; if (!moved && Math.abs(dy) < 6) return; moved = true; from = e.clientY; pin.classList.add('gs-held'); scrollBy({ top: dy, behavior: 'instant' }); });
-    addEventListener('pointerup', function () { from = null; pin.classList.remove('gs-held'); });
+    function letGo() { from = null; pin.classList.remove('gs-held'); setTimeout(function () { moved = false; }, 0); }  /* after the click that ends a pull */
+    addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
     dress(); size();
+  }
+
+  /* on a reload or Back the browser puts the page back where it was before this block has its height, then moves it on by that height: keep it still until loaded */
+  function hold() {
+    var n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0], root = document.documentElement;
+    if (!n || n.type === 'navigate' || document.readyState === 'complete') return;
+    root.style.overflowAnchor = 'none';
+    addEventListener('load', function () { setTimeout(function () { root.style.overflowAnchor = ''; }, 500); });
   }
 
   function build(el) {
     if (el._gs || LOOK === '0') return;
     if (el.closest('x-dc')) return;  /* the page runtime copies its template from here: built now, everything below would be on the page twice */
-    el._gs = 1; el.classList.add('gs', 'gs-' + LOOK);
+    el._gs = 1; el.classList.add('gs', 'gs-' + LOOK); hold();
     ({ a: lookA, b: lookB, c: lookC, d: lookD })[LOOK](el);
   }
   if (!window.customElements) return;
