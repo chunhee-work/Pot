@@ -349,8 +349,13 @@ const playing = (p) => p.evaluate(async () => {
   return { running: run.map(id), seen: run.filter(({ v, c, t }) => v.muted && v.currentTime !== t && +getComputedStyle(v).opacity > 0.9
     && (v.currentSrc.startsWith('blob:') || v.currentSrc.includes(c.getAttribute('data-lb-clip')))).map(id) };
 });
-const plays = (p, id) => until(() => playing(p), (r) => r.seen.join() === id && r.running.join() === id);
-const quiet = (p) => until(() => playing(p), (r) => !r.running.length);
+/* what runs at the moment that this film is seen moving: only this one should */
+const plays = (p, id) => until(() => playing(p), (r) => r.seen.includes(id));
+/* what still runs half a second later, or ten pictures later where those take longer: nothing should. No waiting for it: a film nobody stopped ends by itself when it comes round */
+const quiet = async (p) => {
+  await p.evaluate(async () => { const t0 = performance.now(); for (let n = 0; n < 10 || performance.now() - t0 < 500; n++) await new Promise(requestAnimationFrame); });
+  return playing(p);
+};
 /* scrolls to a card and waits until its clip has been fetched ahead of the mouse */
 const fetched = async (p, id) => {
   const c = p.locator(`[data-lb-yt="${id}"]`);
@@ -429,7 +434,7 @@ if (!notMine()) { // no connection the first time, back the second
   try {
     const [id] = await filmCards(p);
     await pointAt(p, id); await until(() => net.clips.length, Boolean);
-    const down = await quiet(p);
+    const down = await until(() => playing(p), (r) => !r.running.length);
     net.down = false; await p.mouse.move(4, 400); await p.waitForTimeout(300);
     await pointAt(p, id);
     const back = await plays(p, id);
