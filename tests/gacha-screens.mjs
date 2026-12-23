@@ -189,6 +189,8 @@ for (const [w, h] of [[1440, 900], [1280, 720], [966, 953], [1024, 500], [932, 4
     await turnTo(p, 3); const y0 = await p.evaluate(() => scrollY), r = await p.evaluate(() => { const r = document.querySelector('.gs-front').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     if (w < 500) await p.touchscreen.tap(...r); else await p.mouse.click(...r); await p.waitForTimeout(700);
     const name = await p.evaluate(() => [document.querySelector('.gs-dlg').open, document.querySelector('.gs-dlg').textContent.includes(document.querySelector('.gs-wname').textContent)]);
+    const big = await p.evaluate(() => { const w = document.querySelector('.gs-front').getBoundingClientRect(), v = [...document.querySelectorAll('.gs-dlg .gs-m')].filter((e) => e.getClientRects().length), b = v[0].getBoundingClientRect(); return { shown: v.length, grow: +(b.width / w.width).toFixed(2), runs: [...document.querySelectorAll('gacha-screens video')].filter((e) => !e.paused).map((e) => e === v[0] ? 'opened' : 'another') }; });
+    log(big.shown === 1 && big.grow > 1.02 && big.runs.join() === 'opened', `Wheel: the opened picture is larger than on the wheel, and its film is the only one running @${w}x${h}`, JSON.stringify(big));
     await p.keyboard.press('Escape'); await p.waitForTimeout(500);
     log(name[0] && name[1] && Math.abs(await p.evaluate(() => scrollY) - y0) < 3 && await p.evaluate(() => document.querySelector('.gs-wname').textContent) === seen[2], `Wheel: the front card opens, closing leaves it where it was @${w}x${h}`, String(name));
     log(!p.bad.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Wheel: nothing missing, no sideways slide @${w}x${h}`, p.bad.slice(0, 3).join(', '));
@@ -263,11 +265,23 @@ for (const [w, h] of [[667, 375], [1440, 900]]) jobs.push(async () => {  /* edge
   await p.keyboard.press('Enter'); await p.waitForTimeout(400); const [cap, name] = await p.evaluate(() => [document.querySelector('.gs-dlg').open && document.querySelector('.gs-dlg .gs-cap').textContent, document.querySelector('.gs-wname').textContent]);
   log(o.same && o.reach === 1 && !o.empty && cap === name, `Wheel, edges: the keyboard stays with the screen in front and opens that one @${w}`, `${JSON.stringify(o)}, ${cap} / ${name}`); await ctx.close();
 });
+for (const [w, h] of [[768, 1024], [1024, 768], [390, 844]]) for (const k of [0, 3]) jobs.push(async () => {  /* edges: the film goes on after a tablet or phone is turned */
+  const { ctx, p } = await open(w, h, ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, k); await p.waitForTimeout(500);
+  const runs = () => p.evaluate(() => [...document.querySelectorAll('gacha-screens video')].filter((v) => !v.paused).length), a = await runs(); await p.setViewportSize({ width: h, height: w }); await p.waitForTimeout(1200);
+  log(a === 1 && await runs() === 1, `Wheel, edges: the film goes on after the screen is turned @${w}x${h}, stop ${k}`, `${a}, ${await runs()}`); await ctx.close();
+});
+for (const go of ['a', 'b', 'c']) jobs.push(async () => {  /* edges: the keyboard gets into the wheel from the page above */
+  const { ctx, p } = await open(1440, 900, 'd&go=' + go); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 0); await p.waitForTimeout(300);
+  await p.evaluate(() => { const l = [...document.querySelectorAll('a[href],button')].filter((e) => e.getClientRects().length && document.querySelector('.gs-tall').compareDocumentPosition(e) & 2); for (const e of l.reverse()) { e.focus({ preventScroll: true }); if (document.activeElement === e) break; } }); await p.keyboard.press('Tab');  /* the closed menu's links come last but take no focus */
+  await p.waitForTimeout(400);
+  const o = await p.evaluate(() => [document.activeElement.textContent, getComputedStyle(document.querySelector('.gs-windex')).opacity]);
+  log(o[0] === 'The sign-in' && o[1] === '1', `Wheel, edges: Tab reaches the list before the wheel opens, and shows it (opening ${go})`, o.join(', ')); await ctx.close();
+});
 /* the two other openings: every screen is there, the title is readable, and both open into the same wheel */
-for (const go of ['b', 'c']) for (const [w, h] of [[1440, 900], [966, 953], [390, 844]]) jobs.push(async () => {
+for (const go of ['b', 'c']) for (const [w, h] of [[1440, 900], [966, 953], [844, 390], [390, 844], [320, 568]]) jobs.push(async () => {
   const { ctx, p } = await open(w, h, 'd&go=' + go); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await p.evaluate(() => scrollTo({ top: scrollY + document.querySelector('.gs-tall').getBoundingClientRect().top, behavior: 'instant' })); await p.waitForTimeout(500); const worst = [];
-  for (let i = 0; i < 4; i++) { worst.push(await p.evaluate((go) => { const g = document.createRange(); g.selectNodeContents(document.querySelector('.gs-wlabel h2')); const t = g.getBoundingClientRect(), c = [...document.querySelectorAll('.gs-wf')].map((x) => x.getBoundingClientRect()); return { seen: c.filter((x) => x.right > 30 && x.left < innerWidth - 30 && x.bottom > 30 && x.top < innerHeight - 30).length, gap: Math.round(Math.min(...c.map((x) => Math.max(x.left - t.right, t.left - x.right, x.top - t.bottom, t.top - x.bottom)))), at: Math.round(c[0].left + c[0].top) }; }, go)); await p.waitForTimeout(1500); }
-  log(worst.every((x) => x.seen === N && x.gap > -14) && worst[0].at !== worst[3].at, `Wheel, other opening ${go}: all ${N} around the title, turning by themselves @${w}x${h}`, JSON.stringify(worst)); await turnTo(p, 2); const bad = await laps(p); log(!bad.length && (await spot(p)).s === 'Demo pack' && !p.bad.length, `Wheel, other opening ${go}: opens into the same wheel @${w}x${h}`, bad.join('; ')); await ctx.close();
+  for (let i = 0; i < 10; i++) { worst.push(await p.evaluate((go) => { const g = document.createRange(); g.selectNodeContents(document.querySelector('.gs-wlabel h2')); const t = g.getBoundingClientRect(), c = [...document.querySelectorAll('.gs-wf')].map((x) => x.getBoundingClientRect()); return { seen: c.filter((x) => x.right > 30 && x.left < innerWidth - 30 && x.bottom > 20 && x.top < innerHeight - 20).length, gap: Math.round(Math.min(...c.map((x) => Math.max(x.left - t.right, t.left - x.right, x.top - t.bottom, t.top - x.bottom)))), at: Math.round(c[0].left + c[0].top) }; }, go)); await p.waitForTimeout(1000); }  /* ten seconds: by then each picture stands where the next one stood */
+  log(worst.every((x) => x.seen === N && x.gap > -14) && worst[0].at !== worst[9].at, `Wheel, other opening ${go}: all ${N} around the title, turning by themselves @${w}x${h}`, JSON.stringify(worst)); await turnTo(p, 2); const bad = await laps(p); log(!bad.length && (await spot(p)).s === 'Demo pack' && !p.bad.length, `Wheel, other opening ${go}: opens into the same wheel @${w}x${h}`, bad.join('; ')); await ctx.close();
 });
 /* the dust canvas is window sized and walks along with the window */
 jobs.push(async () => {

@@ -126,7 +126,7 @@
   }
 
   /* desktop window with the phone in front of it */
-  function viewer() {
+  function viewer(pick) {  /* pick: names the one size to load and play ('d' or 'p'); without it both are shown */
     var D = frame('d'), P = frame('p'), addr = h('span', 'gs-addr');
     var win = h('div', 'gs-win', {}, [h('div', 'gs-bar', { 'aria-hidden': 'true' }, [h('i'), h('i'), h('i'), addr]), D.box]);
     var ph = h('div', 'gs-ph', {}, [P.box]);
@@ -136,9 +136,9 @@
       show: function (s) {
         el.classList.toggle('gs-only-p', !s.d);
         addr.textContent = route(s);
-        D.set(s); P.set(s);
+        var k = pick && pick(); if (k) { (k === 'd' ? D : P).set(s); halt((k === 'd' ? P : D).cur); } else { D.set(s); P.set(s); }
       },
-      play: function () { run(D.cur); run(P.cur); },
+      play: function () { var k = pick && pick(); if (k !== 'p') run(D.cur); if (k !== 'd') run(P.cur); },
       halt: function () { halt(D.cur); halt(P.cur); }
     };
   }
@@ -240,8 +240,8 @@
   }
 
   /* ───────── the opened card, used by B and C ───────── */
-  function sheet(root) {
-    var v = viewer(), at = 0, set = ALL, cap = h('h3', 'gs-cap'), note = h('p', 'gs-note'), count = h('span', 'gs-count');
+  function sheet(root, pick, shut) {
+    var v = viewer(pick), at = 0, set = ALL, cap = h('h3', 'gs-cap'), note = h('p', 'gs-note'), count = h('span', 'gs-count');
     var close = btn('close', 'Close'), prev = btn('prev', 'Previous screen'), next = btn('next', 'Next screen'), back = null;
     var d = h('dialog', 'gs-dlg', { 'aria-label': 'Screen, enlarged', tabindex: '-1' }, [h('div', 'gs-dlgin', {}, [v.el,
       h('div', 'gs-foot', {}, [h('div', 'gs-say', {}, [cap, note]), h('div', 'gs-ctl', {}, [count, prev, next, close])])])]);
@@ -251,8 +251,8 @@
     close.addEventListener('click', function () { d.close(); });
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     document.addEventListener('keydown', function (e) { var by = d.open && ({ ArrowLeft: -1, ArrowRight: 1 })[e.key]; if (!by) return; e.preventDefault(); show(at + by); });  /* on the document: the next screen can hide the focused frame, and then the strip behind would take the key */
-    d.addEventListener('close', function () { v.halt(); document.body.style.removeProperty('overflow'); if (back) back.focus({ preventScroll: true }); root._shut = false; });
-    root.appendChild(d);
+    d.addEventListener('close', function () { v.halt(); document.body.style.removeProperty('overflow'); if (back) back.focus({ preventScroll: true }); root._shut = false; if (shut) shut(); });
+    root.appendChild(d); root._again = function () { if (d.open) show(at); };
     return function (s, list, from) { set = list; back = from; root._shut = true; document.body.style.overflow = 'hidden'; d.showModal(); show(set.indexOf(s)); d.focus({ preventScroll: true }); d.scrollTop = 0; };
   }
 
@@ -348,9 +348,13 @@
       index.appendChild(h('li', '', {}, [x]));
       return { s: s, b: b, face: face, x: x, m: null, k: '' };
     });
-    root.appendChild(tall); open = sheet(root);
+    root.appendChild(tall);
+    var sheetD = sheet(root, function () { return small.matches ? 'p' : 'd'; }, play);
+    open = function (s, set, b) { sheetD(s, set, b); play(); };
 
     function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+    /* one film at a time: the one in front, and none while a screen is open on top of the wheel */
+    function play() { cards.forEach(function (c, i) { if (i === front(active) && seen && !root._shut) run(c.m); else halt(c.m); }); }
     /* phones get the phone pictures on an upright card, everything else the desktop ones */
     function dress() {
       var k = small.matches ? 'p' : 'd';
@@ -359,14 +363,14 @@
         c.face.appendChild(h('span', 'gs-wview', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 12 12"><path d="M3 9 9 3M4 3h5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>View' }));
         if (c.m.tagName === 'VIDEO') { var v = c.m; near(tall, function (on) { if (on) v.poster = v._poster; }, '900px'); }
       });
-      active = -1;
+      active = -1; play();
     }
     function size() {
       var w = stage.clientWidth, H = stage.clientHeight; if (!w || !H) return;
       /* the page above gets taller or shorter with the width: stay on the screen that was in front */
       var keep = M.unit && M.w !== w && spot >= 0 && spot <= N ? Math.round(spot) : -1, past = M.unit && spot > N, page = document.documentElement.style;
       var up = small.matches, ratio = up ? .72 : 1.6, cw = up ? Math.min(H * .55 * ratio, w * .86) : Math.min(H * (H > 430 ? .64 : .56) * ratio, w * .84), ch = cw / ratio;
-      M = { w: w, h: H, cw: cw, ch: ch, up: up, drum: ch * DRUM, bow: ch * BOW * (up ? .35 : 1), unit: up ? 300 : 420 };
+      M = { w: w, h: H, cw: cw, ch: ch, up: up, drum: ch * DRUM, bow: ch * BOW * (up ? .35 : 1), unit: up ? 300 : 420, mid: drum.offsetTop, top: label.firstChild.offsetTop };
       stage.style.perspective = ch * LENS + 'px';
       pin.style.setProperty('--cw', cw + 'px'); pin.style.setProperty('--ch', ch + 'px');
       var end = tail, tallWas = tall.offsetHeight; tall.style.height = H + N * M.unit + 'px';
@@ -392,8 +396,10 @@
       }
       if (OPEN === 'b') {
         s = M.up ? Math.min(w * .29 / M.cw, H * .19 / M.ch) : Math.min(w * .28 / M.cw, H * .25 / M.ch);
-        x = w / 2 - M.cw * s / 2 - 16; y = (M.up ? H * .37 : H / 2) - M.ch * s / 2 - 20;
-        return { x: Math.sin(t) * x, y: -Math.cos(t) * y + H * (M.up ? -.07 : .04), z: 0, ry: 0, rz: Math.sin(t) * 5, s: s };
+        /* upright: the ring stands above the words. Else around them, a little squarer than an ellipse, so no picture cuts the corner of the title */
+        var room = M.up ? M.top - 16 : H, o = 1 + (M.up ? 0 : .13) * Math.pow(Math.sin(2 * t), 2);
+        x = (w / 2 - M.cw * s / 2 - 16) * o; y = (room / 2 - M.ch * s / 2 - (M.up ? 12 : 20)) * o;
+        return { x: Math.sin(t) * x, y: -Math.cos(t) * y + room / 2 + (M.up ? 6 : 0) - M.mid, z: 0, ry: 0, rz: Math.sin(t) * 5, s: s };
       }
       s = M.up ? .62 : .6; x = w * (M.up ? .5 : .46); y = Math.cos(t);
       return { x: Math.sin(t) * x, y: y * H * .12 + H * .22, z: (y - 1) * M.ch * .9, ry: -Math.sin(t) * 38, rz: 0, s: s };
@@ -414,7 +420,7 @@
         c.b.style.zIndex = Math.round(100 - Math.abs(d) * 2);
         c.face.style.transform = 'scale(' + (o.s + (1 - o.s) * m) + ')';
       });
-      label.style.opacity = clamp(1 - m * 2.6, 0, 1); var told = clamp(m * 2.5 - 1.5, 0, 1); say.style.opacity = told; say.style.visibility = told ? '' : 'hidden'; index.style.opacity = OPEN === 'a' ? .7 + .3 * m : m; index.style.visibility = m || OPEN === 'a' ? '' : 'hidden'; pin.style.setProperty('--m', m.toFixed(3));
+      label.style.opacity = clamp(1 - m * 2.6, 0, 1); var told = clamp(m * 2.5 - 1.5, 0, 1); say.style.opacity = told; say.style.visibility = told ? '' : 'hidden'; index.style.opacity = OPEN === 'a' ? 1 : m; index.style.pointerEvents = m || OPEN === 'a' ? '' : 'none'; pin.style.setProperty('--m', m.toFixed(3));
       var at = turn < .5 ? -1 : clamp(Math.round(pos), 0, N - 1); glow.style.backgroundColor = 'rgb(' + list[Math.max(0, at)].c + ')';
       if (at !== active) mark(at);
       if (turn !== target) kick();
@@ -423,8 +429,8 @@
     function mark(at) {
       /* the keyboard stays with the screen in front; the ones turned away are out of its reach, the list still names all of them */
       var f = document.activeElement; if (at >= 0 && f !== cards[at].b && cards.some(function (c) { return c.b === f; })) { f = cards[at].b; f.tabIndex = 0; f.focus({ preventScroll: true }); }
-      cards.forEach(function (c, i) { var on = i === at; c.b.setAttribute('aria-hidden', !on && c.b !== f); c.b.tabIndex = on ? 0 : -1; c.b.classList.toggle('gs-front', on); if (on) c.x.setAttribute('aria-current', 'true'); else c.x.removeAttribute('aria-current'); if (i === front(at) && seen) run(c.m); else halt(c.m); });
-      active = at; if (at < 0) return;
+      cards.forEach(function (c, i) { var on = i === at; c.b.setAttribute('aria-hidden', !on && c.b !== f); c.b.tabIndex = on ? 0 : -1; c.b.classList.toggle('gs-front', on); if (on) c.x.setAttribute('aria-current', 'true'); else c.x.removeAttribute('aria-current'); });
+      active = at; play(); if (at < 0) return;
       name.textContent = list[at].t; note.textContent = list[at].n; count.textContent = (at + 1) + ' / ' + N;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(draw); }
@@ -433,9 +439,9 @@
       if (!M.unit || stage.clientWidth !== M.w) return;  /* a new width: size() comes next and puts it right */
       read(); if (!seen) return; kick(); clearTimeout(rest); rest = setTimeout(function () { target = Math.round(target); kick(); }, SETTLE);
     }, { passive: true });
-    near(tall, function (on) { seen = on; if (on) { size(); target = Math.round(target); var f = cards[front(active)]; if (f) run(f.m); kick(); } else cards.forEach(function (c) { halt(c.m); }); }, '200px');
+    near(tall, function (on) { seen = on; if (on) { size(); target = Math.round(target); kick(); } play(); }, '200px');
     if (window.ResizeObserver) new ResizeObserver(size).observe(stage); else addEventListener('resize', size);
-    if (small.addEventListener) small.addEventListener('change', function () { dress(); size(); });
+    if (small.addEventListener) small.addEventListener('change', function () { dress(); size(); root._again(); });
     root.addEventListener('keydown', function (e) {
       var by = ({ ArrowDown: 1, ArrowUp: -1 })[e.key]; if (!by || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('dialog')) return;
       read(); target = Math.round(target); var to = clamp(target + by, 0, N); if (to === target || spot < -.5 || spot > N + .5) return;  /* at either end, or away from the wheel, the page scrolls as usual */
