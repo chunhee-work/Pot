@@ -1,11 +1,11 @@
 /* /oeru layout C: the product family on one stage, each device opens as the real thing; below, every screen by part */
 .ouc{overflow:clip}
-/* the stage stays while the page scrolls four windows past it */
-.ouc-top{height:440vh;height:440svh}
+/* the stage stays while the page scrolls past it; oeru.com takes the most of it, to play its story */
+.ouc-top{height:940vh;height:940svh}
 .ouc-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:radial-gradient(120% 90% at 68% 104%,#0e3354 0,#061a2c 42%,#01050a 78%,#000 100%)}
 .ouc-sc{display:contents}
 .ouc-dev{appearance:none;position:absolute;left:0;top:0;z-index:1;display:block;padding:0;border:0;background:none;color:#fff;font:inherit;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent}
-.ouc-sc:nth-child(2) .ouc-dev{z-index:2}.ouc-sc:nth-child(3) .ouc-dev{z-index:3}
+.ouc-sc:nth-child(2) .ouc-dev{z-index:2}.ouc-sc:nth-child(3) .ouc-dev{z-index:3}.ouc-sc:nth-child(4) .ouc-dev{z-index:4}
 .ouc-body{position:absolute;inset:0;display:block;overflow:hidden;background:#dfe9f4}
 .ouc-scr{position:absolute;inset:0;overflow:hidden}
 .ouc-scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
@@ -13,6 +13,10 @@
 /* the website: a browser window whose bar is only seen once it has stepped back */
 .ouc-dev:not(.is-phone) .ouc-body{border-radius:calc(var(--a,1) * 12px);background:#0a1b2e;box-shadow:0 0 0 1px rgba(255,255,255,calc(var(--a,1) * .24)),0 40px 110px rgba(0,0,0,.6)}
 .ouc-dev:not(.is-phone) .ouc-body::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:28px;opacity:var(--a,1);background:radial-gradient(circle at 17px 14px,#52606f 4px,transparent 4.6px),radial-gradient(circle at 33px 14px,#52606f 4px,transparent 4.6px),radial-gradient(circle at 49px 14px,#52606f 4px,transparent 4.6px),#0c1520}
+.ouc-dev:not(.is-phone) .ouc-body::after{content:attr(data-net);position:absolute;z-index:2;inset:0 0 auto;font-size:13px;line-height:28px;font-weight:500;text-align:center;color:#c3cbd4;opacity:var(--a,1)}
+/* the running copy: laid out at its own size, then scaled into the device */
+.ouc-live{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .4s}.ouc-live.is-on{opacity:1}.ouc-dev:not(.is-phone) .ouc-live{top:28px}.ouc-dev.is-phone .ouc-live{border-radius:calc(53 * var(--u))}
+.ouc-live iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none}
 .ouc-dev:not(.is-phone) .ouc-scr{top:calc(var(--a,1) * 28px)}
 /* an iPhone around a 390 x 844 screen: --u is one of its points */
 .ouc-dev.is-phone .ouc-body,.ouc-frame.is-phone{border-radius:calc(64 * var(--u));border:calc(11 * var(--u)) solid #06080b;box-shadow:0 0 0 calc(2.4 * var(--u)) #59636e,0 0 0 calc(3.4 * var(--u)) #1b2026,0 40px 90px rgba(0,0,0,.62)}
@@ -26,7 +30,7 @@
 .is-tall .ouc-sc:first-child .ouc-dev::before,.is-tall .ouc-sc:first-child .ouc-dev::after{opacity:var(--a,1)}
 
 /* first: one line, one button */
-.ouc-hero{position:absolute;z-index:5;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(104px,15.5vh,176px) 20px clamp(20px,3.4vh,34px);pointer-events:none}
+.ouc-hero{position:absolute;z-index:6;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(104px,15.5vh,176px) 20px clamp(20px,3.4vh,34px);pointer-events:none}
 .ouc-hero a{pointer-events:auto}
 .ouc-hero h2{display:flex;flex-direction:column;align-items:center;gap:clamp(22px,4vh,42px);font-size:clamp(28px,3.1vw,50px);letter-spacing:-.03em}
 .ouc-hero h2 img{display:block;width:min(74vw,38vw + 120px,78vh,760px);height:auto}
@@ -37,7 +41,7 @@
 @keyframes oucCue{from{background-position:0 -13px}to{background-position:0 26px}}
 @media (min-width:600px) and (min-height:900px){.is-tall .ouc-hero h2{font-size:44px}.is-tall .ouc-hero h2 img{width:min(74vw,620px)}}
 /* then each layer with its own few words */
-.ouc-say{position:absolute;z-index:4;left:clamp(20px,5.5vw,104px);top:calc(50% + 34px);width:min(27vw,380px);transform:translate3d(0,calc(-50% + var(--y,0px)),0);color:#e9e7e1}
+.ouc-say{position:absolute;z-index:5;left:clamp(20px,5.5vw,104px);top:calc(50% + 34px);width:min(27vw,380px);transform:translate3d(0,calc(-50% + var(--y,0px)),0);color:#e9e7e1}
 .ouc-say h3{margin:0;font-size:clamp(36px,4vw,66px);line-height:1;font-weight:800;letter-spacing:-.04em;color:#fff;text-wrap:balance}
 .ouc-say p{margin:18px 0 0;font-size:clamp(17px,1.35vw,20px);line-height:1.45;color:#c3cbd4;max-width:26ch;text-wrap:pretty}
 .ouc-act{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:28px}
@@ -58,7 +62,7 @@
 .is-flat .ouc-say{position:static;width:min(100%,360px);transform:none}
 /* pictures inside a device change like the product does: the site dissolves, an app pushes */
 .ouc-scr img.go-in{animation:oucIn .62s var(--ou-ease) both}.ouc-scr img.go-out{animation:oucOut .62s var(--ou-ease) both}
-.ouc-sc:first-child .ouc-scr img.go-in{animation:oucFade 1.1s ease both}.ouc-sc:first-child .ouc-scr img.go-out{animation:none}
+.ouc-sc:nth-child(-n+2) .ouc-scr img.go-in{animation:oucFade .7s ease both}.ouc-sc:nth-child(-n+2) .ouc-scr img.go-out{animation:none}
 @keyframes oucIn{from{transform:translateX(100%)}}@keyframes oucOut{to{transform:translateX(-28%);filter:brightness(.8)}}@keyframes oucFade{from{opacity:0}}
 
 /* every screen, by part */
@@ -100,8 +104,9 @@
 .ouc-frame{position:relative;overflow:hidden;background:#dfe9f4 center top/cover no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 40px 100px rgba(0,0,0,.6);border-radius:14px}
 .ouc-frame.is-dark{background-color:#0a1b2e}
 .ouc-frame.is-phone{background-origin:padding-box;background-clip:padding-box}
-.ouc-clock{position:absolute;z-index:1;left:0;top:0;width:390px;height:50px;padding:6px 30px 0 46px;display:flex;align-items:center;justify-content:space-between;transform:scale(var(--z));transform-origin:0 0;background:var(--top,#fff);color:#0c2740;font:600 16.5px/1 -apple-system,"SF Pro Text",Archivo,system-ui,sans-serif;letter-spacing:-.2px;opacity:0;transition:opacity .35s,background .25s,color .25s}
-.ouc-clock i{position:absolute;left:50%;top:11px;width:122px;height:35px;margin-left:-61px;border-radius:20px;background:#0a0a0a}.ouc-clock b{font-weight:600}.ouc-clock span{display:flex;gap:6px;align-items:center}
+.ouc-clock{position:absolute;z-index:1;left:0;top:0;width:390px;height:50px;transform:scale(var(--z));transform-origin:0 0;background:var(--top,#fff);color:#000;opacity:0;transition:opacity .35s,background .25s,color .25s}.ouc-clock svg{display:block}
+/* over a scene that changes colour the strip has no hard edge */
+.is-lt>.ouc-clock::after{content:"";position:absolute;inset:100% 0 auto;height:36px;background:linear-gradient(var(--top),transparent)}
 .is-lt>.ouc-clock{color:#fff}.is-on>.ouc-clock{opacity:1}
 .ouc-bar .ouc-link{font-size:15.5px}.ouc-bar .ouc-link[hidden]{display:none}
 .ouc-frame iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;opacity:0;transition:opacity .35s}
@@ -133,5 +138,5 @@
   .ouc-jump{grid-area:2/1;flex-direction:column;justify-content:flex-start;overflow:hidden auto;padding:0 18px 28px max(12px,env(safe-area-inset-left));-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent);mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}.ouc-jump button{text-align:left}
   .ouc-room{grid-area:2/2}.ouc-frame,.ouc-frame.is-phone{border:0;border-radius:0;box-shadow:none}
 }
-@media (prefers-reduced-motion:reduce){.ouc-scr img.go-in,.ouc-scr img.go-out,.ouc-play[open],.ouc-frame iframe,.ouc-cue i,.ouc-visit,.ouc-try{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.ouc-scr img.go-in,.ouc-scr img.go-out,.ouc-play[open],.ouc-frame iframe,.ouc-live,.ouc-cue i,.ouc-visit,.ouc-try{animation:none!important;transition:none!important}}
 @media (max-height:519px){.ouc .ouc-hero{min-height:100svh;padding:88px 20px 18px}.ouc-hero h2{gap:12px;font-size:22px}.ouc-hero h2 img{width:min(46vw,92vh)}}
