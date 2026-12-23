@@ -1,0 +1,39 @@
+/* /oeru: every screen of the product. Shared pieces: section shell, one screen tile, the enlarged view.
+   Three layouts sit on top: ?ou=a|b|c (oeru-ui-a/b/c.css and .js). */
+html[data-ou="a"] [data-oux]:not([data-oux="a"]),html[data-ou="b"] [data-oux]:not([data-oux="b"]),html[data-ou="c"] [data-oux]:not([data-oux="c"]){display:none!important}
+.ou{position:relative;background:#000;color:#e9e7e1;font-family:inherit;--ou-navy:#0a1b2e;--ou-ease:cubic-bezier(.32,.72,0,1)}
+.ou *{box-sizing:border-box}
+.ou h2{margin:0;font-size:clamp(40px,5.4vw,78px);line-height:1;font-weight:300;letter-spacing:-.035em;color:#fff;text-wrap:balance}
+.ou h2 b{font-weight:800}
+.ou-wrap{max-width:1200px;margin:0 auto;padding:0 clamp(16px,4vw,56px)}
+/* one screen: a button that opens the enlarged view */
+.ou-shot{appearance:none;display:block;position:relative;padding:0;margin:0;border:0;background:#dfe9f4;color:inherit;font:inherit;cursor:zoom-in;overflow:hidden;border-radius:var(--ou-r,22px);box-shadow:0 0 0 1px rgba(255,255,255,.12);transition:transform .5s var(--ou-ease),box-shadow .35s;-webkit-tap-highlight-color:transparent}
+.ou-shot img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.ou-shot.is-phone{aspect-ratio:390/844}
+.ou-shot.is-phone img{height:100%;object-fit:cover;object-position:top}
+.ou-shot.is-wide{--ou-r:12px}
+.ou-shot.is-card{--ou-r:16px;background:#30302e}
+.ou-shot.is-long::after{content:"";position:absolute;inset:auto 0 0;height:22%;background:linear-gradient(180deg,rgba(255,255,255,0),#fff)}
+.ou-shot:focus-visible,.ou button:focus-visible,.ou a:focus-visible{outline:2px solid #fff;outline-offset:4px}
+@media (hover:hover){.ou-shot:hover{transform:translateY(-6px);box-shadow:0 0 0 1px rgba(255,255,255,.4),0 24px 50px rgba(0,0,0,.5)}}
+/* enlarged view */
+#oeru-ui button,.ou-box button,.ouc-play button{-webkit-tap-highlight-color:transparent}
+/* the body must not become its own scroller, or the page jumps to the top */
+.ou-lock{overflow:hidden}.ou-lock body{overflow-x:clip}
+.ou-box{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(4,8,13,.94);color:#f4f2ec;overflow:hidden}
+.ou-box[open]{display:grid;grid-template-rows:minmax(0,1fr) auto;animation:ouIn .28s ease-out}
+.ou-box::backdrop{background:transparent}
+@keyframes ouIn{from{opacity:0}}
+.ou-fig{min-height:0;margin:0;display:grid;place-items:center;padding:72px clamp(16px,7vw,110px) 12px}
+.ou-pane{position:relative;max-width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 40px 90px rgba(0,0,0,.6);scrollbar-width:thin}
+.ou-pane img{display:block;width:var(--w);max-width:none;height:auto}
+.ou-pane.is-phone{border-radius:34px}
+.ou-bar{display:flex;align-items:center;justify-content:center;gap:16px;padding:10px 16px max(20px,env(safe-area-inset-bottom));text-align:center}
+.ou-bar p{margin:0;min-width:min(46vw,300px);font-size:15px;line-height:1.35;color:#a9a59c}
+.ou-bar b{display:block;font-weight:700;color:#fff}
+.ou-bar button,.ou-x{appearance:none;flex:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#fff;display:grid;place-items:center;cursor:pointer;transition:background .25s,border-color .25s}
+@media (hover:hover){.ou-bar button:hover,.ou-x:hover{background:#fff;color:#000}}
+.ou-x{position:absolute;top:14px;right:clamp(14px,2vw,28px);z-index:2}
+.ou-box button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media (max-width:640px){.ou-fig{padding:70px 14px 6px}.ou-pane.is-phone{border-radius:26px}}
+@media (prefers-reduced-motion:reduce){.ou-shot,.ou-box[open]{transition:none;animation:none}.ou-shot:hover{transform:none}}

@@ -1,0 +1,1 @@
+(function(){var m=/[?&]at=([\w-]+)/.exec(location.search),n=0;if(!m)return;var t=setInterval((function(){var s=document.getElementById("jump");if(s&&s.querySelector('option[value="'+m[1]+'"]')){clearInterval(t);s.value=m[1];s.dispatchEvent(new Event("change",{bubbles:true}))}else if(++n>100)clearInterval(t)}),40)})();
