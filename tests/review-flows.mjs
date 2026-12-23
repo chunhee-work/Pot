@@ -4,6 +4,7 @@
 //   5. footer/badge contrast, skyline behind contact, /about clear of nav, home has no script errors
 //   7. Projects heroes: four projects in order while scrolling, one at a time, bottom-right corner empty
 //   6. KL skyline never crosses the contact rows while scrolling (pixel check, home + /about, 5 widths)
+//   8. Film cards on /land-of-hope and /the-chill-gallery play in place while the mouse is over them (YouTube stubbed)
 //   1b. Home first screen: portrait visible, capsule nav hidden, role line not covered, at 390/768/1024/1440
 //   2. "Open the production line" on /land-of-hope goes to /process (fresh, and again after Back)
 //   3. /#films and /#gameui (old CV links) land on Land of Hope films / The Chill Gallery game UI,
@@ -287,6 +288,98 @@ for (const w of [390, 1280, 1440]) {
     const ms = await waitUrl(p, /^\/projects$/);
     log(ms >= 0, `Last hero button opens its project @${w}`, ms >= 0 ? 'opened /projects' : 'stayed on ' + new URL(p.url()).pathname);
   } catch (e) { log(false, `Projects heroes on / @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+
+/* 8. Film cards play under the mouse (Chun Hee, 2026-12-23): pointing at a card plays that film, muted, inside the card;
+      moving off stops it; a click still opens the big player and the card goes quiet. A finger, a visitor who asked for
+      less motion, or a film YouTube cannot play keeps the still. The YouTube page is a stub that answers like the real player. */
+const YT_STUB = `<script>window.state=-1;let up=null;
+const say=(info)=>up&&up.postMessage(JSON.stringify({event:'infoDelivery',info}),'*');
+const set=(s)=>{window.state=s;say({playerState:s})};
+addEventListener('message',(e)=>{const d=JSON.parse(e.data);if(d.event==='listening'){up=e.source;say({playerState:window.state})}
+if(d.func==='playVideo')setTimeout(()=>set(1),60);if(d.func==='pauseVideo')setTimeout(()=>set(2),60)});
+if(/autoplay=1/.test(location.search)&&/mute=1/.test(location.search))setTimeout(()=>set(1),250);</script>`;
+const filmPage = async (path, opts = {}) => {
+  const ctx = await browser.newContext({ viewport: { width: opts.touch ? 390 : 1280, height: 800 }, isMobile: !!opts.touch, hasTouch: !!opts.touch, reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
+  await ctx.route('**/www.youtube-nocookie.com/embed/**', (r) => opts.blocked ? r.abort() : r.fulfill({ contentType: 'text/html', body: YT_STUB }));
+  const p = await ctx.newPage();
+  await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(800);
+  return { ctx, p };
+};
+const filmCards = (p) => p.evaluate(() => [...document.querySelectorAll('[data-lb-yt]')].filter((c) => c.getClientRects().length).map((c) => c.getAttribute('data-lb-yt')));
+const pointAt = async (p, id) => {
+  const c = p.locator(`[data-lb-yt="${id}"]`);
+  await c.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(150);
+  const b = await c.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+};
+/* the films a visitor can see moving inside a card right now, and the ones running at all */
+const playing = async (p) => {
+  const out = { seen: [], running: [] };
+  for (const h of await p.$$('[data-lb-yt] iframe')) {
+    const f = await h.contentFrame(); const id = await h.evaluate((e) => e.closest('[data-lb-yt]').getAttribute('data-lb-yt'));
+    const right = await h.evaluate((e, id) => new URL(e.src).pathname.endsWith('/' + id) && /[?&]mute=1/.test(e.src), id);
+    const on = right && f && await f.evaluate(() => window.state === 1).catch(() => false);
+    if (on) out.running.push(id);
+    if (on && await h.evaluate((e) => +getComputedStyle(e).opacity > 0.9)) out.seen.push(id);
+  }
+  return out;
+};
+for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
+  const { ctx, p } = await filmPage(path);
+  try {
+    const ids = await filmCards(p), bad = [];
+    for (const id of ids) {
+      await pointAt(p, id); await p.waitForTimeout(1300);
+      const r = await playing(p);
+      if (r.seen.join() !== id || r.running.join() !== id) bad.push(`${id}: seen ${r.seen.join() || 'nothing'}, running ${r.running.join() || 'nothing'}`);
+    }
+    log(ids.length === count && !bad.length, `Every film card on ${path} plays under the mouse, one at a time`, bad.length ? bad.join('; ') : `${ids.length} cards`);
+  } catch (e) { log(false, `Film cards on ${path} play under the mouse`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{
+  const { ctx, p } = await filmPage('/land-of-hope');
+  try {
+    const [id] = await filmCards(p);
+    await pointAt(p, id); await p.waitForTimeout(1300);
+    const on = await playing(p);
+    await p.mouse.move(4, 400); await p.waitForTimeout(700);
+    const off = await playing(p);
+    log(on.seen.length === 1 && !off.running.length && !off.seen.length, 'Moving off a film card stops it and brings the still back', `while over: ${on.seen.length} playing, after: ${off.running.length}`);
+    await pointAt(p, id); await p.waitForTimeout(700);
+    const again = await playing(p);
+    log(again.seen.join() === id, 'Pointing at the same card again plays it again', again.seen.join() || 'nothing');
+    await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(700);
+    const r = await playing(p), big = await isOpen(p, '[data-lightbox]');
+    const src = await p.evaluate(() => document.querySelector('[data-lb-frame]').getAttribute('src') || '');
+    log(on.seen.length === 1 && big && !/mute=1/.test(src) && !r.running.length, 'Clicking a playing card opens the big player with sound and quiets the card', `big player ${big ? 'open' : 'closed'}, ${r.running.length} cards still running`);
+  } catch (e) { log(false, 'Film card: off, again, click', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // leaving before YouTube has even answered must not leave a film running unseen
+  const { ctx, p } = await filmPage('/land-of-hope');
+  try {
+    const [id] = await filmCards(p);
+    await pointAt(p, id); await p.waitForSelector(`[data-lb-yt="${id}"] iframe`, { state: 'attached', timeout: 2000 });
+    await p.mouse.move(4, 400); await p.waitForTimeout(1300);
+    const r = await playing(p);
+    log(!r.running.length, 'A quick pass over a card leaves nothing running', `${r.running.length} running`);
+  } catch (e) { log(false, 'A quick pass over a card leaves nothing running', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who asked for less motion', { reduced: true }], ['A film YouTube cannot play', { blocked: true }]]) {
+  const { ctx, p } = await filmPage('/land-of-hope', opts);
+  try {
+    const [id] = await filmCards(p);
+    if (opts.touch) { const c = p.locator(`[data-lb-yt="${id}"]`); await c.scrollIntoViewIfNeeded(); await press(p, 390, c); } else await pointAt(p, id);
+    await p.waitForTimeout(1300);
+    const r = await p.evaluate((id) => {
+      const c = document.querySelector(`[data-lb-yt="${id}"]`), f = c.querySelector('iframe'), i = c.querySelector('img').getBoundingClientRect();
+      return { frames: document.querySelectorAll('[data-lb-yt] iframe').length, covered: !!f && +getComputedStyle(f).opacity > 0, still: i.width > 100 && i.height > 50 };
+    }, id);
+    log(r.still && !r.covered && (opts.blocked || !r.frames), `${name} keeps the still`, `${r.frames} players in cards, still ${r.covered ? 'covered' : 'visible'}`);
+  } catch (e) { log(false, `${name} keeps the still`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 
