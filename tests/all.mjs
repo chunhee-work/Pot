@@ -48,7 +48,7 @@ if (red.size && red.size <= 3) { console.log(`\n${[...red.values()].flat().join(
 const again = first.filter((name) => !red.has(name)), names = [...new Set([...red.keys()].map((name) => name.split(' ')[0]))].join(' ');
 console.log(red.size ? `\nRed: ${[...red.keys()].join(', ')}\n${[...red.values()].flat().join('\n')}
 
-What now?
+Which of these is it?
 - Chun Hee asked for what the test forbids: change only that check (item 6 of the project instructions).
 - The site is fine, the test did not wait long enough: make it wait for what should happen (tests/lib/page.mjs). That does not loosen it.
 - The site is broken: repair it. Was it broken before you came? Try the live version: L=$(mktemp -d) && git fetch origin HEAD && git worktree add --detach $L FETCH_HEAD && cp -r tests $L && node $L/tests/all.mjs ${names}
