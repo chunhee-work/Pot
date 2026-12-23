@@ -11,6 +11,8 @@
   if (window.__cast) return; window.__cast = 1; // the page runtime runs this file twice: one copy is enough
   var root = document.documentElement, look = root.getAttribute('data-castv');
   if (!look || look === '0') return;
+  /* other parts of the page ask for the same 3D file: when their request failed, its tag must not be waited for */
+  addEventListener('error', function (e) { var t = e.target; if (t && t.matches && t.matches('script[data-gacha3]')) t.remove(); }, true);
   var BUNDLE = 'assets/gameui/three-ec08179080.js';
   /* d the model in the circle, z a finer one that takes over when the character is chosen (optional) */
   var MODELS = {
@@ -101,6 +103,8 @@
     if (!wrap || (!wrap.hasAttribute('data-dc-tpl') && n < 60)) return setTimeout(function () { boot(n + 1); }, 50);
     make();
     wrap.insertBefore(box, wrap.firstChild);
+    size(); new ResizeObserver(size).observe(box);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(heading);
     var mo = new MutationObserver(function () {
       if (dead || box.isConnected) return;
       var w = document.querySelector('[data-cast]'); if (w) { wrap = w; w.insertBefore(box, w.firstChild); }
@@ -110,9 +114,9 @@
     /* nothing is downloaded until the visitor is on the way here */
     new IntersectionObserver(function (es, io) {
       if (!es.some(function (e) { return e.isIntersecting; })) return;
-      io.disconnect(); bundle();
+      io.disconnect(); bundle(0);
       /* a line too slow for the models: the cards are better than an empty stage */
-      setTimeout(function () { if (!ready || !live) give('the models took too long'); }, 15000);
+      setTimeout(function () { if (!ready) give('the models took too long'); }, 15000);
     }, { rootMargin: '1400px 0px' }).observe(box);
   }
   /* back to the twelve cards */
@@ -150,9 +154,9 @@
     card.querySelector('.cc-back').addEventListener('click', function () { back(true); });
     addEventListener('keydown', function (e) {
       if (sel < 0 || dead) return;
-      if (e.key === 'Escape') { back(true); }
+      if (e.key === 'Escape') { if (!document.querySelector('.pmenu.on')) back(true); }   // the menu on top closes first
       else if (card.contains(document.activeElement) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); pick((sel + (e.key === 'ArrowLeft' ? N - 1 : 1)) % N); }
-    });
+    }, true);
     hand();
   }
 
@@ -170,7 +174,7 @@
     box.classList.add('is-in'); card.inert = false; hits.inert = true;
     /* restart the text entrance */
     card.classList.remove('go'); void card.offsetWidth; card.classList.add('go');
-    say(i); kick();
+    say(i); finer(); kick();
     if (byHit) focusOn(ui.play, 0);
   }
   /* the control may still be hidden for a few frames; stop trying once the visitor is somewhere else */
@@ -237,13 +241,13 @@
   }
 
   /* ---------- 3D ---------- */
-  var ready = false, live = false, fine = {}, ld, T, G, r, sc, cam, S = [], title = null, seen = false, raf = 0, last = 0, clock = 0, camK = 0, camV = 0, born = 0, told = 0, pose = null, ticks = 0;
-  function bundle() {
+  var ready = false, fine = {}, ld, T, G, r, sc, cam, S = [], title = null, seen = false, raf = 0, last = 0, clock = 0, camK = 0, camV = 0, born = 0, told = false, pose = null, ticks = 0;
+  function bundle(again) {
     var go = function () { if (dead || r) return; try { build(window.__GACHA3__); } catch (e) { give(e); } };
     if (window.__GACHA3__) return go();
     var s = document.querySelector('script[data-gacha3]');
     if (!s) { s = el('script'); s.src = BUNDLE; s.setAttribute('data-gacha3', ''); document.head.appendChild(s); }
-    s.addEventListener('load', go); s.addEventListener('error', function () { give('three did not load'); });
+    s.addEventListener('load', go); s.addEventListener('error', function () { s.remove(); if (again) give('three did not load'); else bundle(1); });   // one more try
   }
   function dot(stops) {
     var c = document.createElement('canvas'); c.width = c.height = 256; var g = c.getContext('2d'), d = g.createRadialGradient(128, 128, 0, 128, 128, 128);
@@ -259,15 +263,9 @@
     sc.environment = new T.PMREMGenerator(r).fromScene(new G.RoomEnvironment(), .04).texture;
     /* one warm key from the front left, two cool strips from behind for the outline */
     [[0xfff1de, 2.6, -4, 6, 7], [0xbfd0ff, 2.2, 5, 3.5, -6], [0xffffff, 1.3, -6, 3, -4]].forEach(function (a) { var q = new T.DirectionalLight(a[0], a[1]); q.position.set(a[2], a[3], a[4]); sc.add(q); });
-    size(); new ResizeObserver(size).observe(box);
+    size();
     /* turning the phone moves the page under the visitor: keep the open introduction on screen */
     var vw = root.clientWidth; addEventListener('resize', function () { if (root.clientWidth === vw) return; vw = root.clientWidth; if (sel >= 0 && !dead) scrollBy({ top: box.getBoundingClientRect().top, behavior: 'instant' }); });
-    /* the title does not wait for the characters */
-    if (look === 'c') live = true;
-    else {
-      var f = document.fonts, go = function () { if (dead || live) return; words3d(); live = true; kick(); };
-      if (f && f.load) Promise.all([f.load('200 100px Archivo'), f.load('800 100px Archivo')]).then(go, go); else go();
-    }
     var keys = {}; CAST.forEach(function (o) { keys[o.m] = 1; }); keys = Object.keys(keys);
     var left = keys.length, got = {}; ld = new G.GLTFLoader().setMeshoptDecoder(G.MeshoptDecoder);
     keys.forEach(function (k) {
@@ -312,8 +310,9 @@
     var b = new T.Box3().setFromObject(m), s = 1 / (b.max.y - b.min.y), g = new T.Group();
     m.scale.multiplyScalar(s); m.position.multiplyScalar(s); m.position.y -= b.min.y * s; g.add(m); return g;
   }
-  /* the finer models: fetched once the circle is standing, so they never hold it up */
+  /* the finer models: fetched once the circle is standing, so they never hold it up; on a phone, only when someone is chosen */
   function finer() {
+    if (!ld || finer.on) return; finer.on = 1;
     Object.keys(MODELS).forEach(function (k) {
       if (MODELS[k].z) ld.load(MODELS[k].z, function (m) { if (dead) return; fine[k] = stand(m.scene); kick(); }, null, function () {});
     });
@@ -330,32 +329,42 @@
       s.b = glow(); s.b.renderOrder = -1;                                       // light behind the chosen one
       S.push(s);
     });
-    ready = true; if (seen) born = 1;
-    begin();
+    function go() { if (dead || ready) return; if (look !== 'c') words3d(); ready = true; if (seen) born = 1; begin(); }
+    var f = document.fonts; if (f && f.load) Promise.all([f.load('200 100px Archivo'), f.load('800 100px Archivo')]).then(go, go); else go();
   }
   /* the title is part of the scene, in the page's own typeface */
+  var px3 = 300, two = [['200', 'Press play.'], ['800', 'Meet the cast.']];
+  function font(g, w) { g.font = w + ' ' + px3 + 'px Archivo, Helvetica Neue, Arial, sans-serif'; if ('letterSpacing' in g) g.letterSpacing = (-.03 * px3) + 'px'; }
+  function wide(g) { return Math.ceil(Math.max.apply(0, two.map(function (t) { font(g, t[0]); return g.measureText(t[1]).width; })) + 40); }
+  /* until the first picture is drawn the page's own heading stands exactly where the one in the scene will be */
+  function heading() {
+    if (look !== 'a' || told || !C) return;
+    var w = C.w, h = box.clientHeight, W = wide(document.createElement('canvas').getContext('2d')), tw = C === L.p ? 3.3 : 4.3, k = tw / W;
+    var ay = w.l[1] + (w.p[1] - w.l[1]) * pose.far, az = w.p[2] * pose.far, fy = w.l[1] - ay, fz = w.l[2] - az, n = Math.hypot(fy, fz); fy /= n; fz /= n;
+    var ty = (C === L.p ? 1.54 : 1.24) + k * px3 * .99 - ay, d = ty * fy - az * fz, u = h / (2 * Math.tan(w.f * Math.PI / 360) * d), size = px3 * k * u;
+    wrap.style.setProperty('--cc-size', size.toFixed(1) + 'px'); wrap.style.setProperty('--cc-top', (h / 2 - (-ty * fz - az * fy) * u - .994 * size).toFixed(1) + 'px');
+  }
   function words3d() {
-    var c = document.createElement('canvas'), g = c.getContext('2d'), px = 300, two = [['200', 'Press play.'], ['800', 'Meet the cast.']];
-    function font(w) { g.font = w + ' ' + px + 'px Archivo, Helvetica Neue, Arial, sans-serif'; if ('letterSpacing' in g) g.letterSpacing = (-.03 * px) + 'px'; }
-    var ws = two.map(function (t) { font(t[0]); return g.measureText(t[1]).width; }), W = Math.ceil(Math.max(ws[0], ws[1]) + 40), H = Math.round(px * 1.98);
+    var c = document.createElement('canvas'), g = c.getContext('2d'), px = px3, W = wide(g), H = Math.round(px * 1.98);
     c.width = W; c.height = H; g.fillStyle = '#f5f5f2'; g.textAlign = 'center';
-    two.forEach(function (t, i) { font(t[0]); g.fillText(t[1], W / 2, px * (.8 + i * .94)); });
+    two.forEach(function (t, i) { font(g, t[0]); g.fillText(t[1], W / 2, px * (.8 + i * .94)); });
     var tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
     title = new T.Mesh(new T.PlaneGeometry(1, H / W), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
     title.userData.r = H / W; sc.add(title);
   }
-  function begin() { setTimeout(finer, 900); root.classList.add('cc-on'); box.classList.add('is-ready'); size(); kick(); }
+  function begin() { if (matchMedia('(hover:hover)').matches) setTimeout(finer, 900); box.classList.add('is-ready'); size(); kick(); }
   function size() {
-    var w = box.clientWidth, h = box.clientHeight; if (!w || !h || !r) return;
+    var w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
     C = w / h < .85 ? L.p : L.d; box.classList.toggle('is-tall', C === L.p);
     /* between a phone and a wide screen, step back until the whole circle fits */
     pose = { far: C === L.d ? Math.max(1, 1.5 / (w / h)) : Math.max(1, .46 / (w / h)) };
     /* the sky ring is as tall as the space between title and caption, which do not shrink with the screen */
     if (L.fly) pose.far = Math.max(pose.far, Math.min(1.34, (C === L.d ? 800 : 740) / h));
+    heading(); if (!r) return;
     r.setPixelRatio(Math.min(devicePixelRatio || 1, w < 760 ? 2 : 1.75)); r.setSize(w, h, false);
     cam.aspect = w / h; kick();
   }
-  function kick() { if (!raf && live && seen && !dead) { raf = requestAnimationFrame(loop); } }
+  function kick() { if (!raf && ready && seen && !dead) { raf = requestAnimationFrame(loop); } }
   /* a spring without overshoot: starts gently, can be turned round half way */
   function ease(o, k, v, goal, w, dt) {
     if (reduce) { o[k] = goal; o[v] = 0; return; }
@@ -367,7 +376,7 @@
     raf = 0; if (dead || !seen) return; ticks++;
     var dt = Math.min(.06, (now - last) / 1000 || .016); last = now; clock += dt;
     if (!A) { A = new T.Vector3(); B = new T.Vector3(); Fw = new T.Vector3(); Rt = new T.Vector3(); Up = new T.Vector3(); tmp = new T.Vector3(); }
-    if (born) born += dt; told += dt;
+    if (born) born += dt;
     /* the turn: slow, slower while someone is pointing, and the hand always wins */
     ease(cs, 'k', 'v', sel >= 0 ? 1 : 0, 4.6, dt);
     var K = cs.k, want = held || reduce ? 0 : keyed >= 0 ? 0 : over >= 0 ? .12 : 1; rate = reduce ? 0 : rate + (want - rate) * (1 - Math.exp(-dt * 5));
@@ -446,11 +455,12 @@
       if (g) { s.n = mix(s.n || 0, hid && s.h < .3 ? 0 : 1, soft); s.o.b.firstChild.style.opacity = (s.to * s.n).toFixed(2); }
     });
     if (title) {
-      var a1 = reduce ? 1 : Math.min(1, told), tall = C === L.p, tw = look === 'b' ? (tall ? 2.15 : 4.4) : (tall ? 3.3 : 4.3), t = title.userData.r;
-      title.scale.setScalar(tw); title.material.opacity = a1 * Math.pow(1 - Math.min(1, K * 1.25), 2) * (look === 'b' ? .92 : 1); title.visible = title.material.opacity > .01;
+      var tall = C === L.p, tw = look === 'b' ? (tall ? 2.15 : 4.4) : (tall ? 3.3 : 4.3), t = title.userData.r;
+      title.scale.setScalar(tw); title.material.opacity = Math.pow(1 - Math.min(1, K * 1.25), 2) * (look === 'b' ? .92 : 1); title.visible = title.material.opacity > .01;
       if (look === 'b') { title.rotation.x = -Math.PI / 2; title.position.set(0, .006, .1); } else title.position.set(0, (tall ? 1.54 : 1.24) + tw * t / 2, 0);
     }
     r.render(sc, cam);
+    if (!told) { told = true; root.classList.add('cc-on'); }
     if (sel >= 0) {
       var tt = voice ? voice.currentTime : 0, du = voice && voice.duration || 0, o = CAST[sel], end = voice && voice.ended;
       for (var i = 0; i < words.length; i++) words[i].classList.toggle('on', end || tt >= o.t[i] - .05 && (tt > 0 || !voice.paused));

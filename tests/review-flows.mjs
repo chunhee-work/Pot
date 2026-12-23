@@ -573,12 +573,40 @@ for (const w of WIDTHS) {
   const { ctx, p } = await castPage(390, { init: (c) => c.route(/\.glb/, () => {}) });
   try {
     await p.waitForTimeout(4000);
-    const lit = await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const c = document.querySelector('.cc-cv'), t = document.createElement('canvas'); t.width = 200; t.height = 400; const g = t.getContext('2d'); let max = 0, n = 0;
-      (function look() { g.clearRect(0, 0, 200, 400); g.drawImage(c, 0, 0, 200, 400); const d = g.getImageData(0, 0, 200, 400).data; for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i] * d[i + 3] / 255); if (max > 180 || ++n > 200) done(Math.round(max)); else requestAnimationFrame(look); })(); })));
-    log(lit > 180, 'The title is there while the characters are still on their way', `brightest point ${lit}`);
+    const h = await p.$eval('[data-cast-head] h2', (e) => { const r = e.getBoundingClientRect(), b = document.querySelector('[data-cast]').getBoundingClientRect(); return { x: r.x, r: r.right, y: r.y - b.y, h: r.height, o: +getComputedStyle(e).opacity }; });
+    log(h.h > 40 && h.o > .9 && h.x >= 0 && h.r <= 390 && h.y > 0 && h.y < 500, 'The title is there while the characters are still on their way', `${Math.round(h.h)}px tall, ${Math.round(h.y)}px down`);
     await p.waitForFunction(() => !document.querySelector('.cc') && [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length === 12, null, { timeout: 20000 });
     log(true, 'Characters that never arrive give way to the twelve cards');
   } catch (e) { log(false, 'Characters that never arrive', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // what else is on the page: scrolling, the menu, the shared 3D file, the weight on a phone
+  const { ctx, p } = await castPage(1280, { reduced: true });
+  try {
+    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => { const l = document.querySelector('.cc-line'); return l && l.getClientRects().length && +getComputedStyle(l.closest('.cc-in') || l).opacity > .5; }, null, { timeout: 8000 });
+    const at = await p.$eval('.cc-line', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await p.mouse.move(...at); const y0 = await p.evaluate(() => scrollY); await p.mouse.wheel(0, -160); await p.waitForFunction((y) => scrollY < y - 40, y0, { timeout: 6000 }).catch(() => {});
+    const y1 = await p.evaluate(() => scrollY); log(y1 < y0 - 40, 'The page scrolls with the mouse over the spoken line', `${Math.round(y0 - y1)}px`);
+    await p.waitForFunction(() => { const y = scrollY, w = window; if (w.__y !== y) { w.__y = y; w.__t = performance.now(); } return performance.now() - w.__t > 500; }, null, { timeout: 8000 });   // the menu closes while the page moves
+    await p.locator('nav[data-metal] a[aria-haspopup]:visible').first().click(); await p.waitForSelector('.pmenu.on', { timeout: 10000 });
+    const open = () => p.evaluate(() => [!!document.querySelector('.pmenu.on'), !!document.querySelector('.cc.is-in')].join());
+    const a = await open(); await p.keyboard.press('Escape'); await p.waitForTimeout(400); const b = await open(); await p.keyboard.press('Escape'); await p.waitForTimeout(400); const c = await open();
+    log(a === 'true,true' && b === 'false,true' && c === 'false,false', 'Escape closes the menu first and the introduction second', `${a} / ${b} / ${c}`);
+  } catch (e) { log(false, 'Scrolling and Escape around the introduction', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // the shared 3D file fails for the first part of the page that asks for it
+  let n = 0; const { ctx, p } = await castPage(1280, { init: (c) => c.route(/\/three-.*\.js/, (r) => (n++ ? r.continue() : r.abort())) });
+  try { await castReady(p); log(n > 1, 'The circle still comes up when the shared 3D file failed once', `asked for ${n} times`); }
+  catch (e) { log(false, 'The circle still comes up when the shared 3D file failed once', `asked for ${n} times, ${e.message.split('\n')[0]}`); }
+  await ctx.close();
+}
+{ // a phone fetches the finer model only for someone who was chosen
+  const got = []; const { ctx, p } = await castPage(390, { init: async (c) => { c.on('request', (r) => /assets\/cast\/.*\.glb/.test(r.url()) && got.push(r.url().split('/').pop())); } });
+  try {
+    await castReady(p); await p.waitForTimeout(2500); const before = got.length; await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForTimeout(1500);
+    log(before === 1 && got.length === 2, 'A phone fetches the finer model only after a tap', `${before} then ${got.length}`);
+  } catch (e) { log(false, 'A phone fetches the finer model only after a tap', e.message.split('\n')[0]); }
   await ctx.close();
 }
 for (const [name, opts] of [['Without WebGL', { noGl: true }], ['With ?cast=0', { path: '/land-of-hope?cast=0' }]]) {
