@@ -38,6 +38,9 @@ async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], c
 let r = await ask();
 check(r.ready && r.merge && r.preview && r.text.includes('node tests/files.mjs') && r.text.includes(`sha=${HEAD}`) && r.text.includes('决定卡，12-23 18:20') && !r.text.includes('"target"'), 'Tests green, Chun Hee said yes, nothing newer is live: shows the preview and how to merge exactly this commit', r.text);
 check(new RegExp(`commits/${LIVE}[^\\n]*= ${NEWEST} [^\\n]*&&[^\\n]*/merge `).test(r.text), 'The merge line first looks whether the live version is still the one it was tested with', r.text);
+const silent = 'Merge pull request #8 from chunhee-work/their-branch\n\nSomething else';
+check(!r.text.includes('#8'), 'The last merge says when Chun Hee agreed to it: nothing to say about it', r.text);
+for (const word of [silent, 'Pushed to the live branch by hand']) { const s = await ask({ word }); check(s.merge && s.text.includes(`«${word.split('\n')[0]}»`) && /yes has to be for (that|it) too[^]*\/merge /.test(s.text), 'Something is on the live branch that nobody wrote a yes for, and it would go live with this one: says so before the merge line', s.text); }
 check(/no new one.*serve\.mjs.*NEXT.*item 6.*looked at.*since that yes.*\/merge /s.test(r.text), 'Before the merge line it asks whether all is done that the rules want, and whether that yes was for this version', r.text);
 const more = { ...other, commits: [other.head.sha, OLD], head: { ...other.head, sha: OLD } }, not = { ...other, number: 10, title: 'Not in it', head: { ...other.head, sha: OLD } };
 for (const [what, one] of [['', other], [', which went on since', more], [', which was closed without a merge', { ...more, state: 'closed' }]]) {
@@ -71,6 +74,7 @@ for (const [what, tested] of [['Never tested here', ''], ['Green here, but for a
 
 r = await ask({ tested: '', tree: 'old-files' });
 check(r.ready && r.merge && !/Tests green|all\.mjs/.test(r.text) && /file for file[^]*said yes: [^\n]*file for file/.test(r.text), 'Never tested here, but what would go live is exactly the version before the last merge (it was taken back at once): needs no tests, and does not say they were green', r.text);
+r = await ask({ tested: '', tree: 'old-files', word: silent }); check(r.merge && !r.text.includes('#8'), 'What is taken back had no written yes: that does not matter any more', r.text);
 r = await ask({ tested: '', tree: 'old-files', yes: '' }); check(!r.ready && !r.merge && /decision card/.test(r.text), 'The same without a yes: no merge', r.text);
 
 r = await ask({ pr: [{ mergeable: null }, { mergeable: null }, {}] }); check(r.ready && r.waits === 2, 'GitHub is still thinking about conflicts: waits for it', r.text);
@@ -88,9 +92,10 @@ const refused = (VERCEL_ENV, VERCEL_GIT_COMMIT_REF) => { const s = spawnSync('sh
 check(!refused('production', onlineNow(r.text)?.requestBody.gitSource.ref), 'Vercel lets that go live', LOCK);
 for (const ref of [LIVE, 'claude/chun-hee-portfolio-8ptzy9', 'main', '']) check(/scripts\/pr\.mjs/.test(refused('production', ref)), `Vercel refuses to put online what comes without a word about the yes (${ref || 'nothing'}), and says what helps`, LOCK);
 for (const ref of [LIVE, 'my-branch']) check(!refused('preview', ref), `Vercel makes every preview (${ref})`, LOCK);
-const silent = 'Merge pull request #7 from chunhee-work/my-branch\n\nT';
-for (const [yes, how] of [['', /decision card/], ['the card', /does not say when/]]) { const s = await ask({ pr: merged, word: silent, yes }); check(!onlineNow(s.text) && how.test(s.text) && s.text.includes('git revert'), `Merged by hand, so nobody wrote down when Chun Hee said yes, and now (${yes || 'nothing'}): does not show how to put it online`, s.text); }
-{ const s = await ask({ pr: merged, word: silent }); check(onlineNow(s.text)?.requestBody.gitSource.sha === NEWEST, 'Merged by hand, and now it is said when Chun Hee said yes: goes online', s.text); }
+for (const [what, now, how] of [['still no word about it', { yes: '', tested: NEWEST }, /decision card/], ['a yes without a day or a time', { yes: 'the card', tested: NEWEST }, /does not say when/], ['a yes, but the tests were not green here for it', { tested: HEAD }, /FETCH_HEAD && node tests\/all\.mjs/]]) {
+  const s = await ask({ pr: merged, word: silent, ...now }); check(!onlineNow(s.text) && how.test(s.text) && s.text.includes('all.mjs') === (now.tested !== NEWEST) && s.text.includes('git revert'), `Merged by hand, so nobody wrote down the tests and the yes, and now ${what}: does not show how to put it online`, s.text);
+}
+{ const s = await ask({ pr: merged, word: silent, tested: NEWEST }); check(onlineNow(s.text)?.requestBody.gitSource.sha === NEWEST, 'Merged by hand, and now the tests are green for it and it is said when Chun Hee said yes: goes online', s.text); }
 check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 9\b/.test(r.text), 'Merged: names the command that takes exactly this merge back', r.text);
 check(/next line[^\n]*:\n  create_deployment[^\n]*\n[^\n]*rollback[^\n]*ask Chun Hee[^\n]*yes[^\n]*request_promote[^\n]*[^:]\n/.test(r.text), 'Somebody went back to an older version at Vercel: putting a newer one online again is for Chun Hee to say', r.text);
 for (const [what, more] of [["a stranger's copy", { head: { ...undo.head, repo: { full_name: 'stranger/Pot' } } }], ['another branch than the live one', { base: { ref: 'staging' } }]]) {

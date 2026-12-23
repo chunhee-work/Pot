@@ -7,8 +7,7 @@
  *
  * Why it exists: GitHub can be told to refuse an untested merge only in a public or a paid repository, and never what goes live, because
  * that is done at Vercel. Vercel refuses what does not come with the word YES (ignoreCommand in vercel.json); who gets that word is
- * decided here. Why the tests run on the machine of whoever makes the change: GitHub took 19 minutes for what takes about 6 there
- * (2026-12-23).
+ * decided here. Why the tests run on the machine of whoever makes the change: on GitHub they took 19 minutes (2026-12-23), there a few.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -46,6 +45,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   for (const p of others) if ((p.merged_at ? [p.head] : await commitsOf(p.number)).some(({ sha }) => commits.some((c) => c.sha === sha))) inIt.push(p)
   const when = [yes].flat().join(' ').replace(/\s+/g, ' ').trim().replaceAll("'", '’') // so it stays one word for the shell, between ' and '
   const dated = /\d[-/:月]\d/.test(when), undated = when && !dated ? `«${when}» does not say when: the day or the time belongs to it, like 12-23 or 18:20. ` : ''
+  const silent = /^Chun Hee said yes: /m.test(top.commit.message) ? '' : `«${top.commit.message.split('\n')[0]}», the last merge into the live branch, does not say when Chun Hee agreed to it. `
   const list = (prs) => prs.map((p) => `PR ${p.number} (${p.merged_at ? 'merged' : p.state}), ${p.title}`).join('; ')
 
   say(`PR ${n}, ${pr.title}: ${pr.head.ref} into ${pr.base.ref}`)
@@ -58,9 +58,9 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     const what = whole ? `-m 1 ${pr.merge_commit_sha}` : commits.filter((c) => c.parents.length === 1).map((c) => c.sha).reverse().join(' ')
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
       `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`)
-    if (dated || /^Chun Hee said yes: /m.test(top.commit.message)) say(`A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again:`, online(YES, newest, 'production'),
+    if (!silent || (dated && tested === newest)) say(`A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again:`, online(YES, newest, 'production'),
       `  Still the old one after that? Most likely somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once.`)
-    else say(`A different commit? ${undated}«${top.commit.message.split('\n')[0]}», the last merge, does not say when Chun Hee agreed to it. Ask them with a decision card, and ${me} "<when and where they said it>" shows how to put it online`)
+    else say(`A different commit? ${undated}${silent}${tested === newest ? '' : `Test it: ${fetch} && git switch --detach FETCH_HEAD && node tests/all.mjs. Green? `}Ask them with a decision card, and ${me} "<when and where they said it>" shows how to put it online`)
     say(`The same commit? Open the changed pages there yourself, then send Chun Hee the links and pictures.`,
       undo ? `PR ${undo.number} (${undo.merged_at ? 'merged' : 'open'}) takes it back.`
         : `Broken (tell Chun Hee at once, with a decision card), or not wanted any more? What takes it back (not Vercel's rollback, which keeps later versions from going live): ${fetch} && git switch -c claude/undo-${n} FETCH_HEAD && git revert ${what}, push, and a PR called «撤掉 #${n}»${inIt.length ? `. That takes back too what it has of ${list(inIt)}` : ''}`)
@@ -111,11 +111,12 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   const asBefore = tested !== pr.head.sha && files === (await gh(`/commits/${top.parents[0].sha}`)).commit.tree.sha
   if (tested !== pr.head.sha && !asBefore) {
     say(`The tests have not been green on this machine for its last commit, ${pr.head.sha.slice(0, 7)}.`,
-      `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when the rest is done that item 6 of the project instructions asks for, git pull --no-rebase, node tests/all.mjs (about six minutes), and ${me} again`)
+      `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when the rest is done that item 6 of the project instructions asks for, git pull --no-rebase, node tests/all.mjs (some minutes, so in the background), and ${me} again`)
     return end()
   }
   say(asBefore ? 'It leaves the site as it was before the last merge, file for file, so it needs no tests.' : 'The tests were green here for exactly this commit, and it has everything that is live.',
     'NEXT: is all done that item 6 of the project instructions asks for, and have you looked at the changed pages yourself, as they are now? That first.')
+  if (silent && !asBefore) say(`${silent}It goes live with this one: their yes has to be for it too.`)
   if (!dated) {
     say(`${undated}Then ask Chun Hee with a decision card, unless item 6 says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)
     return end()
