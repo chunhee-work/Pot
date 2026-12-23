@@ -43,7 +43,7 @@ provider = () => ({ ok: false, json: null });
 check('the reader fails: an error, not a made-up answer', brief(await call('POST', PNG, { ip: '2.2.2.2' })), [502, 'provider_unavailable', 1]);
 provider = () => ({ ok: true, json: { text: '', choices: [] } });
 check('a voice note with no words stops before the reply is paid for', brief(await call('POST', { kind: 'audio', mime: 'audio/mpeg', data: 'aGk=' }, { ip: '3.3.3.3' })), [422, 'nothing_heard', 1]);
-check('the daily limit stops every visitor, unpaid', brief(await call('POST', PNG, { ip: '4.4.4.4' })), [429, 'demo_full_today', 0]);
+check('the daily limit stops every visitor, unpaid (each machine at Vercel counts for itself)', brief(await call('POST', PNG, { ip: '4.4.4.4' })), [429, 'demo_full_today', 0]);
 
 console.log(bad ? `\n${bad} failed` : '\nall passed');
 process.exit(bad ? 1 : 0);

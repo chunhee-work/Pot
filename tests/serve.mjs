@@ -1,6 +1,6 @@
 // Serves the site on this computer the way Vercel serves it: rewrites, redirects, headers and the 404 page come from
 // vercel.json, files named in .vercelignore are missing, and /api/* runs the real function.
-// Run: node tests/serve.mjs [port]   (default 8080)
+// Run: node tests/serve.mjs [port]   (default 8080; 0 takes any free one and says which)
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
@@ -22,11 +22,11 @@ settings();
 const fits = (url) => (r) => new RegExp(`^${r.source}$`).test(url);
 // git reads .vercelignore with the same pattern rules as .gitignore, so ask git which files it hides
 const hidden = new Set(['vercel.json', '.vercelignore', '.gitignore', ...(existsSync(path.join(root, '.vercelignore'))
-  ? execFileSync('git', ['ls-files', '-z', '-ci', '--exclude-from=.vercelignore'], { cwd: root }).toString().split('\0').filter(Boolean) : [])]);
-/** The file behind an address, or undefined: outside the site, hidden, or not there. */
+  ? execFileSync('git', ['ls-files', '-z', '-c', '-o', '-i', '--exclude-from=.vercelignore'], { cwd: root }).toString().split('\0').filter(Boolean) : [])]);
+/** The file behind an address, or undefined: outside the site, hidden, or not there. A folder stands for its index.html. */
 function served(url) {
-  const name = path.normalize(url).replace(/^\/+/, ''), file = path.join(root, name);
-  if (!name.startsWith('..') && !name.startsWith('.git/') && name !== '.git' && !hidden.has(name) && existsSync(file) && statSync(file).isFile()) return file;
+  const name = path.normalize(url).replace(/^\/+|\/+$/g, '');
+  return [name, path.join(name, 'index.html')].filter((n) => !/^\.(\.|git(\/|$))/.test(n) && !hidden.has(n)).map((n) => path.join(root, n)).find((file) => existsSync(file) && statSync(file).isFile());
 }
 const TYPES = { html: 'text/html; charset=utf-8', js: 'application/javascript', mjs: 'application/javascript', css: 'text/css', json: 'application/json', xml: 'text/xml', txt: 'text/plain', pdf: 'application/pdf',
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', mp4: 'video/mp4', webm: 'video/webm', woff2: 'font/woff2', glb: 'model/gltf-binary' };
@@ -59,4 +59,4 @@ http.createServer(async (req, res) => {
 }).on('error', (e) => { // else the tests would quietly look at whatever else answers there, maybe this site from another folder
   console.error(e.code === 'EADDRINUSE' ? `Port ${port} is taken. Stop what runs there, or give another port: node tests/serve.mjs ${port + 1}` : e);
   process.exit(1);
-}).listen(port, () => console.log(`http://localhost:${port}`));
+}).listen(port, function () { console.log(`http://localhost:${this.address().port}`); });

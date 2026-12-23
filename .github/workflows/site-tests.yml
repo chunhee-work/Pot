@@ -1,8 +1,9 @@
-# Every test in tests/, on every PR, six machines at the same time. The result to look at, and to require before a merge,
-# is `site-tests`. A new file in tests/ is run by itself: it gets the site at http://localhost:8080 and ends with exit code 1 when it fails.
+# Every test in tests/, on every PR that is not a draft. Its result is asked for before a merge: node scripts/pr.mjs <number>.
 name: site-tests
 
-on: pull_request
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -12,15 +13,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  part:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6] # to split in more parts, change only this line
+  site-tests:
+    if: ${{ !github.event.pull_request.draft }} # a private repository has a limited number of free minutes each month
     runs-on: ubuntu-latest
-    timeout-minutes: 10 # split in more parts before the slowest one comes near this
-    env:
-      PART: ${{ matrix.part }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -31,28 +27,5 @@ jobs:
           npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
-      - name: the site on this machine
-        run: |
-          node tests/serve.mjs &
-          timeout 20 sh -c 'until curl -sf http://localhost:8080/ >/dev/null; do sleep 0.2; done'
-      - name: what a visitor does, this part of it
-        run: node tests/review-flows.mjs
-      - name: the other tests, this part of them
-        if: ${{ !cancelled() }}
-        run: |
-          n=${PART#*/} i=0 bad=0
-          for t in $(ls tests/*.mjs | grep -vE '/(serve|review-flows)\.mjs$'); do
-            i=$((i % n + 1))
-            [ "$i/$n" = "$PART" ] || continue
-            echo "== $t"
-            node "$t" || bad=1
-          done
-          exit $bad
-
-  site-tests:
-    if: always()
-    needs: part
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - run: test "${{ needs.part.result }}" = success
+      - name: the tests
+        run: node tests/all.mjs

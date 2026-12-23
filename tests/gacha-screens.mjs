@@ -167,7 +167,7 @@ jobs.push(async () => {
 /* the dust behind the section keeps its density, however tall the block makes it */
 jobs.push(async () => {
   const seen = []; for (const look of ['0', 'd']) { const { ctx, p } = await open(1280, 800, look); await p.waitForTimeout(1500);
-    seen.push(await p.evaluate(() => { const e = [...document.querySelectorAll('#gacha .gu-h')].find((x) => /pack screen/.test(x.textContent)); scrollTo({ top: e.getBoundingClientRect().top + scrollY - 120, behavior: 'instant' }); return new Promise((r) => { let tries = 0; const look = () => { const c = document.querySelector('canvas[data-gdust]'), b = c.getBoundingClientRect(), s = c.height / b.height, d = c.getContext('2d').getImageData(0, Math.round(-b.top * s), c.width, Math.round(innerHeight * s)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; if (n > 40 || ++tries > 12) r(n); else setTimeout(look, 300); }; setTimeout(look, 900); }); })); await ctx.close(); }
+    seen.push(await p.evaluate(() => { const e = [...document.querySelectorAll('#gacha .gu-h')].find((x) => /pack screen/.test(x.textContent)); scrollTo({ top: e.getBoundingClientRect().top + scrollY - 120, behavior: 'instant' }); return new Promise((r) => { let tries = 0; const look = () => { const c = document.querySelector('canvas[data-gdust]'), b = c.getBoundingClientRect(), s = c.height / b.height, d = c.getContext('2d').getImageData(0, Math.round(-b.top * s), c.width, Math.round(innerHeight * s)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; if ((n > 40 && b.top <= 1 && b.bottom >= innerHeight - 1) || ++tries > 12) r(n); else setTimeout(look, 300); }; setTimeout(look, 900); }); })); await ctx.close(); }
   log(seen[1] / seen[0] > .7 && seen[1] / seen[0] < 1.4, 'Wheel: the dust behind the page is as dense as without it', seen.join(' / '));
 });
 /* D, the wheel (the live look): a ring that opens into a drum, the page's own scroll turns it */
@@ -299,9 +299,11 @@ for (const path of ['/', '/about', '/oeru', '/land-of-hope']) jobs.push(async ()
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(1500);
   log(!got.length && !(await p.evaluate(() => { const g = document.querySelector('gacha-screens'); return g && g.getClientRects().length > 0; })), `Nothing extra on ${path}`, `${got.length} files`); await p.close();
 });
-/* node tests/gacha-screens.mjs <url> 'Long strip' runs only the jobs whose text has it */
-if (process.argv[3]) for (let i = jobs.length; i--;) if (!String(jobs[i]).includes(process.argv[3])) jobs.splice(i, 1);
-const run = async () => { while (jobs.length) await jobs.shift()().catch((e) => log(false, 'A check stopped', e.message.split('\n')[0])); };
+/* node tests/gacha-screens.mjs <url> 'Long strip' runs only the jobs whose text has it. Without that: what visitors see, and that is D.
+   Before another look goes live again: LOOKS=all node tests/gacha-screens.mjs. PART=2/6 is every sixth job starting with the second. */
+const [only, all] = [process.argv[3], process.env.LOOKS === 'all'], [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
+const mine = jobs.filter((job) => only ? String(job).includes(only) : all || !/open\([^)]*'[abc]'|gs=[abc]/.test(job)).filter((job, i) => i % parts === part - 1);
+const run = async () => { while (mine.length) await mine.shift()().catch((e) => log(false, 'A check stopped', e.message.split('\n')[0])); };
 await Promise.all([run(), run(), run(), run(), run()]);
 await browser.close();
 console.log(`\n${rows.filter(Boolean).length}/${rows.length} passed`);
