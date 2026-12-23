@@ -18,12 +18,12 @@
     var d = smin(w, smin(x + 14.6 + Math.max(0, z - 6) * -.05, 14.9 - x, .1), 2.4);
     var pl = Math.hypot(x - 8.9, z + 4.4) - 1.7 - Math.pow(Math.abs(y - 9) / 9, 2) * 1.4; d = smin(d, pl, 1.6);
     /* spurs that step down to the water, and the notch the big fall leaves through */
-    var sp = Math.min(rbox(x + 7.0, y - 1.5, z + 6.6, 1.5, 5.6, 2.2, .5), rbox(x + 5.0, y, z + 7.6, 1.5, 3.2, 1.8, .5), rbox(x + 3.4, y + .4, z + 8.2, 1.1, 1.3, 1.1, .4), rbox(x - 7.0, y + .2, z + 7.4, 1.5, 2.9, 2.0, .5), rbox(x - 5.4, y + .6, z + 8.4, 1.1, 1.6, 1.0, .4), rbox(x - 7.2, y + .5, z - 1.6, .8, 1.5, .9, .4)); d = smin(d, sp, .7);
+    var sp = Math.min(rbox(x + 7.0, y - 1.5, z + 6.6, 1.5, 5.6, 2.2, .5), rbox(x + 5.0, y, z + 7.6, 1.5, 3.2, 1.8, .5), rbox(x + 3.4, y + .4, z + 8.2, 1.1, 1.3, 1.1, .4), rbox(x - 7.0, y + .2, z + 7.4, 1.5, 2.9, 2.0, .5), rbox(x - 5.4, y + .6, z + 8.4, 1.1, 1.6, 1.0, .4)); d = smin(d, sp, .7);
     d = Math.max(d, -(Math.hypot((x + 9.15) / 1.25, (y - 15.2) / 1.7) - 1) * 1.25 + Math.max(0, -z - 6) * 0);
     var L = rbox(x + 14, y + 2, z - 4.6, 7.7, LT + 2, 5.6, .7), R = rbox(x - 14.2, y + 2, z - 2.4, 7.3, RT + 2, 5.0, .7), lg = smin(L, R, .1);
     var flat = Math.exp(-Math.pow((y - (x < 0 ? LT : RT)) / .55, 2)) * (Math.abs(x) > 6 && lg < .9 ? C.sm(.9, -.6, 0) : 0);
     var bk = block(x * .36, y * .30 + 3, z * .36) * 1.9 + block(x * .85 + 9, y * .7, z * .85) * .55, n = (nz(x * .23 + 4, y * .085, z * .23) - .5) * 3.0 + (nz(x * 1.45, y * .75, z * 1.45) - .5) * .35 + bk;
-    d = d + n; lg = lg + (n * .30 + bk * .25) * (1 - .95 * flat); return smin(d, lg, .5); }
+    d = d + n; var fw = Math.exp(-(Math.pow(x - 7.2, 2) + Math.pow(z - 6.4, 2)) / 5) * C.sm(4.6, 3.4, y); lg = lg + (n * .30 + bk * .25) * (1 - .95 * flat) * (1 - .9 * fw) + fw * .55; return smin(d, lg, .5); }
   /* the surface of a volume, slab by slab */
   function nets(f, lo, cell, nx, ny, nz1) {
     var F = new Float32Array(nx * ny * nz1), id = new Int32Array(nx * ny * nz1).fill(-1), p = [], ix = [], sx = 1, sy = nx, sz = nx * ny;
