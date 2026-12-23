@@ -537,6 +537,19 @@ for (const [path, which] of [['/land-of-hope', [0, 3, 6]], ['/the-chill-gallery'
   } catch (e) { log(false, name, e.message.split('\n')[0]); }
   await ctx.close();
 }
+{ // from one card down to the next, across the words in between: the page does not flash
+  const { ctx, p } = await filmPage('/land-of-hope', { blocked: true, still: true });
+  try {
+    const ids = await filmCards(p), middle = async (id) => { const b = await p.locator(`[data-lb-yt="${id}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    await p.locator(`[data-lb-yt="${ids[0]}"]`).evaluate((c) => scrollTo({ top: scrollY + c.getBoundingClientRect().top - 60, behavior: 'instant' })); await p.waitForTimeout(1500);
+    const [x, y] = await middle(ids[0]), [x2, y2] = await middle(ids[2]); await p.mouse.move(x, y); await p.waitForTimeout(700);
+    await p.evaluate(() => { window.__dark = []; (function look() { let light = 1; document.querySelectorAll('[data-lb-yt]').forEach((c) => { light *= 1 - .8 * getComputedStyle(c.parentNode, '::after').opacity; }); window.__dark.push(1 - light); requestAnimationFrame(look); })(); });
+    for (let i = 1; i <= 12; i++) await p.mouse.move(x + (x2 - x) * i / 12, y + (y2 - y) * i / 12);
+    await p.waitForTimeout(800); const r = await p.evaluate(() => [Math.min(...window.__dark), window.__dark.length]);
+    log(r[0] > .6 && r[1] > 20, 'The page stays dark from one film card to the next', `at the lightest ${Math.round(r[0] * 100)}% dark`);
+  } catch (e) { log(false, 'The page stays dark from one film card to the next', e.message.split('\n')[0]); }
+  await ctx.close();
+}
 { // the page's 3D title takes a moment to set up: not while the visitor is already down at the films
   const { ctx, p } = await filmPage('/land-of-hope', { blocked: true });
   try {

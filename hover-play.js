@@ -38,10 +38,11 @@
     ':has(>[data-lb-yt])::before{z-index:-1;inset:-18px -18px auto;aspect-ratio:16/8.1;border-radius:44px;' +
     'background:linear-gradient(rgba(245,245,242,.2) 0 0),var(--hp-still) center/cover;filter:blur(32px) saturate(1.4) brightness(1.6)}' + // a wider blur holds up the film's first picture
     /* the dark: over the whole page but the card */
-    ':has(>[data-lb-yt])::after{z-index:-2;inset:0;border-radius:inherit;box-shadow:0 0 0 100vmax rgba(4,4,5,.8)}' +
-    '.hp-lit::before,.hp-lit::after{opacity:1}' +
+    ':has(>[data-lb-yt])::after{z-index:-2;inset:0;border-radius:inherit;box-shadow:0 0 0 100vmax rgba(4,4,5,.8);transition-delay:.25s}' + // it stays a moment: on the way to the next card the page must not flash
+    ':root:has(.hp-lit) .hp-was::after{transition-delay:0s}' + // the next card's dark takes over
+    '.hp-lit::before,.hp-lit::after{opacity:1;transition-delay:0s}' +
     '.hp-top{z-index:81!important}.hp-was{z-index:80!important}' + // above the page, below the menu, which dims by itself
-    'nav[data-metal]{transition:filter .4s cubic-bezier(.32,.72,0,1)}:root:has(.hp-lit) nav[data-metal]{filter:brightness(.4)}';
+    'nav[data-metal]{transition:filter .4s cubic-bezier(.32,.72,0,1) .25s}:root:has(.hp-lit) nav[data-metal]{filter:brightness(.4);transition-delay:0s}';
   document.head.appendChild(css);
 
   /* one film in the card, over the still: from memory if it was fetched ahead, else straight off the line */
@@ -137,7 +138,7 @@
     clearTimeout(el._hpWas);
     el.classList.toggle('hp-top', on);
     el.classList.toggle('hp-was', !on);
-    if (!on) el._hpWas = setTimeout(function () { el.classList.remove('hp-was'); }, 450);
+    if (!on) el._hpWas = setTimeout(function () { el.classList.remove('hp-was'); }, 700);
   }
 
   document.addEventListener('pointerover', function (e) {
