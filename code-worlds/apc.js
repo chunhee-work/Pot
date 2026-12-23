@@ -92,7 +92,7 @@
           var ip = [], is = []; for (i = 0; i < 2; i++) for (var j = -2; j <= 2; j++) { ip.push(i ? 3.5 : -3.5, 4.55, -1.4, i); is.push(j, 0, 0, 0); } m.bm = E.mesh({ p: [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0], n: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], u: [0, 0, 1, 0, 0, 1, 1, 1], i: [0, 1, 2, 1, 3, 2] }, { iP: ip, iS: is });
         },
         function () { /* the cars */
-          var car = unpack(data); data = null;
+          var car = unpack(data);
           function some(from, to) { var o = { iP: [], iS: [] }; CARS.slice(from, to).forEach(function (c, i) { o.iP.push(c[0], 0, c[1], c[2]); o.iS.push(from + i, c[3], 0, 0); }); return o; }
           var nr = small ? 2 : 5; m.car = E.mesh(car[0], some(0, nr)); m.far = E.mesh(car[1], some(nr, n)); m.low = E.mesh(car[1], some(0, n));
           m.cov = E.mesh({ p: car[0].p, n: car[0].n, u: car[0].u, i: car[0].glass }, some(0, nr));
