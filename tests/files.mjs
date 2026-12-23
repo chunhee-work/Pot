@@ -5,7 +5,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { base, chromium, PAGES, settles } from './lib/page.mjs';
-const { rewrites, redirects } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+const file = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8'), { rewrites, redirects } = JSON.parse(file('vercel.json'));
+const site = new URL(/<loc>(.*?)</.exec(file('sitemap.xml'))[1]).origin; // a link may name the whole address of the live site
 const LOST = '/no-such-page', pages = [...PAGES, LOST], WIDTHS = [1280, 390]; // what a wrong address shows is a page like the others
 let bad = 0;
 const check = (ok, name, detail) => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}  — ${detail}`); };
@@ -24,9 +25,12 @@ const menuOf = () => {
     wrong: [[row.scrollWidth - row.clientWidth > 6, 'is cut off'], [getComputedStyle(row).maskImage !== 'none', 'fades out at its end'], [!links.some((a) => a.hasAttribute('aria-haspopup')), 'opens no list under Projects'],
       [!nav.querySelector('canvas'), 'has no metal edge'], [getComputedStyle(nav).position !== 'fixed', 'has no style']].filter(([is]) => is).map(([, what]) => what).join(', ') };
 };
-/* the places on a page that a link can name with a #, and the places its own links name */
-const placesOf = () => { const real = (what) => [...document.querySelectorAll(what)].filter((e) => !e.closest('x-dc'));
-  return { has: real('[id]').map((e) => e.id), to: real('a[href*="#"]').map((a) => new URL(a.href)).filter((u) => u.origin === location.origin && u.hash.length > 1).map((u) => u.pathname + u.hash) }; };
+/* the places on a page that a link can name with a #, and its links to this site, however they are written; each with whether it shows */
+const placesOf = (site) => {
+  const real = (what) => [...document.querySelectorAll(what)].filter((e) => !e.closest('x-dc')), shows = (e) => e.getClientRects().length > 0, has = {};
+  for (const e of real('[id]')) has[e.id] ||= shows(e);
+  return { has, to: real('a[href]').filter((a) => [location.origin, site].includes(a.origin)).map((a) => [a.pathname, a.hash.slice(1), shows(a)]) };
+};
 async function visit(path, w) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
   ctx.setDefaultTimeout(60000); // for a slow machine
@@ -36,14 +40,14 @@ async function visit(path, w) {
   try {
     await p.goto(base + path, { waitUntil: 'load' });
     for (let y = 0; y < await p.evaluate(() => document.documentElement.scrollHeight); y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120); }
-    menus.set(`${path} @${w}`, await settles(() => p.evaluate(menuOf), (m) => !m?.wrong)); places.set(`${path} @${w}`, await p.evaluate(placesOf));
+    menus.set(`${path} @${w}`, await settles(() => p.evaluate(menuOf), (m) => !m?.wrong)); places.set(`${path} @${w}`, await p.evaluate(placesOf, site));
     return [!wrong.size && asked.size > 1, [...wrong].join(', ') || `${asked.size} files`];
   } catch (e) { return [false, e.message.split('\n')[0]]; } finally { await ctx.close(); }
 }
-await Promise.all([1, 2, 3, 4].map(async () => {
+const visitAll = () => Promise.all([1, 2, 3, 4].map(async () => {
   while (visits.length) { const [path, w] = visits.shift(); let r = await visit(path, w); if (!r[0]) r = await visit(path, w); check(r[0], `Every file ${path} needs is there, and no script breaks @${w}`, r[1]); }
 }));
-await browser.close();
+await visitAll();
 
 /* 2. The same for what no page asks for by itself at this screen size: other picture sizes, the CV file, the picture behind a click,
       the kind of film that only Safari takes, every link to this site */
@@ -58,7 +62,11 @@ for (const path of pages) text.set(path, await page(path));
 for (const t of text.values()) for (const file of quoted(t, '[\\w-]+\\.(?:js|css)')) if (!text.has('/' + file)) text.set('/' + file, await get('/' + file)); // the scripts, and those that a script loads
 for (const path of pages) for (const [, link] of text.get(path).matchAll(/(?:href|src)="(?![a-z]+:|\/\/|#|[^"]*\{)([^"#?]+)/g)) need(link);
 for (const { source } of [...rewrites, ...redirects]) need(source);
-for (const [, path] of (text.get('/nav-metal.js') ?? '').matchAll(/\['(\/[\w-]+)', '/g)) need(path); // LINKS: the list under Projects
+// what no page shows until somebody clicks: the list under Projects (LINKS), and the short addresses that lead somewhere else
+const more = [...[...(text.get('/nav-metal.js') ?? '').matchAll(/\['(\/[^']*)', '/g)].map(([, to]) => ['the list under Projects', to]), ...redirects.map((r) => [r.source, r.destination])]
+  .map(([from, to]) => [from, new URL(to, base)]).filter(([, to]) => [new URL(base).origin, site].includes(to.origin));
+const links = [...places].flatMap(([on, { to }]) => to.map((link) => [on, Number(on.split(' @')[1]), ...link])).concat(more.flatMap(([from, to]) => WIDTHS.map((w) => [from, w, to.pathname, to.hash.slice(1), true])));
+for (const [, , path] of links) need(path);
 for (const t of text.values()) {
   for (const [file] of t.matchAll(/assets\/[\w./%-]*\.\w+/g)) need(file);
   for (const file of quoted(t, '[\\w-]+-[0-9a-f]{8,10}[\\w-]*\\.\\w+')) need(mine.find((f) => f.endsWith('/' + file)) ?? file); // a name by itself: the script puts its folder in front later
@@ -67,10 +75,14 @@ for (const t of text.values()) {
 const todo = [...names];
 await Promise.all(Array.from({ length: 8 }, async () => { while (todo.length) { const file = todo.shift(), r = await ask(file, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${file}`); } }));
 check(names.size > 100 && !missing.length, 'Every file that the code names is there, and every page of this site that it links to', missing.length ? 'missing: ' + missing.join(', ') : `${names.size} names`);
-const spots = [...places].flatMap(([on, { to }]) => to.map((link) => { const [page, id] = link.split('#'), w = on.split(' @')[1]; return [`${link} (on ${on})`, places.get(`${page} @${w}`)?.has.includes(decodeURIComponent(id))]; }));
-for (const { source, destination } of redirects) if (destination.includes('#')) { const [page, id] = destination.split('#'); spots.push([`${destination} (from ${source})`, places.get(`${page} @1280`)?.has.includes(id)]); }
-const nowhere = [...new Set(spots.filter(([, there]) => !there).map(([link]) => link))];
-check(spots.length > 20 && !nowhere.length, 'Every link into the middle of a page (with a #) leads to a place that is on it', nowhere.length ? 'not there: ' + nowhere.join(', ') : `${spots.length} links`);
+// a link into the middle of a page. The page may be one that was not opened yet; and to a place that does not show, a click does nothing
+const spots = links.filter(([, , path, id]) => id && id !== 'top' && !/\.(?!html)\w+$/.test(path));
+for (const [, w, path] of spots) if (!places.has(`${path} @${w}`) && !visits.some((v) => v[0] === path && v[1] === w)) visits.push([path, w]);
+await visitAll();
+const plain = (id) => { try { return decodeURIComponent(id); } catch { return id; } };
+const nowhere = [...new Set(spots.filter(([, w, path, id, shows]) => { const has = places.get(`${path} @${w}`)?.has ?? {}, it = has[id] ?? has[plain(id)]; return shows ? !it : it === undefined; }).map(([on, , path, id]) => `${path}#${plain(id)} (on ${on})`))];
+check(spots.length > 20 && !nowhere.length, 'Every link into the middle of a page (with a #) leads to a place that shows there', nowhere.length ? 'not there: ' + nowhere.join(', ') : `${spots.length} links`);
+await browser.close();
 
 /* 3. A page needs more than its file: an address, a line for search engines, and the same menu as the others */
 const files = ours(':(glob)*.html').filter((f) => f !== '404.html');
