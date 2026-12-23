@@ -302,7 +302,12 @@ if(d.func==='playVideo'){window.plays=(window.plays||0)+1;setTimeout(()=>set(1),
 if(/autoplay=1/.test(location.search)&&/mute=1/.test(location.search))setTimeout(()=>set(1),250);</script>`;
 const filmPage = async (path, opts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: opts.touch ? 390 : 1280, height: 800 }, isMobile: !!opts.touch, hasTouch: !!opts.touch, reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
-  await ctx.route('**/www.youtube-nocookie.com/embed/**', (r) => opts.blocked ? r.abort() : r.fulfill({ contentType: 'text/html', body: YT_STUB }));
+  let asked = 0;
+  await ctx.route('**/www.youtube-nocookie.com/embed/**', (r) => {
+    if (/never/.test(r.request().url())) return; // a file YouTube never sends
+    if (opts.blocked || (opts.downOnce && !asked++)) return r.abort();
+    return r.fulfill({ contentType: 'text/html', body: YT_STUB + (opts.hangs ? '<img src="/embed/never">' : '') });
+  });
   const p = await ctx.newPage();
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(800);
   return { ctx, p };
@@ -367,6 +372,46 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     const r = await playing(p);
     log(!r.running.length, 'A quick pass over a card leaves nothing running', `${r.running.length} running`);
   } catch (e) { log(false, 'A quick pass over a card leaves nothing running', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // the film can run before the YouTube page has finished loading
+  const { ctx, p } = await filmPage('/land-of-hope', { hangs: true });
+  try {
+    const [id] = await filmCards(p);
+    await pointAt(p, id); await p.waitForTimeout(1300);
+    const on = await playing(p);
+    await p.mouse.move(4, 400); await p.waitForTimeout(700);
+    const off = await playing(p);
+    log(on.seen.join() === id && !off.running.length, 'A YouTube page that never finishes loading still shows its film, and stops it', `while over: ${on.seen.join() || 'nothing seen'}, after: ${off.running.length} running`);
+  } catch (e) { log(false, 'A YouTube page that never finishes loading', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // no connection the first time, back the second
+  const { ctx, p } = await filmPage('/land-of-hope', { downOnce: true });
+  try {
+    const [id] = await filmCards(p);
+    await pointAt(p, id); await p.waitForTimeout(1300);
+    const down = await playing(p);
+    await p.mouse.move(4, 400); await p.waitForTimeout(300);
+    await pointAt(p, id); await p.waitForTimeout(1300);
+    const back = await playing(p);
+    log(!down.seen.length && back.seen.join() === id, 'A film that failed to load plays the next time it is pointed at', back.seen.join() || 'nothing');
+  } catch (e) { log(false, 'A film that failed to load plays the next time', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // the player gives up half way: it falls back to "not started" and shows black
+  const { ctx, p } = await filmPage('/land-of-hope');
+  try {
+    const [id] = await filmCards(p);
+    await pointAt(p, id); await p.waitForTimeout(1300);
+    const on = await playing(p), h = await p.$(`[data-lb-yt="${id}"] iframe`);
+    await (await h.contentFrame()).evaluate(() => set(-1)); await p.waitForTimeout(700);
+    const covered = await h.evaluate((e) => +getComputedStyle(e).opacity);
+    await p.mouse.move(4, 400); await p.waitForTimeout(300);
+    await pointAt(p, id); await p.waitForTimeout(1300);
+    const back = await playing(p);
+    log(on.seen.length === 1 && covered === 0 && back.seen.join() === id, 'A film that breaks down half way gives the still back, and plays next time', `film cover ${covered}, next time ${back.seen.join() || 'nothing'}`);
+  } catch (e) { log(false, 'A film that breaks down half way', e.message.split('\n')[0]); }
   await ctx.close();
 }
 for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who asked for less motion', { reduced: true }], ['A film YouTube cannot play', { blocked: true }]]) {
