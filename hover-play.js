@@ -17,7 +17,7 @@
   if (window.__hp) return; window.__hp = 1; // the page runtime runs this file twice: one copy is enough
   var less = matchMedia('(prefers-reduced-motion: reduce)');
   var cur = null;
-  var openings = [], queue = [], loads = [], lanes = 1; // cards to fetch the opening and the whole clip for, the fetches under way, how many openings at once
+  var openings = [], queue = [], loads = []; // cards to fetch the opening and the whole clip for, the fetches under way
   var wait = null; // the card whose film the mouse is waiting for
 
   var css = document.createElement('style');
@@ -56,9 +56,17 @@
 
   function opening(card, kept) {
     var a = card._hpA = make(card, 'hp-a', card.getAttribute('data-lb-clip') + '-a', kept, function () { a.remove(); card._hpA = null; });
-    a.addEventListener('playing', function () { if (card === cur) card.classList.add('hp-go'); else a.pause(); });
+    a.addEventListener('playing', function () {
+      if (card !== cur) { a.pause(); return; }
+      card.classList.remove('hp-wait');
+      card.classList.add('hp-go');
+    });
     a.addEventListener('ended', function () { if (card === cur && !takeOver(card, 3)) card.classList.add('hp-wait'); }); // a slow line: it holds its last picture
     card.insertBefore(a, card._hp || null); // the whole clip lies on top
+    if (card === cur && card._hp.readyState < 3) { // the mouse is waiting for it
+      card._hp.pause(); // it was to start at the beginning: now it takes over
+      a.play().catch(function () {});
+    }
   }
 
   /* the card's whole clip */
@@ -71,7 +79,8 @@
     });
     v.loop = true;
     v.addEventListener('playing', function () {
-      if (card !== cur) { v.pause(); return; }
+      if (card !== cur) v.pause();
+      if (v.paused) return;
       card.classList.remove('hp-wait');
       card.classList.add('hp-on');
       if (card._hpA) card._hpA.pause();
@@ -120,7 +129,7 @@
     var a = card._hpA, v = card._hp;
     if (!v) { // the mouse was faster: this film gets the line to itself
       wait = card;
-      loads.forEach(function (l) { l.abort(); });
+      loads.forEach(function (l) { if (l._hpFor !== card && !(l._hpFor && quick())) l.abort(); }); // its own opening may come through
       v = film(card);
     }
     if (a && v.readyState < 3) { if (a.currentTime) a.currentTime = 0; v = a; } else card.classList.add('hp-wait');
@@ -139,22 +148,27 @@
     if (v) document.hidden ? v.pause() : v.play().catch(function () {});
   });
 
-  /* fetch ahead, for a mouse and a line that can spare it. First the openings: one,
-     and if the line is quick the others together. Then whole clips, only for cards
-     the visitor lingers near and one at a time, so what is on screen keeps the line */
+  /* fetch ahead, for a mouse and a line that can spare it. First the openings, all
+     together on a quick line, else one by one. Then whole clips, only for cards the
+     visitor lingers near and one at a time, so what is on screen keeps the line */
   var ext = document.createElement('video').canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4';
+  function quick() { // going by the files this page has fetched so far: 8 Mbps and up. None yet, or all kept from an earlier visit: quick too
+    var big = performance.getEntriesByType('resource').filter(function (r) { return r.transferSize > 15e3; });
+    return !big.length || big.some(function (r) { return r.transferSize / (r.responseEnd - r.responseStart) > 1000; });
+  }
   function next() {
     if (wait) return;
-    while (openings.length && loads.length < lanes) get(openings, '_hpA', '-a', opening);
+    while (openings.length && (!loads.length || quick())) get(openings, '_hpA', '-a', opening);
     while (queue.length && !loads.length) get(queue, '_hp', '', film);
   }
   function get(list, have, part, put) {
-    var card = list.shift(), load = new AbortController(), t0 = performance.now();
+    var card = list.shift(), load = new AbortController();
     if (card._hp || card[have]) return;
+    if (part) load._hpFor = card;
     loads.push(load);
     fetch(card.getAttribute('data-lb-clip') + part + '.' + ext, { priority: 'low', signal: load.signal })
       .then(function (r) { if (!r.ok) throw r; return r.blob(); })
-      .then(function (b) { lanes = b.size / (performance.now() - t0) > 500 ? 6 : 1; put(card, b); }) // 500 bytes a millisecond: 4 Mbps and up
+      .then(function (b) { put(card, b); })
       .catch(function (e) { if (e.name === 'AbortError') list.unshift(card); }) // made way for the mouse: try later. Failed: the mouse will ask again
       .then(function () { loads.splice(loads.indexOf(load), 1); next(); });
   }

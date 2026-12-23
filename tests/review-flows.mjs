@@ -302,7 +302,7 @@ const filmPage = async (path, opts = {}) => {
   await ctx.route('**/assets/film/**', async (r) => {
     const file = new URL(r.request().url()).pathname, opening = /-a\.\w+$/.test(file); (opening ? net.openings : net.clips).push(file);
     if (net.down) return r.abort();
-    if (opening) { if (opts.slowAll) await new Promise((ok) => setTimeout(ok, net.hold)); return r.continue().catch(() => {}); }
+    if (opening) { await new Promise((ok) => setTimeout(ok, opts.slowOpenings || 0)); return r.continue().catch(() => {}); }
     net.now.add(file); net.most = Math.max(net.most, net.now.size);
     if (net.hold) await new Promise((ok) => setTimeout(ok, net.hold));
     net.now.delete(file);
@@ -397,7 +397,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
   await ctx.close();
 }
 { // a slow line: the film starts when it arrives, unless the mouse has left by then
-  const { ctx, p } = await filmPage('/land-of-hope', { slow: 2500, slowAll: true });
+  const { ctx, p } = await filmPage('/land-of-hope', { slow: 2500, slowOpenings: 2500 });
   try {
     const [a, b] = await filmCards(p);
     await pointAt(p, a, 0); await p.waitForTimeout(400);
@@ -406,6 +406,16 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     const r = await playing(p);
     log(ring && r.seen.join() === b && r.running.join() === b, 'On a slow line the card shows it is loading, and only the film still pointed at plays', `ring ${ring ? 'shown' : 'missing'}, running ${r.running.join() || 'nothing'}`);
   } catch (e) { log(false, 'Film card on a slow line', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // pointed at while the card's own opening is still on its way: that one is let through, and plays the moment it is here
+  const { ctx, p } = await filmPage('/land-of-hope', { slow: 2000, slowOpenings: 1600 });
+  try {
+    const id = (await filmCards(p))[4]; await pointAt(p, id, 0); await p.waitForTimeout(1300);
+    const early = await playing(p); await p.waitForTimeout(1800); const r = await playing(p);
+    const at = await p.locator(`[data-lb-yt="${id}"]`).evaluate((c) => Math.max(...[...c.querySelectorAll('video')].map((v) => v.currentTime)));
+    log(early.seen.join() === id && r.seen.join() === id && at > 1.5, 'An opening on its way is not thrown away when its card is pointed at', `after 1.3 s: ${early.seen.join() || 'nothing'}, later at ${at.toFixed(1)} s`);
+  } catch (e) { log(false, 'An opening on its way is not thrown away when its card is pointed at', e.message.split('\n')[0]); }
   await ctx.close();
 }
 { // no connection the first time, back the second
