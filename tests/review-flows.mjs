@@ -18,8 +18,9 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
 const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
 const browser = await pw.chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => pw.chromium.launch());
-/* a busy machine can need long for a page or a click */
-const fresh = browser.newContext.bind(browser); browser.newContext = async (more) => { const ctx = await fresh(more); ctx.setDefaultTimeout(60000); return ctx; };
+/* a busy machine can need long for a page or a click. Without a graphics card it paints every point by itself: half as sharp is much quicker. The checks that look at colours need more, and so does a click into a player of another site: half as sharp, it lands beside */
+const SHARP = { deviceScaleFactor: 1 };
+const fresh = browser.newContext.bind(browser); browser.newContext = async (more) => { const ctx = await fresh({ deviceScaleFactor: .5, ...more }); ctx.setDefaultTimeout(60000); return ctx; };
 const WIDTHS = [1280, 390];
 // every page a visitor can open, from the settings that make it one: a new page is tested without being added here
 const PAGES = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).rewrites.map((r) => r.source);
@@ -28,7 +29,7 @@ const rows = [];
 const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
 let nth = 0; const notMine = () => nth++ % PARTS !== PART - 1;
 const log = (ok, name, detail) => { rows.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  — ' + detail : '')); };
-const ctxFor = (w) => browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
+const ctxFor = (w, more) => browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500, ...more });
 async function press(p, w, loc) {
   const bb = await loc.boundingBox();
   if (!bb) throw new Error('not on screen');
@@ -40,6 +41,16 @@ async function waitUrl(p, re, ms = 60000) {
   while (Date.now() - t0 < ms) { if (re.test(new URL(p.url()).pathname)) return Date.now() - t0; await p.waitForTimeout(100); }
   return -1;
 }
+/* a busy machine needs its time: wait for what should happen, up to half a minute, instead of for a fixed time */
+const until = async (look, ok, ms = 30000) => {
+  const t0 = Date.now(); let r = await look();
+  while (!ok(r) && Date.now() - t0 < ms) { await new Promise((done) => setTimeout(done, 100)); r = await look(); }
+  return r;
+};
+/* what should happen has happened, and it is still so a moment later */
+const settles = async (look, ok) => { await until(look, ok); await new Promise((done) => setTimeout(done, 800)); return look(); };
+/* a door on the line: what waits at it comes through when it opens. So a check can say what arrives first, however slow the machine is */
+const door = () => { const d = Promise.withResolvers(); return { shut: d.promise, open: d.resolve }; };
 
 /* 1. Contact is its own page (Chun Hee, 2026-11-21): Contact in the nav opens /contact, the heading is on screen,
       and there is nothing above it to scroll back into */
@@ -53,17 +64,35 @@ for (const w of WIDTHS) for (const path of [...PAGES.filter((p) => p !== '/conta
       await p.evaluate(() => scrollBy(0, -120)); await p.waitForTimeout(700);
     }
     await press(p, w, p.locator('nav[data-metal] a:has-text("Contact"), header.bar a:has-text("Contact")').first());
-    await waitUrl(p, /^\/contact$/); await p.waitForTimeout(1500);
-    await p.mouse.wheel(0, -800); await p.waitForTimeout(400);
-    const r = await p.evaluate(() => {
+    await waitUrl(p, /^\/contact$/); await p.waitForLoadState('load'); await p.mouse.wheel(0, -800);
+    const good = (r) => r.at === '/contact' && r.top !== null && r.top >= 0 && r.bottom <= r.vh && r.above.length === 0 && r.y === 0;
+    const r = await settles(() => p.evaluate(() => {
       const h = [...document.querySelectorAll('h2,h3')].find((e) => /build something next/i.test(e.textContent) && e.getClientRects().length);
       const b = h && h.getBoundingClientRect();
       return { at: location.pathname, top: b ? Math.round(b.top) : null, bottom: b ? Math.round(b.bottom) : null, vh: innerHeight,
         above: [...document.querySelectorAll('main>section')].filter((s) => s.id !== 'contact' && s.getClientRects().length).map((s) => s.id), y: scrollY };
-    });
-    const ok = r.at === '/contact' && r.top !== null && r.top >= 0 && r.bottom <= r.vh && r.above.length === 0 && r.y === 0;
-    log(ok, `Contact from ${path} @${w}`, `${r.at}, heading at ${r.top}px, ${r.above.length ? 'sections above: ' + r.above.join(',') : 'nothing above it'}`);
+    }), good);
+    log(good(r), `Contact from ${path} @${w}`, `${r.at}, heading at ${r.top}px, ${r.above.length ? 'sections above: ' + r.above.join(',') : 'nothing above it'}`);
   } catch (e) { log(false, `Contact from ${path} @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+
+/* 1c. The page draws its menu twice, the second time from its own file: what the menu script did to it must still be there.
+       No word fades out where nothing is cut off, and Projects says that it opens a list */
+for (const w of WIDTHS) {
+  if (notMine()) continue;
+  const ctx = await ctxFor(w), first = door(), again = door(), p = await ctx.newPage(), own = (r) => r.resourceType() === 'fetch' && new URL(r.url()).pathname === '/about';
+  try { // in this order, as over a real line: the menu script runs, the page is drawn, everything is loaded, the page is drawn again
+    await p.route(/\/assets\/vendor\/react-1/, async (r) => { await first.shut; return r.continue().catch(() => {}); }); p.once('domcontentloaded', first.open);
+    await p.route((u) => u.pathname === '/about', async (r) => { if (own(r.request())) await again.shut; return r.continue().catch(() => {}); });
+    const second = p.waitForEvent('requestfinished', own); await p.goto(base + '/about', { waitUntil: 'load' }); again.open(); await second;
+    const r = await settles(() => p.evaluate(() => {
+      const row = document.querySelector('nav[data-metal] [data-navscroll]'), a = [...row.querySelectorAll('a')].find((e) => e.textContent.trim() === 'Projects');
+      return { cut: row.scrollWidth - row.clientWidth > 6, fades: getComputedStyle(row).maskImage !== 'none', says: a.getAttribute('aria-haspopup') === 'true' };
+    }), (r) => r.says && !r.fades);
+    log(!r.cut && !r.fades, `Every word of the menu is there @${w}`, r.fades ? 'the last word fades out' : r.cut ? 'cut off' : '');
+    log(r.says, `Projects in the menu says that it opens a list @${w}`);
+  } catch (e) { log(false, `The menu after the second drawing @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 
@@ -138,10 +167,9 @@ for (const w of WIDTHS) for (const [from, page, id] of ANCH) for (const how of [
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     if (how !== 'fresh load') { await p.goto(base + '/', { waitUntil: 'load' }); await p.waitForTimeout(800); }
-    await p.goto(base + from, { waitUntil: 'load' }); await p.waitForTimeout(2500);
-    const r = await where(p);
-    const ok = r.at === page + '#' + id && r.top !== null && r.top >= 0 && r.top < r.vh * 0.5;
-    log(ok, `${from} (${how}) @${w}`, `${r.at}, section top ${r.top}px`);
+    await p.goto(base + from, { waitUntil: 'load' });
+    const good = (r) => r.at === page + '#' + id && r.top !== null && r.top >= 0 && r.top < r.vh * 0.5, r = await settles(() => where(p).catch(() => ({ top: null })), good); // no answer: on the way to the other page
+    log(good(r), `${from} (${how}) @${w}`, `${r.at}, section top ${r.top}px`);
   } catch (e) { log(false, `${from} (${how}) @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
@@ -152,26 +180,27 @@ const DIALOGS = [
   ['Land of Hope episode player', '/land-of-hope', '[data-lb-yt]', '[data-lightbox]'],
   ['/projects film player', '/projects', '[data-yt]', '#lb'],
 ];
+/* the film player without the internet: a page of its own, as YouTube's is, which takes the keyboard when it is clicked */
+const PLAYER = { contentType: 'text/html', body: '<body style="margin:0;height:100vh" onpointerdown="document.title=1">' };
 const isOpen = (p, box) => p.evaluate((sel) => { const d = document.querySelector(sel); if (!d) return false;
   return !d.hidden && getComputedStyle(d).visibility !== 'hidden' && getComputedStyle(d).display !== 'none'; }, box);
 for (const w of WIDTHS) for (const [name, page, trigger, box] of DIALOGS) for (const how of ['as opened', 'after clicking inside it']) {
   if (notMine()) continue;
-  const ctx = await ctxFor(w); const p = await ctx.newPage();
+  const ctx = await ctxFor(w, SHARP), p = await ctx.newPage(); await ctx.route('**/www.youtube-nocookie.com/**', (r) => r.fulfill(PLAYER));
   try {
     await p.goto(base + page, { waitUntil: 'load' }); await p.waitForTimeout(800);
     const t = p.locator(trigger).first(); await t.scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
-    await press(p, w, t); await p.waitForTimeout(1200);
-    if (!(await isOpen(p, box))) { log(false, `Esc closes ${name} (${how}) @${w}`, 'dialog did not open'); await ctx.close(); continue; }
+    await press(p, w, t);
+    if (!(await until(() => isOpen(p, box), Boolean))) { log(false, `Esc closes ${name} (${how}) @${w}`, 'dialog did not open'); await ctx.close(); continue; }
     if (how !== 'as opened') {
-      const inner = p.locator(box + ' iframe[src], ' + box + ' img[src]').first();
-      const bb = await inner.boundingBox().catch(() => null);
-      if (bb) await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); else await p.mouse.click(w / 2, 300);
-      await p.waitForTimeout(1200);
+      const inner = p.locator(box + ' iframe[src], ' + box + ' img[src]').first(), film = await (await inner.elementHandle()).contentFrame();
+      const click = async () => { const bb = await inner.boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); return !film || film.title().catch(() => ''); };
+      if (!(await until(click, Boolean))) throw new Error('no click arrives in the player'); // one that comes before the player is there does not count
+      await settles(() => p.evaluate(() => document.activeElement.tagName), (tag) => tag !== 'IFRAME');
     }
     const focus = await p.evaluate(() => document.activeElement.tagName);
-    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-    const still = await isOpen(p, box);
-    log(!still, `Esc closes ${name} (${how}) @${w}`, `focus was on ${focus}, ${still ? 'still open' : 'closed'} 300ms after Esc`);
+    await p.keyboard.press('Escape'); const still = await until(() => isOpen(p, box), (open) => !open);
+    log(!still, `Esc closes ${name} (${how}) @${w}`, `focus was on ${focus}, ${still ? 'still open' : 'closed'} after Esc`);
   } catch (e) { log(false, `Esc closes ${name} (${how}) @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
@@ -236,6 +265,10 @@ for (const w of [390, 768, 1024, 1280, 1440]) {
 /* 6. The KL skyline never crosses the contact rows (email, LinkedIn, Read the CV) at any scroll position, home and /about, 5 widths.
       Pixel check: the rows area is captured with the skyline shown and hidden; any visible difference means the towers reach it. */
 const diffPage = await (await browser.newContext()).newPage();
+/* faded in and in place: for a third of a second, and six pictures long, nothing about it has changed */
+const rests = (p, sel) => p.evaluate((sel) => new Promise((ok) => { let was = '', same = 0, since = 0; (function look(now) {
+  const is = [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(); let o = 1; for (let n = e; n; n = n.parentElement) o *= getComputedStyle(n).opacity; return [r.x, r.y, r.width, r.height, o * 100].map(Math.round); }).join();
+  if (is !== was) { was = is; same = 0; since = now; } if (++same > 6 && now - since > 300) ok(); else requestAnimationFrame(look); })(performance.now()); }), sel);
 async function pixelDiff(a, b) {
   return diffPage.evaluate(async ([a, b]) => {
     const load = (s) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/png;base64,' + s; });
@@ -249,13 +282,13 @@ async function pixelDiff(a, b) {
 }
 for (const w of [390, 768, 1024, 1280, 1440]) for (const page of ['/', '/about']) {
   if (notMine()) continue;
-  const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : (w < 900 ? 1024 : 800) }, isMobile: w < 500, hasTouch: w < 500 });
+  const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : (w < 900 ? 1024 : 800) }, isMobile: w < 500, hasTouch: w < 500, ...SHARP });
   const p = await ctx.newPage();
   try {
     await p.goto(base + page, { waitUntil: 'load' }); await p.waitForTimeout(800);
     const worst = [];
     for (const back of [600, 450, 300, 200, 100, 0]) {
-      await p.evaluate((b) => scrollTo(0, document.documentElement.scrollHeight - innerHeight - b), back); await p.waitForTimeout(1500); // let the fade-in finish so only the skyline differs
+      await p.evaluate((b) => scrollTo(0, document.documentElement.scrollHeight - innerHeight - b), back); await rests(p, '#contact .ct-acts,#contact .ct-fg'); // let the fade-in finish so only the skyline differs
       const box = await p.evaluate(() => { const r = document.querySelector('#contact .ct-acts').getBoundingClientRect();
         const t = Math.max(0, r.top - 4), btm = Math.min(innerHeight, r.bottom + 4); return btm - t > 4 ? { x: Math.max(0, r.left - 4), y: t, width: Math.min(innerWidth, r.right + 4) - Math.max(0, r.left - 4), height: btm - t } : null; });
       if (!box) continue;
@@ -279,15 +312,14 @@ for (const w of [390, 1280, 1440]) {
   try {
     await p.goto(base + '/', { waitUntil: 'load' }); await p.waitForTimeout(800);
     const seen = [], bad = [];
-    for (const f of [0.05, 0.3, 0.55, 0.8, 0.99]) {
+    for (const [f, who] of [[0.05, 0], [0.35, 1], [0.65, 2], [0.9, 3], [0.99, 3]]) {
       await p.evaluate((f) => { const t = document.querySelector('[data-ph-track]'); scrollTo(0, t.getBoundingClientRect().top + scrollY + f * (t.offsetHeight - innerHeight)); }, f);
-      await p.waitForTimeout(900);
-      const r = await p.evaluate(() => {
+      const r = await until(() => p.evaluate(() => {
         const on = [...document.querySelectorAll('.ph-it')].filter((x) => getComputedStyle(x).visibility === 'visible' && +getComputedStyle(x).opacity > 0.5);
         const it = on[0], b = it && it.querySelector('.ph-body').getBoundingClientRect(), s = document.querySelector('.ph-stage').getBoundingClientRect();
         const corner = it ? [...it.querySelectorAll('*')].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getClientRects().length && !e.closest('.ph-body')).some((e) => { const q = e.getBoundingClientRect(); return q.left > s.right - s.width * 0.25 && q.top > s.bottom - s.height * 0.2; }) : false;
         return { n: on.length, i: it ? +it.getAttribute('data-ph-i') : -1, fits: !!b && b.top >= s.top - 1 && b.bottom <= s.bottom + 1, corner, href: it && it.querySelector('.ph-play').getAttribute('href') };
-      });
+      }), (r) => r.i === who && r.n === 1 && r.fits && !r.corner);
       seen.push(r.i); if (r.n !== 1 || !r.fits || r.corner) bad.push(JSON.stringify(r));
     }
     const order = [...new Set(seen)].join(',');
@@ -303,10 +335,8 @@ for (const w of [390, 1280, 1440]) {
       the card, at once: the clip is already here, and YouTube is not asked for anything. Moving off stops it; a click still
       opens the big player and the card goes quiet. A finger, a visitor who asked for less motion, or a clip that cannot be
       fetched keeps the still. */
-/* a door on the line: what waits at it comes through when it opens. So a check can say what arrives first, however slow the machine is */
-const door = () => { const d = Promise.withResolvers(); return { shut: d.promise, open: d.resolve }; };
 const filmPage = async (path, opts = {}) => {
-  const ctx = await browser.newContext({ viewport: { width: opts.touch ? 390 : 1280, height: 800 }, isMobile: !!opts.touch, hasTouch: !!opts.touch, reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
+  const ctx = await browser.newContext({ viewport: { width: opts.touch ? 390 : 1280, height: 800 }, isMobile: !!opts.touch, hasTouch: !!opts.touch, reducedMotion: opts.reduced ? 'reduce' : 'no-preference', ...(opts.colours && SHARP) });
   const net = { clips: [], openings: [], youtube: 0, now: new Set(), most: 0, down: !!opts.blocked, hold: opts.slow || 0 }; // openings: the first second and a half of each clip
   const later = (x) => x instanceof Promise ? x : new Promise((ok) => setTimeout(ok, x || 0)); // so many ms, or when a door opens
   await ctx.route('**/www.youtube-nocookie.com/**', (r) => { net.youtube++; return r.fulfill({ contentType: 'text/html', body: '' }); });
@@ -337,12 +367,6 @@ const pointAt = async (p, id, settle = 150) => {
   const b = await c.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
 };
 const tab = (p, hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden); // the visitor goes to another tab, or comes back
-/* and to draw: wait for what should happen, up to half a minute, instead of for a fixed time */
-const until = async (look, ok, ms = 30000) => {
-  const t0 = Date.now(); let r = await look();
-  while (!ok(r) && Date.now() - t0 < ms) { await new Promise((done) => setTimeout(done, 100)); r = await look(); }
-  return r;
-};
 /* the cards in which a visitor can see a film moving right now, and the ones in which one runs at all. A card has two films: the opening of its clip and the whole of it */
 const playing = (p) => p.evaluate(async () => {
   const all = [...document.querySelectorAll('[data-lb-yt] video')].map((v) => ({ v, c: v.closest('[data-lb-yt]'), t: v.currentTime }));
@@ -609,7 +633,7 @@ for (const [name, opts, glows] of [['Every film card glows under the mouse, one 
 /* a spotlight: the card stays lit, the rest of what is on screen goes dark, and all of it comes back; the menu stays in front */
 for (const [path, which] of [['/land-of-hope', [0, 3, 6]], ['/the-chill-gallery', [0]]]) {
   if (notMine()) continue;
-  const { ctx, p } = await filmPage(path, { blocked: true, still: true }), name = `The page goes dark round the film being pointed at on ${path}`;
+  const { ctx, p } = await filmPage(path, { blocked: true, still: true, colours: true }), name = `The page goes dark round the film being pointed at on ${path}`;
   try {
     const ids = await filmCards(p), bad = [], seen = [];
     const light = async (card) => p.evaluate(async ([png, b]) => { // mean light of the card's words, and of everything further than 150 px from the card
@@ -669,8 +693,9 @@ if (!notMine()) { // cards sliding past under a mouse that rests: no light show,
     await filmCard(p, ids[0]).evaluate((e) => scrollTo({ top: scrollY + e.getBoundingClientRect().top - 760, behavior: 'instant' })); await p.waitForTimeout(700);
     const [past, judged] = await p.evaluate(() => new Promise((ok) => { let n = 0, judged = 0, last = performance.now(), calm = 0; const t0 = last, over = () => document.elementFromPoint(400, 500).closest('[data-lb-yt]');
       (function step() {
-        const now = performance.now(); if (now - last > 80) calm = now + 300; last = now; // a picture this late: the page cannot tell it from a visitor who stops, so what comes right after it does not count
-        if (now > calm) { judged++; if (document.querySelector('.hp-lit')) n++; }
+        const now = performance.now(), on = !!document.querySelector('.hp-lit');
+        if (now - last > 80 || (on && now < calm)) calm = now + 300; last = now; // a picture this late: the page cannot tell it from a visitor who stops, so what comes right after it does not count, nor a light that came on with it, until its card is gone
+        if (now > calm) { judged++; if (on) n++; }
         if ((now - t0 > 1300 && judged > 30 && over()) || now - t0 > 20000) return ok([n, judged]); scrollBy({ top: 14, behavior: 'instant' }); requestAnimationFrame(step);
       })(); }));
     const r = await until(() => lit(p), (l) => l.length === 1);
@@ -736,8 +761,6 @@ async function castPage(w, { path = '/land-of-hope', noGl, reduced, long, init }
   return { ctx, p, errs };
 }
 const castReady = (p) => p.waitForSelector('.cc.is-ready');
-/* what should happen has happened, and it is still so a moment later */
-const settles = async (look, ok) => { await until(look, ok); await new Promise((done) => setTimeout(done, 800)); return look(); };
 /* the one nearest the visitor, once its name is lit: who it is and where it stands */
 const castFront = async (p) => { await p.waitForFunction(() => [...document.querySelectorAll('.cc-hit span')].some((s) => +s.style.opacity > .8));
   return p.evaluate(() => { const b = [...document.querySelectorAll('.cc-hit')].filter((e) => e.style.visibility === 'visible').sort((a, c) => c.style.zIndex - a.style.zIndex)[0], r = b.getBoundingClientRect(); return { n: b.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); };
