@@ -484,8 +484,8 @@
       /* light: the far side sits in the dusk, and everyone steps back when one is chosen */
       var lit = mix(look === 'a' ? .34 : .6, 1, Math.pow(near, 1.15)) * (1 + s.h * .35); lit = mix(lit * mix(1, (look === 'b' ? .3 : .16) * (1 - near * near), K), 1.08 + s.loud * .22, k) * t0;
       (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.value = lit; });
-      /* only the chosen one stays in front of its place */
-      var fade = Math.max(k, 1 - Math.min(1, K * 1.5)); if (fade < .02) s.g.visible = false; else if (!s.z || !s.z.o.visible) s.g.visible = true;
+      /* only the chosen one stays in front of its place, and nobody is a black shape before their light comes up */
+      var fade = Math.max(k, 1 - Math.min(1, K * 1.5)) * Math.min(1, t0 * 1.2); if (fade < .02) s.g.visible = false; else if (!s.z || !s.z.o.visible) s.g.visible = true;
       (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.fade.value = fade; u.m.transparent = fade < .995; });
       if (s.f) {
         lit *= 1 - Math.min(1, K * 1.5); s.f.visible = y < 1 && lit > .03; s.f.position.set(x, -s.g.position.y, zz); s.f.rotation.set(-s.g.rotation.x, yaw, -s.g.rotation.z); s.f.scale.set(sz, -sz, sz);
