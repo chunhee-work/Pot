@@ -101,7 +101,7 @@
   function source(i, it) {
     var s = srcs[i]; if (s) return s;
     var vid = it.querySelector('video'), img = new Image();
-    s = srcs[i] = { it: it, vid: vid, img: img, ready: false, w: 16, h: 9, pos: pos(vid && vid.style.objectPosition), crop: it.querySelector('.ph-vis-tcg') ? 1.16 : 1, cropC: [.5, .55], white: !!it.querySelector('.ph-oeru-still'), cube: !!it.querySelector('.ph-oeru-still') && !!window.__oeruCube };
+    s = srcs[i] = { it: it, vid: vid, img: img, ready: false, w: 16, h: 9, pos: pos(vid && vid.style.objectPosition), crop: 1, cropC: [.5, .5], white: !!it.querySelector('.ph-oeru-still'), cube: !!it.querySelector('.ph-oeru-still') && !!window.__oeruCube };
     img.onload = function () { s.ready = true; s.w = img.naturalWidth; s.h = img.naturalHeight; s.dirty = true; };
     if (vid && vid.getAttribute('data-poster')) img.src = vid.getAttribute('data-poster');
     else if (it.querySelector('.ph-oeru-still')) img.src = it.querySelector('.ph-oeru-still').getAttribute('src');
@@ -116,7 +116,7 @@
   function upload(i, W, Hh, now) {
     var s = srcs[i], v = s.vid; gl.bindTexture(gl.TEXTURE_2D, tex[i]);
     if (s.cube) {
-      var dp = Math.min(devicePixelRatio || 1, 1.5); pm.x += (pm.tx - pm.x) * .06; pm.y += (pm.ty - pm.y) * .06; pm.kick *= .96;
+      var dp = Math.min(devicePixelRatio || 1, 1.5); pm.x += (pm.tx - pm.x) * .16; pm.y += (pm.ty - pm.y) * .16; pm.kick *= .96;
       var c = window.__oeruCube(Math.round(W * dp), Math.round(Hh * dp), now / 1000, pm.x, pm.y, pm.kick);
       if (c) { s.w = c.width; s.h = c.height; s.pos = [.5, .5]; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); return; }
       s.cube = false; s.dirty = true;

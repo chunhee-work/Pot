@@ -93,8 +93,6 @@ html[data-pc="c"] .ph-steps{display:flex;flex-direction:column;gap:8px;position:
   html[data-pc="c"] .ph-track{height:calc(100vh + 1800px)}
 }
 @media (prefers-reduced-motion:reduce){.ph-run{animation:none;width:100%;opacity:.5}.ph-it,.ph-it .ph-body>*{transition:none!important}}
-/* the pack film carries the game's own top bar and sound button: crop them out */
-.ph-vis-tcg video{transform:scale(1.16);transform-origin:50% 45%}
 html[data-pc="b"] .ph-stage{height:calc(100vh - 150px);height:calc(100svh - 150px);min-height:560px;max-height:62vw}
 html[data-pc="b"] .ph-tabs{margin-top:0;padding-top:18px}
 @media (max-width:767px){html[data-pc="b"] .ph-stage{height:auto;min-height:0;max-height:none;aspect-ratio:auto}html[data-pc="b"] .ph-stage{height:640px}}

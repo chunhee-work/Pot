@@ -145,7 +145,8 @@
     }
     function feed() { var q = queue.shift(); if (!q) return; var t = tx(0); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); if (gl.UNPACK_COLORSPACE_CONVERSION_WEBGL) gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, q[2]); q[0].t[q[1]] = t; if (q[0].t.a && q[0].t.m && !q[0].on) { q[0].on = true; q[0].born = performance.now(); } }
 
-    /* the hand: pointer, finger, or a slow light of its own when nobody touches anything */
+    /* Chun Hee 2026-12-23: the light must answer the mouse at once, so it is full within two frames and the camera follows in under a tenth of a second.
+       the hand: pointer, finger, or a slow light of its own when nobody touches anything */
     var hand = { x: .5, y: .5, px: .5, py: .5, sx: .5, sy: .5, t: -1e9, v: 0, vx: 0, vy: 0, lens: 0 }, cam = [0, 0], pan = [0, 0], drag = null, live = false, wave = null, box = null, tilt = null;
     function put(x, y) { if (!box) return; hand.x = (x - box.left) / box.width; hand.y = 1 - (y - box.top) / box.height; hand.t = performance.now(); }
     addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch') put(e.clientX, e.clientY); }, { passive: true });
@@ -165,19 +166,19 @@
     /* o: a, b which projects; mix 0..1 how far a has become b; qa, qb how far through each world; cards [x,y,w,h,shade] in px; W, H, dpr, rect */
     function draw(o) {
       var now = o.now, dt = Math.min(60, now - last); if (last === 0 || now - last > 400) { dt = 16; hand.px = hand.x; hand.py = hand.y; } last = now; box = o.rect; live = o.live; feed();
-      var wa = W4[o.a], wb = W4[o.b]; want(o.a); want(o.b); var asp = o.W / o.H, k = 1 - Math.exp(-dt / 110), T = now / 1000;
+      var wa = W4[o.a], wb = W4[o.b]; want(o.a); want(o.b); var asp = o.W / o.H, k = 1 - Math.exp(-dt / 40), T = now / 1000;
       W4.forEach(function (w) { w.seen = w === wa || w === wb; });
       /* nobody there: a light wanders by itself, so the second state shows on phones too */
       var idle = now - hand.t > 1600; if (idle) { var g = T * .55; hand.x = lerp(hand.x, .5 + .36 * Math.sin(g * 1.3) * Math.cos(g * .37), .035 * dt / 16); hand.y = lerp(hand.y, .5 + .33 * Math.sin(g * .9 + 1.2), .035 * dt / 16); }
       hand.sx += (hand.x - hand.sx) * k; hand.sy += (hand.y - hand.sy) * k;
-      var vx = (hand.x - hand.px) / dt * 16, vy = (hand.y - hand.py) / dt * 16, sp = Math.hypot(vx * asp, vy); hand.v = lerp(hand.v, Math.min(1, sp * 26), .16);
-      var tx0 = tilt && small ? tilt[0] : (hand.sx - .5) * 2, ty0 = tilt && small ? tilt[1] : (hand.sy - .5) * 2, kc = 1 - Math.exp(-dt / 220);
+      var vx = (hand.x - hand.px) / dt * 16, vy = (hand.y - hand.py) / dt * 16, sp = Math.hypot(vx * asp, vy); hand.v = lerp(hand.v, Math.min(1, sp * 26), .35);
+      var tx0 = tilt && small ? tilt[0] : (hand.sx - .5) * 2, ty0 = tilt && small ? tilt[1] : (hand.sy - .5) * 2, kc = 1 - Math.exp(-dt / 85);
       cam[0] += (-tx0 * .036 + Math.sin(T * .31) * .006 - cam[0]) * kc; cam[1] += (-ty0 * .03 + Math.sin(T * .23 + 1) * .005 - cam[1]) * kc;
       var pt = pan[2] === undefined ? (small ? Math.sin(T * .16) * .55 : tx0 * .35) : pan[2]; pan[0] += (pt - pan[0]) * kc; pan[1] += (ty0 * .3 - pan[1]) * kc;
       /* the painted light */
       full(prog.t); gl.bindFramebuffer(gl.FRAMEBUFFER, tr1.f); gl.viewport(0, 0, tr1.w, tr1.h); bind(0, tr0.t, prog.t, 'uT');
       gl.uniform4f(u(prog.t, 'uSeg'), hand.px, hand.py, hand.x, hand.y); gl.uniform2f(u(prog.t, 'uVel'), vx * 30, vy * 30); gl.uniform2f(u(prog.t, 'uPx'), 1.2 / tr1.w, 1.2 / tr1.h);
-      gl.uniform1f(u(prog.t, 'uAsp'), asp); gl.uniform1f(u(prog.t, 'uRad'), (small ? .085 : .115) * (idle ? 1.1 : 1) * (1 + .5 * hand.v)); gl.uniform1f(u(prog.t, 'uAmt'), Math.min(1, (idle ? .1 : .08 + hand.v * .6) * dt / 16)); gl.uniform1f(u(prog.t, 'uKeep'), Math.exp(-dt / 1500)); gl.uniform1f(u(prog.t, 'uSub'), .0022 * dt / 16);
+      gl.uniform1f(u(prog.t, 'uAsp'), asp); gl.uniform1f(u(prog.t, 'uRad'), (small ? .085 : .115) * (idle ? 1.1 : 1) * (1 + .5 * hand.v)); gl.uniform1f(u(prog.t, 'uAmt'), Math.min(1, (idle ? .1 : .42 + hand.v * .6) * dt / 16)); gl.uniform1f(u(prog.t, 'uKeep'), Math.exp(-dt / (idle ? 1500 : 950))); gl.uniform1f(u(prog.t, 'uSub'), .0022 * dt / 16);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); var sw = tr0; tr0 = tr1; tr1 = sw; hand.px = hand.x; hand.py = hand.y;
       var wr = 0; if (wave) { wr = (now - wave.t) / 1500; if (wr >= 1) { land(); wr = 0; } else wr = (wr * wr * .55 + wr * .45) * (1.5 + asp * .62 + .35) - .02; }
       hand.lens += ((small ? .13 : .2) * (1 + .25 * hand.v) - hand.lens) * k;
