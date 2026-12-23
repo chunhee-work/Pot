@@ -99,7 +99,7 @@ export async function stand(n, gh, wait, here = false) {
     note = ' Tests ran on another machine, not on GitHub.'
   }
   say(note ? 'The tests were green on this machine, and it has everything that is live.' : 'site-tests is green, and it has everything that is live.',
-    'NEXT: look at the preview yourself, then ask Chun Hee with a decision card. After their yes, run this once more, merge with the line below, and run this again:',
+    'NEXT: look at the preview yourself, and ask Chun Hee with a decision card unless they already said yes to this. With their yes: run this once more, merge with the line below, run this again:',
     `  ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message="Approved by Chun Hee: <when>.${note}"`)
   return end(true)
 }
