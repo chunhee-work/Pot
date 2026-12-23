@@ -11,6 +11,8 @@
   if (window.__cast) return; window.__cast = 1; // the page runtime runs this file twice: one copy is enough
   var root = document.documentElement, look = root.getAttribute('data-castv');
   if (!look || look === '0') return;
+  /* ?glow=a light along the outline and one line of light they stand on (default), b a stage spotlight, c the line and a ring behind the chosen one */
+  var glow = { b: 1, c: 3 }[(/[?&]glow=([abc])/.exec(location.search) || [])[1]] || 2, WARM = '#ffeedb';
   /* other parts of the page ask for the same 3D file: when their request failed, its tag must not be waited for */
   addEventListener('error', function (e) { var t = e.target; if (t && t.matches && t.matches('script[data-gacha3]')) t.remove(); }, true);
   var BUNDLE = 'assets/gameui/three-ec08179080.js';
@@ -21,51 +23,51 @@
   /* s voice file, n name, r who they are, c the colour of their artwork, m model,
      l the line they say, t when each word starts (s), e loudness every 50 ms (0-z) */
   var CAST = [
-    { s: 'zeyo', n: 'Zeyo', r: 'Origami master', c: '#e9b26a', m: 'fot',
+    { s: 'zeyo', n: 'Zeyo', r: 'Origami master', c: '#e9b26a', m: 'fot', p: ['58a9efe61e', 'p-05fe7e8120'],
       l: "Watch closely. One fold, and the paper becomes whatever I tell it to be. A dragon? A crane? Try to keep up.",
       t: [0.0,0.54,1.74,2.08,2.92,3.02,3.16,3.5,4.02,4.76,5.14,5.36,5.54,5.64,7.2,7.28,8.42,8.46,9.68,9.86,10.0,10.2],
       e: '00027homlc6898xzzn33aja42000000000016bnqtuk1qzzzp410000004figg4045ls2cue8m59doqprrc23000047ahslqr9wztkg22oopxg1g9cd4220000000000211ve0hg00133212pmacxxnilbwrk5000000009m3ec6rqkmptnj90000000000029bolnvb4nzk0vqmb40210' },
-    { s: 'fot', n: 'Fot', r: 'Ramen ninja', c: '#a678ff', m: 'fot',
+    { s: 'fot', n: 'Fot', r: 'Ramen ninja', c: '#a678ff', m: 'fot', p: ['0a08ef3ca8', 'p-e329f3cc00', '100%'],
       l: "Hot bowl coming through. Here, taste this. Go on, try it. It's my best one yet. I think you're really gonna like it.",
       t: [0.0,0.32,0.62,0.96,1.66,2.02,2.14,2.84,2.94,3.28,3.44,3.8,3.94,4.08,4.36,4.62,5.16,5.28,5.46,5.76,5.96,6.18,6.48],
       e: '004zsq20dqoged58zlcg71hvjled30008zuh6101npj00bo610000000ayqjffhe37yyn9d40000i62ahe40xji009miegjisc400004lb0hd82df86dzdae6ezde9gjnd1651000' },
-    { s: 'sket', n: 'Sket', r: 'Samurai cat', c: '#7fc4b6', m: 'fot',
+    { s: 'sket', n: 'Sket', r: 'Samurai cat', c: '#7fc4b6', m: 'fot', p: ['9147d6e71d', 'p-fb1e679b34'],
       l: "A blade is patience. Strike only when the moment is certain.",
       t: [0.0,0.26,0.62,0.92,2.74,2.8,3.2,3.5,3.66,3.94,4.26],
       e: '002dcamyzwphb5496112bjga8753100012100000000000000153ozyue6yzxwtuwvljsnmjkmqroiedb2595124iog455542' },
-    { s: 'ccats', n: 'Ccats', r: 'Café keeper', c: '#e0924e', m: 'fot',
+    { s: 'ccats', n: 'Ccats', r: 'Café keeper', c: '#e0924e', m: 'fot', p: ['5566bd8a08', 'p-3871991200'],
       l: "Pull up a stool, friend. First cup's always on the house here.",
       t: [0.0,0.28,0.4,0.54,0.82,1.92,2.08,2.5,2.76,3.02,3.14,3.42],
       e: '0007tzz6gojc4otmd8322dhhgie20000000002yzi36kys29gosuopqsbkqnonoqrpg8587nf964' },
-    { s: 'ketdonut', n: 'Ketdonut', r: 'Donut baker', c: '#ff86b4', m: 'fot',
+    { s: 'ketdonut', n: 'Ketdonut', r: 'Donut baker', c: '#ff86b4', m: 'fot', p: ['0b2096b27d', 'p-b5123dd28a'],
       l: "Fresh, warm, and just a little bit magic. Quick, before they vanish!",
       t: [0.84,1.9,2.76,2.84,3.02,3.22,3.54,3.8,5.06,5.68,5.98,6.22],
       e: '000011fn1bb15000100000000ozzz31111035dhelrmla300000027882ch302b9763chnqn1gng109myum804100000000000000018rl201100001811rvvcmp3pwzzfm81222100000' },
-    { s: 'gst', n: 'GST', r: 'Street electrician', c: '#4aa3ff', m: 'fot',
+    { s: 'gst', n: 'GST', r: 'Street electrician', c: '#4aa3ff', m: 'fot', p: ['a6df0eb90c', 'p-62dcf0c9c1'],
       l: "Heh, stand back and watch this. One touch from me and the whole street lights up. Yeah, I'm kind of a big deal around here.",
       t: [0.0,0.6,0.94,1.24,1.44,1.68,2.6,2.86,3.08,3.34,3.58,3.78,3.92,4.18,4.62,4.92,5.86,6.66,7.04,7.24,7.38,7.48,7.66,7.9,8.18],
       e: '01gmb60002330005pmih9xllh2defmqtj7209knh5300000000007tzui81qxr252rhizztrbiniid8pwzzzl1125itm54jtmf102lle900000000000000002ipke833100006cmune25ummkfb83nn726smjcabca74256531' },
-    { s: 'hearta', n: 'Hearta', r: 'Guardian healer', c: '#d884ff', m: 'fot',
+    { s: 'hearta', n: 'Hearta', r: 'Guardian healer', c: '#d884ff', m: 'fot', p: ['f50a477ac9', 'p-26afbb3e8a'],
       l: "There, there. You're safe now. Rest, little one.",
       t: [0.0,0.78,1.92,2.22,2.46,4.44,4.9,4.96],
       e: '008muxzz3fhfe9763100000000000000000000007zqg202bda443prlihc931000000000000000000000004nvyzuka41436o7eeec99a734' },
-    { s: 'ecox', n: 'Ecox', r: 'Field medic', c: '#3fe0c2', m: 'fot',
+    { s: 'ecox', n: 'Ecox', r: 'Field medic', c: '#3fe0c2', m: 'fot', p: ['6e67eec499', 'p-ffc71211c5'],
       l: "It's okay, hold still for me. You're doing great. Almost done now. All better in three, two, one.",
       t: [0.0,0.36,0.88,1.06,1.38,1.6,2.5,2.62,2.86,4.02,4.26,4.6,5.9,6.3,6.6,7.04,8.24,10.14],
       e: '001g202ia51donoj346zr10005qs80droeba82000000000001yo24qzzzq2ggc62011100000000004pszzn5000eruzmb99756310000000000000000000dsvxta0tmqiwsqh0fffe20039fgfhom500000000000000000000123ovleabhd1000000000000000000000000kyzoeb84221100000000000000' },
-    { s: 'froak', n: 'Froak', r: 'River sage', c: '#86c48a', m: 'fot',
+    { s: 'froak', n: 'Froak', r: 'River sage', c: '#86c48a', m: 'fot', p: ['dec7569cee', 'p-d0e48f6473'],
       l: "Patience, young one. Do not force the river. Even an old frog learns to flow with it.",
       t: [0.0,1.34,1.36,2.62,2.7,2.98,3.54,3.86,5.4,5.54,5.8,6.22,6.7,7.18,7.54,7.84,8.14],
       e: '000022ozzka9a58543122227bbb4223454212100000000000007lzzzul703232btj7323b611db598225663100000093000011111002bjd5dfhgf78isuzyk733bxomjb8631599ab8887916f3217caa7737939f700' },
-    { s: 'lychee', n: 'Lychee', r: 'Orchard keeper', c: '#ff5a52', m: 'fot',
+    { s: 'lychee', n: 'Lychee', r: 'Orchard keeper', c: '#ff5a52', m: 'fot', p: ['44db27b9ae', 'p-7fa90a153c'],
       l: "Give it sun and time, and even the smallest seed turns red and sweet.",
       t: [0.0,0.28,0.4,0.76,1.06,1.9,2.04,2.34,2.56,3.08,3.74,4.22,4.64,5.14],
       e: '001uzkzd102monotrb3rpg24aeaacffc110005gi60enrpzzun6002rpiigghd1001000687698540022bknm5aaeecb98540000cmj1006b4000000' },
-    { s: 'wick', n: 'Wick', r: 'Young inventor', c: '#ffb250', m: 'fot',
+    { s: 'wick', n: 'Wick', r: 'Young inventor', c: '#ffb250', m: 'fot', p: ['75e94b28a5', 'p-883545c5b7'],
       l: "I built it myself, out of the broken pieces nobody wanted. Do you really think it'll fly?",
       t: [0.0,0.2,1.56,1.76,3.3,3.46,3.56,3.66,4.0,4.5,4.82,6.64,6.76,7.02,8.46,8.88,9.12],
       e: 'zzn60000000000000000000005h96zv71pp0eji601hhfa500000000000000000005xzy6lm1izzl0erl322ic05oc1inpbphmcbjjga14411000000000000000000000008iixnc3000000000000000000007dpk86egpdmka00imcdmgb1009cb9779500' },
-    { s: 'keeper', n: 'Old Keeper', r: 'Keeper of the town', c: '#f2c57c', m: 'fot',
+    { s: 'keeper', n: 'Old Keeper', r: 'Keeper of the town', c: '#f2c57c', m: 'fot', p: ['174f2f86c6', 'p-225248fba1'],
       l: "Rest now, travelers. This town remembers every name that ever mattered.",
       t: [0.0,0.44,1.28,2.52,2.78,3.24,3.96,4.58,5.06,5.58,6.08],
       e: '00edkwzw11014zzzytqlg246qpke4caa97773000000000009hamyh100003jqrrplifjihmronemnmla0400aqm9eurnjnsmifdaba92002cgd51002psf39a9beeca465330' }
@@ -129,13 +131,14 @@
   function make() {
     box = el('div', 'cc'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'The cast, standing in a circle');
     if (look === 'c') { var bg = el('img', 'cc-sky'); bg.alt = ''; bg.loading = 'lazy'; bg.src = 'assets/voices-bg-b4ae426957.webp'; box.appendChild(bg); }
+    env = el('div', 'cc-env'); env.setAttribute('aria-hidden', 'true'); box.appendChild(env);
     cv = el('canvas', 'cc-cv'); cv.setAttribute('aria-hidden', 'true'); box.appendChild(cv);
     hits = el('div', 'cc-hits'); box.appendChild(hits);
     CAST.forEach(function (o, i) {
       var b = el('button', 'cc-hit'); b.type = 'button'; b.setAttribute('aria-label', o.n + ', ' + o.r.toLowerCase() + '. Play voice');
       b.appendChild(el('span', '', o.n)); b.style.setProperty('--c', o.c);
       b.addEventListener('click', function () { if (!moved) pick(i, true); });
-      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = i; kick(); } });
+      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = i; setTimeout(function () { if (over === i && ready) place(i); }, 120); kick(); } });
       b.addEventListener('pointerleave', function () { if (over === i) { over = -1; kick(); } });
       b.addEventListener('focus', function () { if (b.matches(':focus-visible')) { keyed = i; kick(); } });
       b.addEventListener('blur', function () { if (keyed === i) { keyed = -1; kick(); } });
@@ -174,8 +177,30 @@
     box.classList.add('is-in'); card.inert = false; hits.inert = true;
     /* restart the text entrance */
     card.classList.remove('go'); void card.offsetWidth; card.classList.add('go');
-    say(i); finer(); kick();
+    say(i); finer(); go(i); kick();
     if (byHit) focusOn(ui.play, 0);
+  }
+  /* the place each one lives in: fetched when the mouse is on them or they are chosen, shown once it can be drawn whole */
+  var env = null, places = {}, onTop = 0;
+  function place(i) {
+    var up = C === L.p ? 1 : 0, o = CAST[i], id = o.s + up, e = places[id];
+    if (!e) {
+      e = places[id] = el('img'); e.k = id; e.alt = ''; e.decoding = 'async'; if (!up && o.p[2]) e.style.objectPosition = o.p[2] + ' 70%';
+      e.ok = new Promise(function (ok, no) { e.onload = ok; e.onerror = function () { delete places[id]; e.remove(); no(); }; });
+      e.src = 'assets/cast/env-' + o.s + '-' + o.p[up] + '.webp';
+      e.ok = e.ok.then(function () { return e.decode ? e.decode().catch(function () {}) : 0; }); e.ok.catch(function () {});
+    }
+    return e;
+  }
+  function go(i) {
+    var e = place(i); show(null);
+    e.ok.then(function () { if (sel !== i || dead) return; if (e.k !== CAST[i].s + (C === L.p ? 1 : 0)) return go(i); show(e); if (!(navigator.connection || {}).saveData) { place((i + 1) % N); place((i + N - 1) % N); } }, function () {});
+  }
+  function show(e) {
+    [].forEach.call(env.children, function (q) { if (q !== e) q.classList.remove('on'); });
+    if (!e) return; if (e.style.zIndex !== '' + onTop) e.style.zIndex = ++onTop;   // the newest lies on top; one that is still here stays in the page, or its fade would start over
+    if (e.parentNode !== env) { env.appendChild(e); void e.offsetWidth; } e.classList.add('on');
+    [].filter.call(env.children, function (q) { return +q.style.zIndex < onTop - 1; }).forEach(function (q) { q.remove(); if (places[q.k] === q) delete places[q.k]; });
   }
   /* the control may still be hidden for a few frames; stop trying once the visitor is somewhere else */
   function focusOn(e, n) {
@@ -185,7 +210,7 @@
   }
   function back(refocus) {
     if (sel < 0) return;
-    var i = sel; sel = -1; hush();
+    var i = sel; sel = -1; hush(); show(null);
     box.classList.remove('is-in'); card.inert = true; hits.inert = false; kick();
     if (refocus && card.contains(document.activeElement) || refocus && document.activeElement === document.body) focusOn(CAST[i].b, 0);
   }
@@ -241,7 +266,7 @@
   }
 
   /* ---------- 3D ---------- */
-  var ready = false, fine = {}, ld, T, G, r, sc, cam, S = [], title = null, seen = false, raf = 0, last = 0, clock = 0, camK = 0, camV = 0, born = 0, told = false, pose = null, ticks = 0;
+  var ready = false, fine = {}, ld, T, G, r, sc, cam, S = [], title = null, floor = null, seen = false, raf = 0, last = 0, clock = 0, camK = 0, camV = 0, born = 0, told = false, pose = null, ticks = 0;
   function bundle(again) {
     var go = function () { if (dead || r) return; try { build(window.__GACHA3__); } catch (e) { give(e); } };
     if (window.__GACHA3__) return go();
@@ -249,10 +274,44 @@
     if (!s) { s = el('script'); s.src = BUNDLE; s.setAttribute('data-gacha3', ''); document.head.appendChild(s); }
     s.addEventListener('load', go); s.addEventListener('error', function () { s.remove(); if (again) give('three did not load'); else bundle(1); });   // one more try
   }
-  function dot(stops) {
-    var c = document.createElement('canvas'); c.width = c.height = 256; var g = c.getContext('2d'), d = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    stops.forEach(function (s) { d.addColorStop(s[0], 'rgba(255,255,255,' + s[1] + ')'); }); g.fillStyle = d; g.fillRect(0, 0, 256, 256);
-    return new T.CanvasTexture(c);
+  /* light only adds, so the page behind the picture is never covered by it; a is shade, which only takes away. A little grain keeps both from banding */
+  function light(uni, frag) {
+    return new T.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, toneMapped: false, side: T.DoubleSide,
+      blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+      vertexShader: 'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'varying vec2 vP;uniform float uA;' + frag[0] + 'void main(){vec3 c=vec3(0.);float a=0.;' + frag[1] +
+        'c*=uA;c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/200.*step(.002,max(c.r,max(c.g,c.b)));gl_FragColor=vec4(max(c,0.),a*uA);}' });
+  }
+  /* the floor: one sheet that knows where everybody stands. uP x, z, size, strength; uC the colour there */
+  function lightFloor() {
+    var P = [], K = []; for (var i = 0; i < N; i++) { P.push(new T.Vector4()); K.push(new T.Vector3()); }
+    var body = [
+      /* a round pool with a soft edge, brightest in the middle */
+      'c+=uC[i]*uP[i].w*(smoothstep(1.,.35,d)*.3+exp(-d*d*5.)*.9)*(1.-.8*foot);',
+      /* a small sheen close to the feet, which cover the line */
+      'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*5.)*(1.-.7*foot);',
+      /* the line lights up round whoever is pointed at */
+      'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*3.);'][glow - 1];
+    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 }, uL: { value: 1 } }, [
+      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS,uL;uniform vec3 uW;',
+      'vec2 q=vec2(vP.x,-vP.y);float sh=1.;for(int i=0;i<' + N + ';i++){float r=length(q-uP[i].xy),d=r/uP[i].z,foot=exp(-r*r*26.);' + body + '}' +
+      (glow > 1 ? 'float e=length(vec2(q.x,q.y/uE))-uR,l=abs(e),fr=mix(.12,1.,smoothstep(-1.,1.,q.y/(uR*uE)));float sw=smoothstep(uS+.05,uS-.05,abs(atan(q.x,-q.y))/3.14159);c+=uW*uL*sh*sw*fr*(exp(-l*l*2600.)*1.1+exp(-l*22.)*.3+exp(-l*4.5)*.1);' : '')]));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = .003; floor.renderOrder = -2; sc.add(floor);
+  }
+  /* the light round the chosen one: a sheet behind it, 1 unit = its height, 0 at its middle. uV how loud it speaks, uB how wide there is room */
+  function aura(col) {
+    /* where the feet would touch the ground */
+    var ground = 'vec2 gd=vec2(vP.x/.36,(vP.y+.55)/.055);a=.62*exp(-dot(gd,gd)*1.6);';
+    var q = new T.Mesh(aura.g || (aura.g = new T.PlaneGeometry(4, 3)), light({ uA: { value: 0 }, uV: { value: 0 }, uB: { value: 1 }, uH: { value: 1 }, uC: { value: col }, uW: { value: new T.Color(WARM) } }, ['uniform float uV,uB,uH;uniform vec3 uC,uW;', [
+      /* a beam from above that ends in a pool under the feet */
+      'float t=clamp((vP.y+.56)/1.75,0.,1.),w=mix(.5,.13,t),b=smoothstep(w,w*.35,abs(vP.x))*smoothstep(-.6,-.35,vP.y)*mix(.1,.36,t*t)*smoothstep(1.5,.9,vP.y)*smoothstep(1.,.86,gl_FragCoord.y/uH);vec2 f=vec2(vP.x/.62,(vP.y+.57)/.1);float d=length(f);' +
+      'c=uW*(b*(.75+uV*.5)+(smoothstep(1.,.45,d)*.22+exp(-d*d*3.)*.3)*(.8+uV*.5));',
+      /* light close behind the body, gone a hand's width away, and a sheen under the feet */
+      'float d=length(vec2(vP.x/.42,(vP.y-.06)/.56)),f=length(vec2(vP.x/.4,(vP.y+.57)/.05));c=uC*(exp(-d*d*2.6)*(.34+uV*.4)+exp(-f*f*2.5)*(.3+uV*.3));',
+      /* a thin ring behind it that breathes with the voice, and a flat one under the feet */
+      'float R=uB*(1.+uV*.035),e=abs(length(vP-vec2(0.,.05))-R),f=(length(vec2(vP.x/.42,(vP.y+.575)/.062))-1.)*.42;float g=abs(f)*mix(.3,1.,abs(vP.x)/.42);' +
+      'c=mix(uW,uC,.45)*((exp(-e*e*24000.)*1.1+exp(-e*30.)*(.34+uV*.5)+exp(-e*7.)*(.1+uV*.16))*smoothstep(-.42,.5,vP.y+vP.x*.35)+exp(-g*70.)*.5+exp(-g*14.)*.14);'][glow - 1] + ground]));
+    q.renderOrder = -1; q.visible = false; sc.add(q); return q;
   }
   function build(g3) {
     G = g3; T = G.THREE;
@@ -285,11 +344,14 @@
   /* one dimmer per character, on the finished colour, so that skin, cloth and metal go dark together;
      the copy in the floor also fades with depth */
   function dimmer(m, mir) {
-    var u = { value: 1 };
+    var u = { value: 1, rim: { value: new T.Vector3() }, fade: { value: 1 }, m: m }; m.forceSinglePass = true;
+    /* a reflection only adds light: where it is dark the floor stays as it is, instead of turning into a hole */
+    if (mir) { m.transparent = true; m.blending = T.CustomBlending; m.blendEquation = T.MaxEquation; m.blendEquationAlpha = T.AddEquation; m.blendSrc = m.blendDst = T.OneFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; }
     m.onBeforeCompile = function (s) {
-      s.uniforms.uLit = u;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;' + (mir ? 'varying float vFl;' : ''))
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb*=uLit' + (mir ? '*.34*pow(clamp(1.+vFl*1.15,0.,1.),1.6)' : '') + ';');
+      s.uniforms.uLit = u; s.uniforms.uRim = u.rim; s.uniforms.uFade = u.fade;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit,uFade;uniform vec3 uRim;' + (mir ? 'varying float vFl;' : ''))
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (mir ? 'gl_FragColor.rgb*=uLit*.5*pow(clamp(1.+vFl*1.5,0.,1.),2.2);'
+          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));if(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*mix(.3,1.,smoothstep(-.5,.8,rn.y));gl_FragColor.a=uFade;'));
       if (mir) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFl;').replace('#include <project_vertex>', '#include <project_vertex>\nvFl=(modelMatrix*vec4(transformed,1.)).y;');
     };
     m.customProgramCacheKey = function () { return mir ? 'cc-floor' : 'cc-lit'; };
@@ -319,14 +381,13 @@
   }
   function stage(got) {
     if (dead) return;
-    var halo = dot([[0, .9], [.18, .55], [.45, .16], [1, 0]]), plane = new T.PlaneGeometry(1, 1), mirror = look !== 'c' && innerWidth >= 760;
+    var mirror = look !== 'c' && innerWidth >= 760;
+    if (!L.fly) lightFloor();
     CAST.forEach(function (o, i) {
       var a = copy(got[o.m]), s = { o: o, i: i, g: a.o, m: a.m, k: 0, v: 0, lit: 1, h: 0 };
       sc.add(a.o);
       if (mirror) { var b = copy(got[o.m], true); s.f = b.o; s.fm = b.m; sc.add(b.o); }
-      function glow() { var q = new T.Mesh(plane, new T.MeshBasicMaterial({ map: halo, color: o.c, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 })); sc.add(q); return q; }
-      s.p = glow(); s.p.rotation.x = -Math.PI / 2; s.p.renderOrder = -2;       // pool of light at the feet
-      s.b = glow(); s.b.renderOrder = -1;                                       // light behind the chosen one
+      s.c = new T.Color(o.c); s.b = aura(s.c);
       S.push(s);
     });
     function go() { if (dead || ready) return; if (look !== 'c') words3d(); ready = true; if (seen) born = 1; begin(); }
@@ -397,6 +458,7 @@
     if (sel >= 0 && voice && !voice.paused) { var ct = voice.currentTime, e = CAST[sel].e; loud = parseInt(e.charAt(Math.floor(ct * 20)) || '0', 36) / 35 || 0; }
     /* with less motion there is no loop to finish a fade: everything takes its place in one frame */
     var soft = reduce ? 1 : 1 - Math.exp(-dt * 9), W2 = box.clientWidth, H2 = box.clientHeight, th = Math.tan(cam.fov * Math.PI / 360);
+    if (floor) { var fu = floor.material.uniforms; fu.uA.value = 1; fu.uL.value = 1 - K; fu.uR.value = C.R; fu.uE.value = C.E || 1; fu.uS.value = (reduce ? 1.1 : Math.max(0, Math.min(1.1, (born - 1.1) / 1.5))) ; floor.position.z = -L.away * K; }
     S.forEach(function (s) {
       var a = spin + s.i * STEP, me = s.i === sel; a = Math.atan2(Math.sin(a), Math.cos(a));
       ease(s, 'k', 'v', me ? 1 : 0, 4.2, dt); s.h += ((sel < 0 && (over === s.i || keyed === s.i) ? 1 : 0) - s.h) * soft;
@@ -424,15 +486,26 @@
       /* light: the far side sits in the dusk, and everyone steps back when one is chosen */
       var lit = mix(look === 'a' ? .34 : .6, 1, Math.pow(near, 1.15)) * (1 + s.h * .35); lit = mix(lit * mix(1, (look === 'b' ? .3 : .16) * (1 - near * near), K), 1.08 + s.loud * .22, k) * t0;
       (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.value = lit; });
+      /* only the chosen one stays in front of its place, and nobody is a black shape before their light comes up */
+      var fade = Math.max(k, 1 - Math.min(1, K * 1.5)) * Math.min(1, t0 * 1.2); if (fade < .02) s.g.visible = false; else if (!s.z || !s.z.o.visible) s.g.visible = true;
+      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.fade.value = fade; u.m.transparent = fade < .995; });
       if (s.f) {
-        s.f.visible = y < 1 && lit > .03; s.f.position.set(x, -s.g.position.y, zz); s.f.rotation.set(-s.g.rotation.x, yaw, -s.g.rotation.z); s.f.scale.set(sz, -sz, sz);
+        lit *= 1 - Math.min(1, K * 1.5); s.f.visible = y < 1 && lit > .03; s.f.position.set(x, -s.g.position.y, zz); s.f.rotation.set(-s.g.rotation.x, yaw, -s.g.rotation.z); s.f.scale.set(sz, -sz, sz);
         s.fm.forEach(function (u) { u.value = lit; });
       }
-      var fl = Math.max(0, 1 - y / 1.4);
-      s.p.visible = !L.fly || k > .01; s.p.position.set(x, .004, zz); s.p.scale.setScalar(sz * (1.25 + s.h * .3 + k * .8));
-      s.p.material.opacity = (L.fly ? 0 : mix((.16 + near * .16 + s.h * .4) * mix(1, .25, K), .42 + s.loud * .4, k)) * fl * t0;
-      s.b.visible = k > .01 || s.h > .01 && L.fly; if (s.b.visible) {
-        s.b.position.set(x, y + sz * .55, zz).addScaledVector(Fw, sz * .5); s.b.quaternion.copy(cam.quaternion); s.b.scale.setScalar(sz * (2.1 + s.loud * .35)); s.b.material.opacity = Math.max(k * (.2 + s.loud * .24), L.fly ? s.h * .2 : 0);
+      /* the floor under them, the edge of light along them, and the light round the chosen one */
+      if (floor) {
+        var fp = floor.material.uniforms.uP.value[s.i], fc = floor.material.uniforms.uC.value[s.i], away = Math.max(0, 1 - y / 1.2) * (1 - k) * mix(1, .12, K) * t0;
+        fp.set(x, zz + L.away * K, [.8, .5, .7][glow - 1] * sz * (1 + s.h * .15), [Math.pow(near, 2.4) * .34 + s.h * .3, .1 + near * .16 + s.h * .3, s.h * .4][glow - 1] * away);
+        fc.set.apply(fc, glow === 1 ? floor.material.uniforms.uW.value.toArray() : s.c.toArray());
+      }
+      var rim = [.16 + s.h * .3 + k * .5, .5 + near * .5 + s.h * .8 + k * .9 + s.loud * .8, .14 + s.h * .4 + k * .5 + s.loud * .3][glow - 1] * mix(1, .1, K * (1 - k)) * t0;
+      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { if (glow === 2) u.rim.value.set(s.c.r, s.c.g, s.c.b); else u.rim.value.setFromColor(s.w || (s.w = new T.Color(WARM))); u.rim.value.multiplyScalar(rim); });
+      s.b.visible = k > .01 || !!L.fly && s.h > .01; if (s.b.visible) {
+        var bu = s.b.material.uniforms; bu.uA.value = Math.max(k * k, L.fly ? s.h * .5 : 0); bu.uV.value = s.loud; bu.uH.value = cv.height;
+        tmp.set(x, y + sz * .5, zz).addScaledVector(Fw, sz * .45); s.b.position.copy(tmp); s.b.quaternion.copy(cam.quaternion); s.b.scale.setScalar(sz);
+        /* room to the nearest edge of the screen, so the ring is never cut */
+        var bd = tmp.sub(cam.position).dot(Fw), bw = bd * th * cam.aspect; bu.uB.value = Math.min(.58, (bw - Math.abs(tmp.dot(Rt))) / sz - .05);
       }
       /* the button over each one: its name, its click, its keyboard focus */
       A.set(x, 0, zz); tmp.set(x, y + sz / 2, zz).project(cam); var dep = tmp.z < 1 ? 1 : 0;
@@ -454,6 +527,7 @@
         return g[0] + w > h[2] && g[0] - w < h[3] && g[1] + 7 > h[4] && g[1] - 7 < h[5] || Math.abs(g[0] - h[0]) < w + v + 4 && Math.abs(g[1] - h[1]) < 15; });
       if (g) { s.n = mix(s.n || 0, hid && s.h < .3 ? 0 : 1, soft); s.o.b.firstChild.style.opacity = (s.to * s.n).toFixed(2); }
     });
+    if (env.firstChild) env.style.transform = 'translate3d(' + (-px * 1.1 * sway).toFixed(3) + '%,' + (-py * .8 * sway).toFixed(3) + '%,0)';
     if (title) {
       var tall = C === L.p, tw = look === 'b' ? (tall ? 2.15 : 4.4) : (tall ? 3.3 : 4.3), t = title.userData.r;
       title.scale.setScalar(tw); title.material.opacity = Math.pow(1 - Math.min(1, K * 1.25), 2) * (look === 'b' ? .92 : 1); title.visible = title.material.opacity > .01;
