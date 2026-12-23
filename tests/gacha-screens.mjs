@@ -84,7 +84,7 @@ for (const w of [1440, 390]) jobs.push(async () => {
   await p.waitForSelector('.gs-card'); await p.waitForTimeout(500); await top(p, '.gs-chips'); await p.locator('.gs-chip').nth(3).click(); await p.waitForTimeout(500);
   const n = await p.evaluate(() => [...document.querySelectorAll('.gs-grid li')].filter((l) => !l.hidden).length);
   const bg = () => p.evaluate(() => getComputedStyle(document.querySelector('gacha-screens')).backgroundColor), b0 = await bg();
-  await p.locator('.gs-card:visible').first().hover(); log(b0 === await bg(), `Collection: the page keeps its colour under the mouse @${w}`); const y0 = await p.evaluate(() => scrollY); await p.locator('.gs-card:visible').first().click(); await p.waitForTimeout(700);
+  await p.locator('.gs-card:visible').first().hover(); log(b0 === await bg(), `Collection: the page keeps its colour under the mouse @${w}`); const y0 = await p.evaluate(() => scrollY); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(700);  /* the mouse is on it already; .click() would scroll the page itself */
   const o = await p.evaluate(() => { const d = document.querySelector('.gs-dlg'), r = d.getBoundingClientRect(); return { open: d.open, t: d.querySelector('.gs-cap').textContent, fits: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && (r.bottom <= innerHeight + 1) }; });
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   const c = await p.evaluate(() => !document.querySelector('.gs-dlg').open && document.activeElement.classList.contains('gs-card') && !document.body.style.overflow), y1 = await p.evaluate(() => scrollY);
@@ -239,6 +239,37 @@ for (const [w, h] of [[320, 568], [844, 390], [667, 375]]) jobs.push(async () =>
   const { ctx, p } = await open(w, h, ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); const bad = new Set();
   for (const k of [0, 4, 10, 12]) { await turnTo(p, k); await p.waitForTimeout(300); (await laps(p)).forEach((x) => bad.add(k + ': ' + x)); }
   log(!bad.size, `Wheel, edges: every word readable and inside the window @${w}x${h}`, [...bad].join('; ')); await ctx.close();
+});
+for (const [a, b] of [[[390, 844], [844, 390]], [[844, 390], [390, 844]]]) jobs.push(async () => {  /* edges: turning the phone while reading what comes after the wheel */
+  const { ctx, p } = await open(a[0], a[1], ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); const off = [];
+  for (const what of ['.gu-pair', '#films']) {
+    await p.setViewportSize({ width: a[0], height: a[1] }); await p.waitForTimeout(500);
+    await p.evaluate((s) => scrollTo({ top: scrollY + document.querySelector(s).getBoundingClientRect().top - 60, behavior: 'instant' }), what); await p.waitForTimeout(500);
+    await p.setViewportSize({ width: b[0], height: b[1] }); await p.waitForTimeout(700);
+    off.push(Math.round(await p.evaluate((s) => document.querySelector(s).getBoundingClientRect().top - 60, what)));
+  }
+  log(Math.abs(off[0]) < 120 && Math.abs(off[1]) < 320, `Wheel, edges: turning the phone further down keeps what you were reading @${a}`, off.join(', ') + 'px off'); await ctx.close();
+});
+for (const [w, h] of [[667, 375], [1440, 900]]) jobs.push(async () => {  /* edges: the keyboard */
+  const { ctx, p } = await open(w, h, ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 2);
+  await p.evaluate(() => document.querySelector('.gs-front').focus({ preventScroll: true })); const y0 = await p.evaluate(() => scrollY);
+  for (let i = 0; i < 16; i++) await p.keyboard.press('Tab'); await p.waitForTimeout(500);
+  log(await p.evaluate(() => scrollY) === y0 && await p.evaluate(() => !!document.activeElement.closest('.gs-windex')), `Wheel, edges: Tab through the list does not turn the wheel @${w}`);
+  await p.evaluate(() => document.querySelector('.gs-front').focus({ preventScroll: true })); await turnTo(p, 6); await p.waitForTimeout(200);
+  const o = await p.evaluate(() => ({ same: document.activeElement === document.querySelector('.gs-front'), reach: [...document.querySelectorAll('.gs-wc')].filter((c) => c.getAttribute('aria-hidden') !== 'true').length, empty: [...document.querySelectorAll('#gacha h2,#gacha h3')].filter((e) => e.getClientRects().length && !e.textContent.trim()).length }));
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400); const [cap, name] = await p.evaluate(() => [document.querySelector('.gs-dlg').open && document.querySelector('.gs-dlg .gs-cap').textContent, document.querySelector('.gs-wname').textContent]);
+  log(o.same && o.reach === 1 && !o.empty && cap === name, `Wheel, edges: the keyboard stays with the screen in front and opens that one @${w}`, `${JSON.stringify(o)}, ${cap} / ${name}`); await ctx.close();
+});
+/* the dust canvas is window sized and walks along with the window */
+jobs.push(async () => {
+  const { ctx, p } = await open(390, 844, ''); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(800); const bad = [];
+  const H = await p.evaluate(() => document.querySelector('canvas[data-gdust]').parentNode.offsetHeight);
+  for (const k of [0, .5, 1, .2, .8]) {
+    await p.evaluate((k) => { const s = document.querySelector('canvas[data-gdust]').parentNode; scrollTo({ top: scrollY + s.getBoundingClientRect().top + k * (s.offsetHeight - innerHeight), behavior: 'instant' }); }, k); await p.waitForTimeout(350);
+    const r = await p.evaluate(() => { const c = document.querySelector('canvas[data-gdust]'), b = c.getBoundingClientRect(), s = c.height / b.height, d = c.getContext('2d').getImageData(0, Math.max(0, Math.round(-b.top * s)), c.width, Math.round(innerHeight * s)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; return { covers: b.top <= 1 && b.bottom >= innerHeight - 1, tall: b.height, n }; });
+    if (!r.covers || r.tall > 2400 || r.n < 40) bad.push(k + ': ' + JSON.stringify(r));
+  }
+  log(H > 6000 && !bad.length, 'Wheel: the dust is painted only around the window and is there wherever you scroll', bad.join('; ')); await ctx.close();
 });
 /* a 120 Hz screen draws twice as often as a 60 Hz one; the wheel must not turn twice as fast on it */
 jobs.push(async () => {

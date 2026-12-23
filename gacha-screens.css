@@ -158,6 +158,8 @@ gacha-screens .gs-wsay .gs-count{margin:0}
 .gs-wsay .gs-note{margin-top:12px;max-width:34ch}
 .gs-windex{list-style:none;margin:0;padding:0;position:absolute;top:50%;right:4%;transform:translateY(-50%);text-align:right}
 gacha-screens .gs-windex button{padding:3px 0;font-size:clamp(12.5px,calc(var(--ch)*.042),16px);line-height:1.4;color:var(--soft);transition:color .2s}
+/* the page keeps 104px clear at the top when the keyboard moves to something; this list never scrolls, so it needs none */
+gacha-screens .gs-windex button{scroll-margin-top:-104px}
 gacha-screens .gs-windex button:hover{color:#f5f5f2}
 gacha-screens .gs-windex button[aria-current]{color:#f5f5f2;font-weight:600}
 .gs-wpin .gs-src{position:absolute;right:4%;bottom:4.5%;margin:0;max-width:30ch;text-align:right}
