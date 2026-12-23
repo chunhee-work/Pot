@@ -3,7 +3,9 @@
    click still opens the big player with sound (openLb in the page).
    Nothing is asked of YouTube until a card is pointed at. A finger never
    triggers it, nor does a visitor who asked for less motion, and a film that
-   cannot play simply leaves the still where it was. */
+   cannot play simply leaves the still where it was.
+   The card also gives off a soft light in the film's own colours: the still,
+   blurred, behind the card, with a little white so that dark ones show too. */
 (function () {
   if (window.__hp) return; window.__hp = 1; // the page runtime runs this file twice: one copy is enough
   var HOST = 'https://www.youtube-nocookie.com';
@@ -23,7 +25,11 @@
     /* while the film is on its way, a line runs round the play button */
     '[data-lb-yt]>span::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1.5px solid transparent;border-top-color:#f5f5f2;opacity:0;transition:opacity .2s}' +
     '.hp-wait>span::after{opacity:1;animation:hp-turn .8s linear infinite}' +
-    '@keyframes hp-turn{to{transform:rotate(1turn)}}';
+    '@keyframes hp-turn{to{transform:rotate(1turn)}}' +
+    ':has(>[data-lb-yt]){position:relative;isolation:isolate}' +
+    ':has(>[data-lb-yt])::before{content:"";position:absolute;z-index:-1;inset:7px 7px auto;aspect-ratio:16/9;border-radius:16px;pointer-events:none;' +
+    'background:linear-gradient(rgba(245,245,242,.15) 0 0),var(--hp-still) center/cover;filter:blur(28px) saturate(1.7) brightness(1.6);opacity:0;transition:opacity .4s cubic-bezier(.32,.72,0,1)}' +
+    '.hp-lit::before{opacity:.8;transition-duration:.6s}';
   document.head.appendChild(css);
 
   /* plain play and pause orders to our own player, so any origin may read them */
@@ -80,15 +86,20 @@
   });
 
   document.addEventListener('pointerover', function (e) {
-    if (e.pointerType !== 'mouse' || less.matches) return;
+    if (e.pointerType !== 'mouse') return;
     var card = e.target.closest && e.target.closest('[data-lb-yt]');
     if (!card || card === cur || card.contains(e.relatedTarget)) return;
+    card.parentNode.style.setProperty('--hp-still', 'url("' + new URL(card.getAttribute('data-lb'), document.baseURI) + '")');
+    card.parentNode.classList.add('hp-lit');
+    if (less.matches) return;
     stop();
     timer = setTimeout(start, REST, card);
   });
   document.addEventListener('pointerout', function (e) {
     var card = e.target.closest && e.target.closest('[data-lb-yt]');
-    if (card && !card.contains(e.relatedTarget)) stop();
+    if (!card || card.contains(e.relatedTarget)) return;
+    card.parentNode.classList.remove('hp-lit');
+    stop();
   });
   document.addEventListener('click', stop, true); // the big player takes over
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });

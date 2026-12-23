@@ -4,7 +4,7 @@
 //   5. footer/badge contrast, skyline behind contact, /about clear of nav, home has no script errors
 //   7. Projects heroes: four projects in order while scrolling, one at a time, bottom-right corner empty
 //   6. KL skyline never crosses the contact rows while scrolling (pixel check, home + /about, 5 widths)
-//   8. Film cards on /land-of-hope and /the-chill-gallery play in place while the mouse is over them (YouTube stubbed)
+//   8. Film cards on /land-of-hope and /the-chill-gallery play in place and glow while the mouse is over them (YouTube stubbed)
 //   1b. Home first screen: portrait visible, capsule nav hidden, role line not covered, at 390/768/1024/1440
 //   2. "Open the production line" on /land-of-hope goes to /process (fresh, and again after Back)
 //   3. /#films and /#gameui (old CV links) land on Land of Hope films / The Chill Gallery game UI,
@@ -412,6 +412,25 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     const back = await playing(p);
     log(on.seen.length === 1 && covered === 0 && back.seen.join() === id, 'A film that breaks down half way gives the still back, and plays next time', `film cover ${covered}, next time ${back.seen.join() || 'nothing'}`);
   } catch (e) { log(false, 'A film that breaks down half way', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+/* a soft light in the film's own colours round the card being pointed at, and round no other; less motion still gets it, a finger does not */
+const lit = (p) => p.evaluate(() => [...document.querySelectorAll('[data-lb-yt]')].filter((c) => {
+  const g = getComputedStyle(c.parentNode, '::before');
+  return g.content !== 'none' && +g.opacity > 0.3 && g.backgroundImage.includes(c.getAttribute('data-lb')) && /blur/.test(g.filter);
+}).map((c) => c.getAttribute('data-lb-yt')));
+for (const [name, opts, glows] of [['Every film card glows under the mouse, one at a time', {}, true], ['Film cards glow for a visitor who asked for less motion', { reduced: true }, true], ['A finger tap leaves no glow behind', { touch: true }, false]]) {
+  const { ctx, p } = await filmPage('/land-of-hope', { ...opts, blocked: true });
+  try {
+    const ids = await filmCards(p), bad = [];
+    for (const id of opts.reduced ? ids.slice(0, 1) : opts.touch ? ids.slice(0, 1) : ids) {
+      if (opts.touch) { const c = p.locator(`[data-lb-yt="${id}"]`); await c.scrollIntoViewIfNeeded(); await press(p, 390, c); } else await pointAt(p, id);
+      await p.waitForTimeout(900);
+      const r = await lit(p); if (r.join() !== (glows ? id : '')) bad.push(`${id}: ${r.join() || 'none'} lit`);
+    }
+    if (!opts.touch) { await p.mouse.move(4, 400); await p.waitForTimeout(900); const r = await lit(p); if (r.length) bad.push(`after leaving: ${r.join()} lit`); }
+    log(!bad.length, name, bad.join('; ') || 'as expected');
+  } catch (e) { log(false, name, e.message.split('\n')[0]); }
   await ctx.close();
 }
 for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who asked for less motion', { reduced: true }], ['A film YouTube cannot play', { blocked: true }]]) {
