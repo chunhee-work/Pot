@@ -7,7 +7,7 @@
    Same outside as project-worlds.js: window.__codeWorlds(gl) -> { draw, want, wave, rest, look }. Needs WebGL2; without it the painted worlds are used. */
 (function () {
   if (window.__code) return;
-  var ORDER = ['loh', 'tcg', 'oeru', 'apc'], make = {}, C = window.__code = { world: function (k, f) { make[k] = f; } };
+  var ORDER = ['loh', 'tcg', 'oeru', 'apc'], make = {}, C = window.__code = { world: function (k, f) { make[k] = f; }, all: function () { return ORDER.every(function (k) { return make[k] || k === 'apc' && window.__apcCar; }); } };
 
   /* ---------- small maths ---------- */
   var V = C.V = {
@@ -237,7 +237,7 @@
     function hit(x, y) { if (wave) land(); wave = { x: x, y: y, t: performance.now(), o: {} }; }
     function land() { W4.forEach(function (w) { if (w.seen) w.flip = 1 - w.flip; }); wave = null; }
 
-    var last = 0, R = {}, dbg = null;
+    var last = 0, R = {}, dbg = null, late = 0, broken = false;
     function sizes(o) {
       /* every point of a Retina laptop screen (2880 x 1800); only a bigger screen gets fewer than one each */
       var z = scale * (fq || dbg ? 1 : Math.min(1, Math.sqrt((small ? 2.6e6 : 5.3e6) / (o.W * o.dpr * o.H * o.dpr)))), w = Math.max(2, Math.round(o.W * o.dpr * z)), h = Math.max(2, Math.round(o.H * o.dpr * z)); if (R.w === w && R.h === h) return;
@@ -246,13 +246,20 @@
       R.ao = target(Math.max(2, w >> 1), Math.max(2, h >> 1), [gl.R8, gl.RED, gl.UNSIGNED_BYTE]); R.ao2 = target(R.ao.w, R.ao.h, [gl.R8, gl.RED, gl.UNSIGNED_BYTE]);
       R.bl = []; var bw = w, bh = h; for (var i = 0; i < 6 && Math.min(bw, bh) > 8; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); R.bl.push(target(bw, bh, HDR)); }
     }
-    /* sharpness follows what the card can do: down one step when a whole second runs slow, and back up again when it runs well. One hitch, or a world still being built, does not count. */
-    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = 0, ps = { n: 0, s: 0, good: 0, ban: 0, hold: 0, stuck: 0, hang: 0 }; if (!fq) scale = STEP[0];
+    /* Sharpness follows what the card can do. It is judged by the middle one of the last frames (five or more, .9 s or more), so one hitch, a sleep or a slow start after waking says nothing.
+       Over 25 ms: one step down (much slower: straight to the lowest). Still over 38 ms there, three times in a row: stuck, this machine cannot do it. Runs well again: back up.
+       A hidden tab and a world still being built are not measured. */
+    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = 0, ps = { f: [], s: 0, at: [], cap: 0, good: 0, ban: 0, stuck: 0 }; if (!fq) scale = STEP[0];
     function pace(now, raw) {
-      if (fq || dbg || soft) return; var busy = W4.some(function (w) { return w.w && !w.on && !w.bad; }); /* frames so long that nothing moves count too, by how long they are */ if (raw > 120 && !busy) { ps.hang += Math.min(4, raw / 120); if (ps.hang > 16) ps.stuck = 3; } else if (raw > 0 && !busy) ps.hang = Math.max(0, ps.hang - .5); if (raw > 120 || raw <= 0 || busy) { ps.n = ps.s = 0; ps.hold = now + 500; return; } if (now < ps.hold) return;
-      ps.n++; ps.s += raw; if (ps.s < 900) return; var ms = ps.s / ps.n; ps.n = ps.s = 0; ps.stuck = ms > 38 && lvl === STEP.length - 1 ? ps.stuck + 1 : 0;
-      if (ms > 25 && lvl < STEP.length - 1) { lvl++; ps.ban = now + 15000; ps.good = 0; } else if (ms < 18.5 && lvl > 0) { if (++ps.good >= 3 && now > ps.ban) { lvl--; ps.good = 0; } else return; } else { ps.good = 0; return; }
-      scale = STEP[lvl]; ps.hold = now + 400;
+      if (fq || dbg || soft) return; if (document.hidden || raw <= 0 || W4.some(function (w) { return w.w && !w.on && !w.bad; })) { ps.f = []; ps.s = 0; return; }
+      ps.f.push(raw); ps.s += raw; if (ps.s < 900 || ps.f.length < 5) return;
+      var ms = ps.f.sort(function (a, b) { return a - b; })[ps.f.length >> 1], end = STEP.length - 1, to = lvl; ps.f = []; ps.s = 0; ps.at[lvl] = ms; ps.stuck = lvl === end && ms > 38 ? ps.stuck + 1 : 0; if (ms < 18.5) ps.cap = 0;
+      if (ms > Math.max(25, ps.cap)) {
+        ps.good = 0; if (lvl < end) { to = ms > 90 ? end : lvl + 1; ps.ban = now + 15000; }
+        /* fewer points did not make it faster, so something else sets the pace (a phone that saves its battery draws 30 a second): back to the sharpest one that was as fast */
+        else if (ms <= 38) { to = ps.at.findIndex(function (m) { return m < ms * 1.07; }); ps.cap = ms * 1.15; }
+      } else if (lvl && ms < 18.5) { if (++ps.good >= 3 && now > ps.ban) { to = lvl - 1; ps.good = 0; } } else ps.good = 0;
+      lvl = to; scale = STEP[lvl];
     }
     function frame(o) { /* the shared numbers of one pass */
       FB.set(o.vp, 0); FB.set(o.vp0, 16); FB.set(o.ivp, 32); FB.set(o.v, 48); FB.set(o.eye, 64); FB[67] = o.T; FB.set([o.w, o.h, o.asp, small ? 1 : 0], 68); FB.set(o.wave, 72); FB.set(o.flip, 76); FB.set([hand.sx, hand.sy, hand.v, o.dt], 80); FB.set([o.clip || 0, o.pass || 0, o.px, o.build], 84); FB.set([o.P, o.apart, 1, 0], 88); FB.set([0, 0, 0, 0], 92);
@@ -262,7 +269,8 @@
     /* o: a, b which projects; mix how far a has become b; qa, qb how far through each; cards [x,y,w,h,shade]; W, H, dpr, rect */
     function draw(o) {
       var now = o.now, raw = last ? now - last : 0, dt = Math.min(60, raw); if (last === 0 || now - last > 400 || dt <= 0) { dt = 16; hand.px = hand.x; hand.py = hand.y; } last = now; box = o.rect; live = o.live; want(o.a); want(o.b); feed(soft ? 40 : 7);
-      var wa = W4[o.a], wb = W4[o.b], asp = o.W / o.H, k = 1 - Math.exp(-dt / 40), TT = now / 1000 % 3600; W4.forEach(function (w) { w.seen = w === wa || w === wb; });
+      var wa = W4[o.a], wb = W4[o.b]; late = wa.on && wb.on ? 0 : late + Math.min(2000, raw);   /* how long somebody has been looking at a hand-over with a world missing */
+      var asp = o.W / o.H, k = 1 - Math.exp(-dt / 40), TT = now / 1000 % 3600; W4.forEach(function (w) { w.seen = w === wa || w === wb; });
       var idle = now - hand.t > 1600; if (idle) { var g = TT * .55; hand.x += (.5 + .36 * Math.sin(g * 1.3) * Math.cos(g * .37) - hand.x) * .035 * dt / 16; hand.y += (.5 + .33 * Math.sin(g * .9 + 1.2) - hand.y) * .035 * dt / 16; }
       hand.sx += (hand.x - hand.sx) * k; hand.sy += (hand.y - hand.sy) * k;
       var vx = (hand.x - hand.px) / dt * 16, vy = (hand.y - hand.py) / dt * 16, sp = Math.hypot(vx * asp, vy); hand.v += (Math.min(1, sp * 26) - hand.v) * .35;
@@ -320,7 +328,9 @@
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     }
     shut();
-    return { draw: function (o) { draw(o); shut(); }, want: function (i) { want(i); shut(); }, wave: hit, rest: function () { live = false; last = 0; feed(soft ? 40 : 5); shut(); }, code: true, /* still a stutter at the lowest sharpness, three seconds in a row, or a world that will not build here */ stuck: function () { return ps.stuck >= 3 || !gl.isContextLost() && W4.some(function (w) { return w.bad; }); }, mats: function (i) { return W4[i].w && W4[i].w.mat; },
+    /* one of the shared programs does not work on this card: said once, and stuck() below asks for the painted worlds */
+    function show(o) { if (broken) return; try { draw(o); } catch (e) { if (!gl.isContextLost()) { console.warn(e); broken = true; } } }
+    return { draw: function (o) { show(o); shut(); }, want: function (i) { want(i); shut(); }, wave: hit, rest: function () { live = false; last = 0; feed(soft ? 40 : 5); shut(); }, code: true, /* still a stutter at the lowest sharpness, three seconds in a row, a world that is not there after twenty, or one that will not work here at all */ stuck: function () { return ps.stuck >= 3 || !gl.isContextLost() && (late > 20000 || broken || W4.some(function (w) { return w.bad; })); }, mats: function (i) { return W4[i].w && W4[i].w.mat; },
       look: function () { return { scale: scale, on: W4.map(function (w) { return !!w.on; }), bad: W4.map(function (w) { return w.err || !!w.bad; }), flip: W4.map(function (w) { return w.flip; }), samples: SAMP }; },
       test: function (s) { dbg = s.cam || dbg || [0, 0]; if (s.scale) scale = s.scale; if (s.samples !== undefined) { SAMP = s.samples; R.w = 0; } if (s.hand) { hand.x = s.hand[0]; hand.y = s.hand[1]; hand.t = 1e15; } if (s.flip) s.flip.forEach(function (f, i) { W4[i].flip = f; }); } };
   };
