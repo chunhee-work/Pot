@@ -11,7 +11,7 @@
   if (window.__cast) return; window.__cast = 1; // the page runtime runs this file twice: one copy is enough
   var root = document.documentElement, look = root.getAttribute('data-castv');
   if (!look || look === '0') return;
-  /* ?glow=a light along the outline (default), b a stage spotlight, c one line of light they stand on */
+  /* ?glow=a light along the outline and one line of light they stand on (default), b a stage spotlight, c the line and a ring behind the chosen one */
   var glow = { b: 1, c: 3 }[(/[?&]glow=([abc])/.exec(location.search) || [])[1]] || 2, WARM = '#ffeedb';
   /* other parts of the page ask for the same 3D file: when their request failed, its tag must not be waited for */
   addEventListener('error', function (e) { var t = e.target; if (t && t.matches && t.matches('script[data-gacha3]')) t.remove(); }, true);
@@ -286,14 +286,14 @@
     var body = [
       /* a round pool with a soft edge, brightest in the middle */
       'c+=uC[i]*uP[i].w*(smoothstep(1.,.35,d)*.3+exp(-d*d*5.)*.9)*(1.-.8*foot);',
-      /* a small sheen close to the feet */
-      'c+=uC[i]*uP[i].w*exp(-d*d*5.)*(1.-.7*foot);',
+      /* a small sheen close to the feet, which cover the line */
+      'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*5.)*(1.-.7*foot);',
       /* the line lights up round whoever is pointed at */
       'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*3.);'][glow - 1];
-    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 } }, [
-      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS;uniform vec3 uW;',
+    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 }, uL: { value: 1 } }, [
+      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS,uL;uniform vec3 uW;',
       'vec2 q=vec2(vP.x,-vP.y);float sh=1.;for(int i=0;i<' + N + ';i++){float r=length(q-uP[i].xy),d=r/uP[i].z,foot=exp(-r*r*26.);' + body + '}' +
-      (glow === 3 ? 'float e=length(vec2(q.x,q.y/uE))-uR,l=abs(e),fr=mix(.12,1.,smoothstep(-1.,1.,q.y/(uR*uE)));float sw=smoothstep(uS+.05,uS-.05,abs(atan(q.x,-q.y))/3.14159);c+=uW*sh*sw*fr*(exp(-l*l*2600.)*1.1+exp(-l*22.)*.3+exp(-l*4.5)*.1);' : '')]));
+      (glow > 1 ? 'float e=length(vec2(q.x,q.y/uE))-uR,l=abs(e),fr=mix(.12,1.,smoothstep(-1.,1.,q.y/(uR*uE)));float sw=smoothstep(uS+.05,uS-.05,abs(atan(q.x,-q.y))/3.14159);c+=uW*uL*sh*sw*fr*(exp(-l*l*2600.)*1.1+exp(-l*22.)*.3+exp(-l*4.5)*.1);' : '')]));
     floor.rotation.x = -Math.PI / 2; floor.position.y = .003; floor.renderOrder = -2; sc.add(floor);
   }
   /* the light round the chosen one: a sheet behind it, 1 unit = its height, 0 at its middle. uV how loud it speaks, uB how wide there is room */
@@ -456,7 +456,7 @@
     if (sel >= 0 && voice && !voice.paused) { var ct = voice.currentTime, e = CAST[sel].e; loud = parseInt(e.charAt(Math.floor(ct * 20)) || '0', 36) / 35 || 0; }
     /* with less motion there is no loop to finish a fade: everything takes its place in one frame */
     var soft = reduce ? 1 : 1 - Math.exp(-dt * 9), W2 = box.clientWidth, H2 = box.clientHeight, th = Math.tan(cam.fov * Math.PI / 360);
-    if (floor) { var fu = floor.material.uniforms; fu.uA.value = glow === 3 ? 1 - K : 1; fu.uR.value = C.R; fu.uE.value = C.E || 1; fu.uS.value = (reduce ? 1.1 : Math.max(0, Math.min(1.1, (born - 1.1) / 1.5))) ; floor.position.z = -L.away * K; }
+    if (floor) { var fu = floor.material.uniforms; fu.uA.value = 1; fu.uL.value = 1 - K; fu.uR.value = C.R; fu.uE.value = C.E || 1; fu.uS.value = (reduce ? 1.1 : Math.max(0, Math.min(1.1, (born - 1.1) / 1.5))) ; floor.position.z = -L.away * K; }
     S.forEach(function (s) {
       var a = spin + s.i * STEP, me = s.i === sel; a = Math.atan2(Math.sin(a), Math.cos(a));
       ease(s, 'k', 'v', me ? 1 : 0, 4.2, dt); s.h += ((sel < 0 && (over === s.i || keyed === s.i) ? 1 : 0) - s.h) * soft;
