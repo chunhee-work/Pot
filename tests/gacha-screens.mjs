@@ -83,10 +83,12 @@ for (const w of [1440, 390]) jobs.push(async () => {
   const { ctx, p } = await open(w, w < 500 ? 844 : 900, 'b');
   await p.waitForSelector('.gs-card'); await p.waitForTimeout(500); await top(p, '.gs-chips'); await p.locator('.gs-chip').nth(3).click(); await p.waitForTimeout(500);
   const n = await p.evaluate(() => [...document.querySelectorAll('.gs-grid li')].filter((l) => !l.hidden).length);
-  await p.locator('.gs-card:visible').first().click(); await p.waitForTimeout(700);
+  const bg = () => p.evaluate(() => getComputedStyle(document.querySelector('gacha-screens')).backgroundColor), b0 = await bg();
+  await p.locator('.gs-card:visible').first().hover(); log(b0 === await bg(), `Collection: the page keeps its colour under the mouse @${w}`); const y0 = await p.evaluate(() => scrollY); await p.locator('.gs-card:visible').first().click(); await p.waitForTimeout(700);
   const o = await p.evaluate(() => { const d = document.querySelector('.gs-dlg'), r = d.getBoundingClientRect(); return { open: d.open, t: d.querySelector('.gs-cap').textContent, fits: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && (r.bottom <= innerHeight + 1) }; });
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-  const c = await p.evaluate(() => !document.querySelector('.gs-dlg').open && document.activeElement.classList.contains('gs-card') && !document.documentElement.style.overflow);
+  const c = await p.evaluate(() => !document.querySelector('.gs-dlg').open && document.activeElement.classList.contains('gs-card') && !document.body.style.overflow), y1 = await p.evaluate(() => scrollY);
+  log(Math.abs(y1 - y0) < 3, `Collection: the page is where it was after closing @${w}`, `${Math.round(y0)} → ${Math.round(y1)}`);
   log(n === 7 && o.open && o.fits && c, `Collection: filter, open, Escape @${w}`, `${n} in Battle, opened ${o.t}, fits ${o.fits}, closed ${c}`);
   log(!p.bad.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Collection: nothing missing, no sideways slide @${w}`, p.bad.slice(0, 3).join(', ')); await ctx.close();
 });

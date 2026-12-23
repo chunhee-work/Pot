@@ -1,4 +1,4 @@
-/* Every screen of the live game (#gacha). Looks: .gs-a one window, .gs-b binder, .gs-c long strip. */
+/* Every screen of the live game (#gacha). Looks: .gs-a one window, .gs-b collection, .gs-c long strip. */
 gacha-screens{display:block;position:relative;z-index:1;color:#f5f5f2;--teal:#4ECDC4;--line:rgba(245,245,242,.12);--mute:#9fb8b4;--soft:#7fa19c}
 gacha-screens button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 gacha-screens ul{list-style:none;margin:0;padding:0}
@@ -38,9 +38,9 @@ video.gs-m{height:100%;object-fit:cover}
 .gs-note{margin:8px 0 0;font-size:15.5px;font-weight:300;line-height:1.55;color:var(--mute);max-width:52ch;text-wrap:pretty}
 .gs-ctl{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .gs-count{font-variant-numeric:tabular-nums;font-size:13px;color:var(--soft);margin-right:8px;white-space:nowrap}
-gacha-screens .gs-b{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(245,245,242,.24);transition:border-color .2s,background .2s}
-.gs-b svg{width:16px;height:16px;display:block}
-.gs-b:hover{border-color:#f5f5f2;background:rgba(245,245,242,.06)}
+gacha-screens .gs-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(245,245,242,.24);transition:border-color .2s,background .2s}
+.gs-btn svg{width:16px;height:16px;display:block}
+.gs-btn:hover{border-color:#f5f5f2;background:rgba(245,245,242,.06)}
 
 /* A */
 .gs-a{display:grid;grid-template-columns:196px minmax(0,1fr);gap:clamp(28px,3.4vw,52px);margin-top:clamp(28px,3.4vw,46px)}

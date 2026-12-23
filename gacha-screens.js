@@ -64,7 +64,7 @@
     next: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
     close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 3.5 9 9m0-9-9 9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
   };
-  function btn(icon, label) { return h('button', 'gs-b', { type: 'button', 'aria-label': label, html: ICON[icon] }); }
+  function btn(icon, label) { return h('button', 'gs-btn', { type: 'button', 'aria-label': label, html: ICON[icon] }); }
 
   /* one picture or clip */
   function media(s, k, lazy) {
@@ -184,8 +184,10 @@
       if (ready) v.show(s); if (seen) v.play();
       /* the next one is ready before it is needed */
       var n = ALL[(i + 1) % ALL.length];
-      ['d', 'p'].forEach(function (k) { if (n[k] && seen) { var im = new Image(); im.src = BASE + n[k][0]; } });
+      fetchAhead(n);
+      if (hand && (!o || o.g !== s.g)) DATA.forEach(function (g) { if (g.g === s.g) g.s.forEach(fetchAhead); });  /* a group someone opened is ready for the next click */
     }
+    function fetchAhead(x) { if (seen) ['d', 'p'].forEach(function (k) { if (x[k]) { var im = new Image(); im.src = BASE + x[k][0]; } }); }
     /* how long a screen stays: a clip plays once through, a long page gets time to scroll */
     function dwell() {
       var c = v.P.cur || v.D.cur;
@@ -240,9 +242,9 @@
     close.addEventListener('click', function () { d.close(); });
     d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
     d.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') show(at - 1); if (e.key === 'ArrowRight') show(at + 1); });
-    d.addEventListener('close', function () { v.halt(); document.documentElement.style.removeProperty('overflow'); if (back) back.focus({ preventScroll: true }); });
+    d.addEventListener('close', function () { v.halt(); document.body.style.removeProperty('overflow'); if (back) back.focus({ preventScroll: true }); });
     root.appendChild(d);
-    return function (s, list, from) { set = list; back = from; document.documentElement.style.overflow = 'hidden'; d.showModal(); show(set.indexOf(s)); };
+    return function (s, list, from) { set = list; back = from; document.body.style.overflow = 'hidden'; d.showModal(); show(set.indexOf(s)); };
   }
 
   /* ───────── B: the binder ───────── */
