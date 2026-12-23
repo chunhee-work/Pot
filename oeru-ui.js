@@ -1,8 +1,8 @@
-/* /oeru: shared helpers for the oeru screens. oeru-ui-data.js lists them; a layout calls:
+/* /oeru: shared helpers for the oeru screens. oeru-ui-data.js lists them; oeru-ui-stage.js calls:
    OERU_UI.group(id)              one group {id,n,items}
    OERU_UI.item(id)               one screen {id,t,s,m,w,h}
    OERU_UI.shot(item,{list,eager}) a button with the small picture; opens the enlarged view, arrows walk through list
-   OERU_UI.ready(letter,fn)       runs fn(container) once, only on /oeru and only for the layout in use */
+   OERU_UI.ready(fn)              runs fn(container) once, only on /oeru */
 (function(){
   var O=window.OERU_UI; if(!O||O.shot) return;
   var D=document,R=D.documentElement;
@@ -42,10 +42,10 @@
   O.open=function(i,l){if(!box)build();from=D.activeElement;list=l;O.lock(1);box.showModal();show(Math.max(0,l.indexOf(i)))};
   /* The page runtime first shows raw markup, then swaps in its own copy (marked data-dc-tpl), however long that takes: fill that copy, once.
      Raw markup is filled only when the page has finished loading and no copy came. */
-  O.ready=function(letter,fn){var done=0,mo,tick;
+  O.ready=function(fn){var done=0,mo,tick;
     function stop(){mo.disconnect();clearInterval(tick)}
-    function go(){if(R.getAttribute('data-view')!=='oeru'||R.getAttribute('data-ou')!==letter)return stop();
-    var c=D.querySelector('#oeru-ui [data-oux="'+letter+'"]'),copy=c&&c.hasAttribute('data-dc-tpl'),had=c&&c.hasAttribute('data-ready');
+    function go(){if(R.getAttribute('data-view')!=='oeru'||!R.hasAttribute('data-ou'))return stop();
+    var c=D.querySelector('#oeru-ui [data-oux]'),copy=c&&c.hasAttribute('data-dc-tpl'),had=c&&c.hasAttribute('data-ready');
     if(!done&&D.readyState==='complete')done=performance.now();
     if(c&&!had&&(copy||(done&&performance.now()-done>6000))){c.setAttribute('data-ready','');fn(c);had=true}
     if(copy&&had)stop()}

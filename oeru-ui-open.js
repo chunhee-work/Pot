@@ -1,7 +1,8 @@
 /* The opening of /oeru: one object in the site's own white room, drawn inside the site's own scene, and it becomes the site's own cube.
-   out: 0 the opening, 1 the scene is the site's own. OERU_OPEN(kind): 1 the word in liquid metal, 2 the word in a crystal, 3 the word cut into the cube. */
-window.OERU_OPEN=function(kind,state){
-  kind=+kind;
+   The word stands in liquid metal, melts into four drops, runs together and sets as the cube.
+   state.out: 0 the opening, 1 the scene is the site's own. 
+   state.ptr: where the mouse was and is on the picture, and how hard it pressed. */
+window.OERU_OPEN=function(state){
   var G={"o":[579,"M49 239Q49 303 78 361Q107 419 162 455Q217 491 289 491Q362 491 417 455Q472 419 501 361Q531 303 531 239Q531 178 501 119Q472 61 416 23Q361 -14 289 -14Q217 -14 162 23Q108 61 78 119Q49 178 49 239M435 239Q435 336 396 397Q358 459 289 459Q222 459 183 397Q144 336 144 239Q144 179 161 128Q179 78 211 48Q244 19 289 19Q357 19 396 82Q435 146 435 239"],"e":[547,"M494 119Q494 116 491 110Q470 61 420 23Q371 -14 296 -14Q227 -14 170 17Q114 48 81 103Q49 159 49 231Q49 294 76 354Q103 415 156 453Q209 492 283 492Q365 492 420 441Q476 391 492 302L492 298Q492 279 472 279L166 277Q145 277 145 259L145 240Q145 144 192 90Q240 36 315 36Q412 36 471 125Q475 131 480 131Q483 131 489 127Q494 124 494 119M156 338Q155 336 155 331Q155 323 160 318Q166 314 175 314L369 316Q379 316 384 319Q390 323 390 329Q388 394 356 426Q324 459 277 459Q238 459 205 428Q172 398 156 338"],"r":[447,"M441 431Q441 412 427 399Q413 386 393 386Q376 386 350 404Q337 413 327 418Q317 423 305 423Q262 423 213 357Q205 345 205 331L204 69Q204 42 221 34Q238 26 267 26L279 26Q287 26 287 13Q287 0 279 0L46 0Q39 0 39 13Q39 26 46 26L58 26Q87 26 103 34Q120 42 120 69L118 378Q118 399 109 409Q100 420 86 423Q73 426 46 429Q37 430 37 445Q37 452 42 454Q53 459 126 474Q194 490 182 487L188 488Q196 488 200 482Q205 477 205 468L205 428Q205 413 215 413Q224 413 236 425Q266 456 298 474Q331 492 363 492Q396 492 418 474Q441 456 441 431"],"u":[616,"M577 25Q577 16 570 14L510 5L435 -7L431 -7Q413 -7 413 13L413 41Q413 58 402 58Q395 58 388 50Q330 -10 255 -10Q171 -10 133 34Q96 79 95 143Q94 217 94 378Q93 408 76 417Q60 426 22 429Q13 430 13 442Q13 452 19 454L113 477Q129 480 157 487L163 488Q180 488 180 468Q179 436 179 322Q179 176 180 154Q187 40 278 40Q313 40 346 58Q379 77 403 114Q411 126 411 140L408 377Q408 398 399 408Q390 419 376 422Q362 426 336 429Q327 430 327 445Q327 451 333 453Q342 456 423 475L471 486L477 487Q485 487 489 481Q494 476 494 467L495 85Q495 46 538 39Q544 38 558 38Q570 38 573 35Q577 32 577 25"]},W='oeru',CELL=3,PAD=70,Y0=-30,Y1=510;
   function c01(v){return v<0?0:v>1?1:v}function io(t){t=c01(t);return t*t*(3-2*t)}function seg(v,a,b){return c01((v-a)/(b-a))}function mix(a,b,t){return a+(b-a)*t}
   /* for each point near a letter: how far it is from the outline (inside below zero), and how high a liquid would stand there, held by the outline alone */
@@ -23,11 +24,134 @@ window.OERU_OPEN=function(kind,state){
         for(y=0;y<h;y++)for(x=0;x<c[1];x++){v=0;for(i=-n;i<=n;i++)v+=K[i+n]*B[Math.max(0,Math.min(h-1,y+i))*w+c[0]+x];A[y*w+c[0]+x]=v/s}});return A}
     var s1=soft(D,10),s2=soft(s1,24),B=new Float32Array(w*h*2),Q=new Float32Array(w*h*4);for(j=0;j<w*h;j++){B[2*j]=Q[4*j]=D[j];B[2*j+1]=Q[4*j+1]=H[j];Q[4*j+2]=s1[j];Q[4*j+3]=s2[j]}return{D:B,Q:Q,w:w,h:h,cells:cells}}
 
+  /* The water of oeru's own About page (WaterField.tsx in the oeru source): a height field that follows the wave equation. The mouse presses it down where it passes; rings and a wake spread, cross and die away. */
+  var FLAT=`void main(){gl_Position=vec4(position.xy,0.,1.);}`;
+  var SIM=`uniform sampler2D uPrev; uniform vec2 uTexel; uniform vec4 uSeg; uniform float uForce; uniform float uRad; uniform float uAspect;
+void main(){
+  vec2 uv = gl_FragCoord.xy * uTexel;
+  vec4 s = texture(uPrev, uv);
+  float l = texture(uPrev, uv - vec2(uTexel.x, 0.0)).r, r = texture(uPrev, uv + vec2(uTexel.x, 0.0)).r;
+  float d = texture(uPrev, uv - vec2(0.0, uTexel.y)).r, u = texture(uPrev, uv + vec2(0.0, uTexel.y)).r;
+  // each cell is pulled toward the mean of its neighbours; a trace of thickness (the water is not ideal) keeps the finest
+  // chatter of the grid from showing
+  float mean = (l + r + d + u) * 0.25;
+  float n = 2.0 * s.r - s.g + 1.6 * (mean - s.r);
+  n = mix(n, mean, 0.035);
+  n *= 0.986;
+  // the edges take most of a wave rather than throwing it all back
+  vec2 e = min(uv, 1.0 - uv);
+  n *= mix(0.9, 1.0, smoothstep(0.0, 0.05, min(e.x, e.y)));
+  if (uForce > 0.0) {
+    vec2 a = uSeg.xy, b = uSeg.zw, pa = uv - a, ba = b - a;
+    pa.x *= uAspect; ba.x *= uAspect;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+    float dist = length(pa - ba * h);
+    n -= uForce * exp(-dist * dist / (uRad * uRad));
+  }
+  // where the water has been woken: the touch wakes it, the rings carry it outward, and it settles back to stillness
+  float wl = texture(uPrev, uv - vec2(uTexel.x, 0.0)).b, wr = texture(uPrev, uv + vec2(uTexel.x, 0.0)).b;
+  float wd = texture(uPrev, uv - vec2(0.0, uTexel.y)).b, wu = texture(uPrev, uv + vec2(0.0, uTexel.y)).b;
+  float w = mix(s.b, (wl + wr + wd + wu) * 0.25, 0.5) * 0.9935;
+  w = max(w, min(1.0, abs(n) * 2.2));
+  if (uForce > 0.0) {
+    vec2 a = uSeg.xy, b = uSeg.zw, pa = uv - a, ba = b - a;
+    pa.x *= uAspect; ba.x *= uAspect;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+    float dist = length(pa - ba * h);
+    w = max(w, exp(-dist * dist / (uRad * uRad * 9.0)));
+  }
+  gl_FragColor = vec4(clamp(n, -4.0, 4.0), s.r, clamp(w, 0.0, 1.0), 1.0);
+}`;
+  /* what the water does to the white floor: it bends the light into a net, and glints. Still water is not there at all */
+  var FLOOR=`uniform sampler2D uSim; uniform vec2 uRes; uniform float uTime;
+uniform vec3 uWater; uniform vec3 uDeep; uniform float uNet; uniform float uAmp; uniform float uGlint; uniform float uK; uniform float uLine; uniform float uSun; uniform float uShow;
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// the swell: real water is many plain waves of different lengths crossing in different directions, the long ones tall and slow,
+// the short ones low and quick, each front a little bent. This gives the slope of the surface (g) and how it curves (xx, yy, xy).
+void swell(vec2 p, out vec2 g, out vec2 gb, out vec3 cv){
+  float t = uTime;
+  p += 0.22 * vec2(sin(p.y * 0.71 + t * 0.19) + 0.5 * sin(p.y * 1.63 - t * 0.13), cos(p.x * 0.63 - t * 0.16) + 0.5 * cos(p.x * 1.41 + t * 0.11));
+  g = vec2(0.0); gb = vec2(0.0); cv = vec3(0.0);
+  float f = 0.82, ang = 0.6;
+  for (int i = 0; i < 10; i++) {
+    vec2 d = vec2(cos(ang), sin(ang)), n = vec2(-d.y, d.x);
+    float ph = float(i) * 1.91;
+    float psi = dot(p, n) * f * 0.37 + ph;
+    float th = dot(p, d) * f + t * (0.34 + 0.2 * sqrt(f)) + ph + 0.6 * sin(psi);
+    vec2 q = f * (d + 0.222 * cos(psi) * n);
+    float a = uAmp / pow(f, 1.2);
+    g += a * cos(th) * q;
+    if (i == 3) gb = g;
+    cv += -a * sin(th) * vec3(q.x * q.x, q.y * q.y, q.x * q.y);
+    f *= 1.36; ang += 2.399;
+  }
+}
+// the skin of the water: wavelets a finger wide that the breeze keeps on top of the swell. Too small to move the light on the floor,
+// but each one is a tiny mirror, which is why sunlight on water comes as a scatter of sparks and not as one patch.
+vec2 skin(vec2 p){
+  float t = uTime; vec2 g = vec2(0.0);
+  float f = 17.0, ang = 1.3;
+  for (int i = 0; i < 6; i++) {
+    vec2 d = vec2(cos(ang), sin(ang));
+    float th = dot(p, d) * f + t * (1.1 + 0.25 * sqrt(f)) + float(i) * 2.7 + 1.4 * sin(dot(p, vec2(-d.y, d.x)) * f * 0.31 + float(i));
+    g += 0.15 * cos(th) * d;
+    f *= 1.31; ang += 2.399;
+  }
+  return g;
+}
+void main(){
+  vec2 span = vec2(3.0 * uRes.x / uRes.y, 3.0);
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec2 p = uv * span;
+  vec2 g, gb; vec3 cv;
+  swell(p, g, gb, cv);
+  // the rings the pointer left, read from the surface
+  vec2 gr = vec2(0.0);
+  float woke = 0.0;
+  {
+    woke = texture(uSim, uv).b; if (woke < 0.02) discard;
+    vec2 tx = 1.0 / vec2(textureSize(uSim, 0));
+    vec2 e = tx * span;
+    float c = texture(uSim, uv).r;
+    float l = texture(uSim, uv - vec2(tx.x, 0.0)).r, r = texture(uSim, uv + vec2(tx.x, 0.0)).r, d = texture(uSim, uv - vec2(0.0, tx.y)).r, u = texture(uSim, uv + vec2(0.0, tx.y)).r;
+    float ld = texture(uSim, uv - tx).r, ru = texture(uSim, uv + tx).r, rd = texture(uSim, uv + vec2(tx.x, -tx.y)).r, lu = texture(uSim, uv + vec2(-tx.x, tx.y)).r;
+    float s = 0.07;
+    gr = s * vec2((r - l) / (2.0 * e.x), (u - d) / (2.0 * e.y));
+    g += gr;
+    cv += s * vec3((r - 2.0 * c + l) / (e.x * e.x), (u - 2.0 * c + d) / (e.y * e.y), (ru - rd - lu + ld) / (4.0 * e.x * e.y));
+  }
+  // light through the surface: a ray that enters at p lands at p + k * slope. Where the landing points crowd, the floor is bright:
+  // thin wandering lines where the crowding is total, the same net of light that lies on a pool floor.
+  float k = uK * uNet;
+  float det = (1.0 + k * cv.x) * (1.0 + k * cv.y) - k * k * cv.z * cv.z;
+  float net = 1.0 / (abs(det) + 0.07);       // 1 on flat water
+  float line = smoothstep(2.2, 9.0, net);
+  // the floor is paler where the water is shallow; the far corner runs deeper
+  float deep = smoothstep(0.2, 1.2, length((uv - vec2(-0.05, 0.1)) * vec2(0.8, 1.0)));
+  vec3 col = mix(uWater, uDeep, deep * 0.8);
+  vec2 sunDir = normalize(vec2(-0.6, 0.8));
+  // the broad backs of the swell: the side toward the sun carries more light, the far side shows the water's own blue
+  float lit = dot(gb + gr, sunDir);
+  col += (lit > 0.0 ? lit * 0.16 * (vec3(1.0) - col) * 2.0 : lit * vec3(0.16, 0.085, 0.02));
+  // the soft part of the net: a little more or less light on the floor
+  float dl = clamp(net - 1.0, -0.6, 1.5);
+  col += (dl > 0.0 ? dl * 0.045 : dl * 0.1) * vec3(1.0, 0.6, 0.2);
+  col = mix(col, vec3(1.0), line * uLine);
+  // glints: every bit of surface whose slope is just right mirrors the sun. The skin breaks each patch into sparks.
+  vec2 off = g + skin(p) - sunDir * uSun;
+  float sun = exp(-dot(off, off) * 30.0);
+  col = mix(col, vec3(1.0), smoothstep(0.6, 0.86, sun) * uGlint);
+  col = clamp(col, 0.0, 1.0);
+  col += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
+  // the page is white and still. The water shows only where a touch has woken it, and goes back to white as it settles.
+  gl_FragColor = vec4(col, smoothstep(0.02, 0.55, woke) * uShow);
+}`;
   var VERT=`varying vec3 vP;varying vec3 vE;varying vec4 a0;varying vec4 a1;varying vec4 a2;
 void main(){vP=position;mat4 m=modelViewMatrix;vE=(inverse(m)*vec4(0.,0.,0.,1.)).xyz;a0=vec4(m[0][0],m[1][0],m[2][0],m[3][0]);a1=vec4(m[0][1],m[1][1],m[2][1],m[3][1]);a2=vec4(m[0][2],m[1][2],m[2][2],m[3][2]);gl_Position=projectionMatrix*m*vec4(position,1.);}`;
   var HEAD=`precision highp float;precision highp sampler2D;
 varying vec3 vP;varying vec3 vE;varying vec4 a0;varying vec4 a1;varying vec4 a2;
-uniform sampler2D tG,tN,matcap;uniform vec4 uG[4];uniform vec2 uT;uniform float K,T,PX,S,ROT,ZM;uniform vec2 M;
+uniform sampler2D tG,tN,matcap;uniform vec4 uG[4];uniform vec2 uT;uniform float K,PX,S,ROT,ZM;
+uniform sampler2D uSim;uniform vec2 uRes;uniform float WET,WH;vec2 gW;float gS;
 const float HB=2.215,RB=.22;uniform float Q;float gE;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float box(vec3 p,float h,float r){vec3 q=abs(p)-h+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
@@ -39,9 +163,6 @@ vec3 slope(int i,vec2 p){vec4 g=uG[i];vec2 u=vec2(g.x+p.x/CELLE,.5*uT.y+p.y/CELL
   vec4 wx=vec4(a.x*a.x*a.x,3.*f.x*f.x*f.x-6.*f.x*f.x+4.,-3.*f.x*f.x*f.x+3.*f.x*f.x+3.*f.x+1.,f.x*f.x*f.x)/6.,wy=vec4(a.y*a.y*a.y,3.*f.y*f.y*f.y-6.*f.y*f.y+4.,-3.*f.y*f.y*f.y+3.*f.y*f.y+3.*f.y+1.,f.y*f.y*f.y)/6.;
   vec4 dx=vec4(-a.x*a.x,3.*f.x*f.x-4.*f.x,-3.*f.x*f.x+2.*f.x+1.,f.x*f.x)*.5,dy=vec4(-a.y*a.y,3.*f.y*f.y-4.*f.y,-3.*f.y*f.y+2.*f.y+1.,f.y*f.y)*.5;vec3 s=vec3(0.);
   for(int y=0;y<4;y++)for(int x=0;x<4;x++){float v=texelFetch(tN,b+ivec2(x-1,y-1),0).g;s+=v*vec3(dx[x]*wy[y],wx[x]*dy[y],wx[x]*wy[y]);}return vec3(s.xy/CELLE,s.z);}
-/* the word: four letters on one line, x across, its middle at 0 */
-float word(vec2 p){float d=9.;for(int i=0;i<4;i++)d=min(d,glyph(i,vec2(p.x-uG[i].z,p.y)));return d;}
-float edge(float d2,float z,float h,float r){vec2 w=vec2(d2,abs(z)-h)+r;return min(max(w.x,w.y),0.)+length(max(w,0.))-r;}
 /* the site's own surface for its cube */
 vec3 skin(vec3 n,vec3 p){vec3 v=normalize(-vec3(dot(a0,vec4(p,1.)),dot(a1,vec4(p,1.)),dot(a2,vec4(p,1.)))),m=normalize(vec3(dot(a0.xyz,n),dot(a1.xyz,n),dot(a2.xyz,n)));
   vec3 x=normalize(vec3(v.z,0.,-v.x)),y=cross(v,x);vec2 uv=vec2(dot(x,m),dot(y,m))*.495+.5;vec3 vOwn=n;
@@ -51,7 +172,7 @@ vec3 skin(vec3 n,vec3 p){vec3 v=normalize(-vec3(dot(a0,vec4(p,1.)),dot(a1,vec4(p
 /* a lamp: a soft-edged white panel, seen in a mirror */
 float lamp(vec3 r,vec3 n,vec3 u,vec2 s,float e){float c=dot(r,n);if(c<=0.02)return 0.;vec3 v=cross(n,u);vec2 q=abs(vec2(dot(r,u),dot(r,v))/c)-s;vec2 f=smoothstep(e,-e,q);return f.x*f.y;}
 /* the room as polished metal sees it: dark, with a few long lamps and the pale floor */
-vec3 studio(vec3 r){r.xz=rot(M.x*.5)*r.xz;r.yz=rot(M.y*.35)*r.yz;
+vec3 studio(vec3 r){
   vec3 c=mix(vec3(.006,.022,.052),vec3(.02,.075,.16),smoothstep(-.1,.95,r.y));
   c=mix(c,vec3(.03,.15,.40),smoothstep(.0,-.55,r.y));c=mix(c,vec3(.32,.62,.95),smoothstep(-.5,-.98,r.y));
   c+=vec3(.05,.16,.34)*exp(-abs(r.y+.03)*16.);
@@ -65,14 +186,17 @@ vec3 studio(vec3 r){r.xz=rot(M.x*.5)*r.xz;r.yz=rot(M.y*.35)*r.yz;
 vec3 done(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
 `;
   var MAIN=`
-void main(){vec3 X=dFdx(vP),Y=dFdy(vP);gE=0.;vec4 o=one(vP);
-  if(gE>.5&&Q>.5){vec4 e=o;e.rgb*=e.a;vec4 s=e;e=one(vP+X*.3+Y*.12);e.rgb*=e.a;s+=e;e=one(vP-X*.3-Y*.12);e.rgb*=e.a;s+=e;float n=3.;if(Q>.9){e=one(vP-X*.12+Y*.3);e.rgb*=e.a;s+=e;e=one(vP+X*.12-Y*.3);e.rgb*=e.a;s+=e;n=5.;}s/=n;if(s.a>0.)s.rgb/=s.a;o=s;}
+/* the slope of the water here, smooth between the cells of its grid. Faint rings still show on the metal, and a hard stroke never tears a letter apart */
+vec2 wave(){vec2 n=vec2(textureSize(uSim,0)),e=2./n,u=gl_FragCoord.xy/uRes;float h=3.*e.y;vec2 g=.07*vec2(texture2D(uSim,u+vec2(e.x,0.)).r-texture2D(uSim,u-vec2(e.x,0.)).r,texture2D(uSim,u+vec2(0.,e.y)).r-texture2D(uSim,u-vec2(0.,e.y)).r)/(2.*h);
+  return g*WET*.3/(length(g)+.11);}
+void main(){vec3 B=vP;gE=0.;gW=WET>0.?wave():vec2(0.);
+  /* the word lies in the water: its outline is seen through the waves */
+  B.xy+=gW*WH;vec3 X=dFdx(B),Y=dFdy(B);gS=clamp(sqrt(max(dot(X,X)/dot(dFdx(vP),dFdx(vP)),dot(Y,Y)/dot(dFdy(vP),dFdy(vP)))),1.,4.);vec4 o=one(B);
+  if(gE>.5&&Q>.5){vec4 e=o;e.rgb*=e.a;vec4 s=e;e=one(B+X*.3+Y*.12);e.rgb*=e.a;s+=e;e=one(B-X*.3-Y*.12);e.rgb*=e.a;s+=e;float n=3.;if(Q>.9){e=one(B-X*.12+Y*.3);e.rgb*=e.a;s+=e;e=one(B+X*.12-Y*.3);e.rgb*=e.a;s+=e;n=5.;}s/=n;if(s.a>0.)s.rgb/=s.a;o=s;}
   if(o.a<.002)discard;gl_FragColor=vec4(done(o.rgb),o.a);}`;
 
-  var BODY={
-  /* 1. The word, poured in metal. It melts, runs together, and sets as the cube. */
-  1:`uniform vec4 uL[4];uniform float RUN,DROP;
-const float A=1.12;
+  var BODY=`uniform vec4 uL[4];uniform float RUN,DROP;
+const float A=1.12,WN=1.3;
 /* a letter: as high as the liquid stands, the same behind */
 float letter(int i,vec3 q){vec2 g=both(i,q.xy/S);float d=g.x*S,z=abs(q.z);if(d>0.)return length(vec2(d+S*.056,z))-S*.056;return max((z-A*S*sqrt(max(g.y,0.)))*.5,max(d,z-ZM));}
 /* a letter on its way to a drop: its outline softens, the metal stands up round */
@@ -87,102 +211,51 @@ float map(vec3 p){float d=1e3;for(int i=0;i<4;i++){vec3 q=p-vec3(uL[i].x,0.,0.);
 vec3 nor(vec3 p,float e){vec2 k=vec2(1.,-1.);return normalize(k.xyy*map(p+k.xyy*e)+k.yyx*map(p+k.yyx*e)+k.yxy*map(p+k.yxy*e)+k.xxx*map(p+k.xxx*e));}
 vec4 one(vec3 P){vec3 ro=vE,rd=normalize(P-ro);float t=length(P-ro),t1=t+9.,near=1e3,d=0.;bool hit=false;
   if(K<.58){float zb=K<=.03?ZM:DROP*1.32;t=max(t,(zb-ro.z)/rd.z);t1=(-zb-ro.z)/rd.z;}
-  for(int i=0;i<72;i++){vec3 p=ro+rd*t;d=map(p);float w=t*PX;if(d<w*.12){hit=true;break;}near=min(near,d/w);t+=d*.92;if(t>t1)break;}
+  for(int i=0;i<72;i++){vec3 p=ro+rd*t;d=map(p);float w=t*PX*gS;if(d<w*.12){hit=true;break;}near=min(near,d/w);t+=d*.92;if(t>t1)break;}
   if(near<1.6)gE=1.;
   if(hit){vec3 p=ro+rd*t,n;float m=0.;int g=0;float b=1e3;for(int i=0;i<4;i++){float x=abs(p.x-uL[i].x)-uG[i].y*S*.5;if(x<b){b=x;g=i;}m=max(m,uL[i].z);}
     if(m<.12){vec2 q=(p.xy-vec2(uL[g].x,0.))/S;vec3 s=slope(g,q);n=normalize(vec3(-s.xy*A*A*.5,p.z/S+1e-5));}
     if(m>0.){vec3 o=nor(p,max(t*PX,.012+.04*min(1.,m*2.)));n=m<.12?normalize(mix(n,o,smoothstep(0.,.12,m))):o;}
+    /* and its own skin carries them */
+    n=normalize(n-vec3(gW*WN,0.));
     vec3 r=reflect(rd,n);float f=pow(1.-max(dot(-rd,n),0.),5.);
     vec3 c=studio(r);c=mix(c,vec3(.86,.94,1.),f*.55);float s=smoothstep(.86,1.,K);if(s>0.)c=mix(c,skin(n,p),s);return vec4(c,1.);}
   /* its shadow on the wall behind */
   float a=0.;{float z=-1.25-K*3.;float u=(z-ro.z)/rd.z;vec3 q=ro+rd*u;vec2 g=q.xy+vec2(-.16,.7)*(1.+K*2.);float m=9.;if(K<.24){for(int i=0;i<4;i++)m=min(m,glyph(i,(g-vec2(uL[i].x,0.))/S)*S);a=.22*pow(1.-smoothstep(-.35,1.3+K*2.,m),2.2)*(1.-smoothstep(.03,.24,K));}}
   float cov=1.-smoothstep(.15,.95,near);return vec4(mix(vec3(.05,.16,.32),vec3(.03,.10,.2),cov),max(a*(1.-cov),cov));}
-`,
-  /* 2. The word inside a crystal. Dark ink rises in it until it is the cube. */
-  2:`uniform float DEN;
-const float WH=.10,WR=.03,WZ=1.5;
-float ink(vec3 p){float z=abs(p.z-WZ)-WH;if(z>.12)return z;return edge(word(p.xy/S)*S,p.z-WZ,WH,WR);}
-vec3 bn(vec3 p,float r){vec3 q=abs(p)-HB+r;vec3 g=max(q,0.);if(q.x<0.&&q.y<0.&&q.z<0.){g=q.x>q.y&&q.x>q.z?vec3(1.,0.,0.):q.y>q.z?vec3(0.,1.,0.):vec3(0.,0.,1.);}return normalize(g)*sign(p);}
-vec3 inn(vec3 p,float e){vec2 k=vec2(1.,-1.);return normalize(k.xyy*ink(p+k.xyy*e)+k.yyx*ink(p+k.yyx*e)+k.yxy*ink(p+k.yxy*e)+k.xxx*ink(p+k.xxx*e));}
-/* the white room as a clear stone sees it: white, with a few dark cards so that every edge draws a line */
-vec3 room(vec3 r){r.xz=rot(M.x*.5)*r.xz;r.yz=rot(M.y*.35)*r.yz;vec3 c=mix(vec3(.16,.34,.62),vec3(1.7,1.6,1.5),smoothstep(-.55,.6,r.y+.12*r.x));
-  float a=lamp(r,normalize(vec3(-.9,.0,-.45)),normalize(vec3(-.45,0.,.9)),vec2(.34,2.6),.10);c=mix(c,vec3(.02,.09,.2),a*.8);
-  a=lamp(r,normalize(vec3(.9,.0,-.45)),normalize(vec3(-.45,0.,-.9)),vec2(.3,2.6),.10);c=mix(c,vec3(.03,.13,.3),a*.8);
-  a=lamp(r,vec3(0.,1.,0.),vec3(1.,0.,0.),vec2(.9,.35),.15);c=mix(c,vec3(.10,.34,.70),a*.6);
-  return c;}
-vec4 one(vec3 P){vec3 ro=vE,rd=normalize(P-ro);ro.xz=rot(ROT)*ro.xz;rd.xz=rot(ROT)*rd.xz;float t=length(P-vE),t1=t+12.,near=1e3,d;bool hit=false;
-  for(int i=0;i<48;i++){d=box(ro+rd*t,HB,RB);float w=t*PX;if(d<w*.12){hit=true;break;}near=min(near,d/w);t+=d;if(t>t1)break;}
-  if(near<1.6)gE=1.;
-  float cov=hit?1.:1.-smoothstep(.15,.95,near);if(!hit&&cov<=0.)return vec4(0.);
-  vec3 p=ro+rd*t,n=bn(p,RB);mat2 back=rot(-ROT);
-  vec3 wn=n;wn.xz=back*wn.xz;vec3 wp=p;wp.xz=back*wp.xz;vec3 own=skin(wn,wp);if(DEN>.998)return vec4(own,cov);
-  float c0=max(dot(-rd,n),0.),F=.05+.95*pow(1.-c0,5.);vec3 rr=reflect(rd,n);rr.xz=back*rr.xz;
-  vec3 sr=studio(rr),col=sr*(1.+9.*smoothstep(.45,.95,sr.r)*(1.-smoothstep(0.,.25,DEN)))*F;vec3 thr=vec3(1.-F);
-  vec3 q=p-n*.01,v=refract(rd,n,1./1.62);float px=t*PX;
-  for(int b=0;b<BOUNCE;b++){float s=0.,g=1.,z=1e3;bool on=false;vec3 w;
-    for(int i=0;i<44;i++){w=q+v*s;float a=-box(w,HB,RB),e=ink(w);z=min(z,e);if(e<.003){on=true;break;}if(a<.002)break;s+=max(min(a,e),.003);}
-    if(b<2&&z<px*1.6)gE=1.;
-    thr*=exp(-s*vec3(1.05,.46,.205)*(1.+DEN*5.));
-    if(on){vec3 m=inn(w,.006),z=reflect(v,m);z.xz=back*z.xz;float up=m.y*.5+.5,fr=smoothstep(.5,.95,abs(m.z));col+=thr*(1.-smoothstep(.3,.65,DEN))*mix(vec3(.55,.75,1.)*(.35+.75*up),vec3(1.7,1.75,1.8),fr);thr=vec3(0.);break;}
-    vec3 m=-bn(w,RB);vec3 x=refract(v,m,1.62);
-    if(dot(x,x)>0.){float f=.05+.95*pow(1.-max(dot(x,-m),0.),5.);vec3 u=x;u.xz=back*u.xz;vec3 u1=refract(v,m,1.60),u2=refract(v,m,1.64);if(dot(u1,u1)==0.)u1=x;if(dot(u2,u2)==0.)u2=x;u1.xz=back*u1.xz;u2.xz=back*u2.xz;
-      /* a little of the rainbow where it bends most */
-      col+=thr*(1.-f)*vec3(room(u1).r,room(u).g,room(u2).b);thr*=f;if(max(thr.g,thr.b)<.02)break;}
-    q=w+m*.012;v=reflect(v,m);}
-  col+=thr*vec3(.05,.17,.38);
-  own*=mix(vec3(.18,.45,.92),vec3(1.),smoothstep(.7,1.,DEN));return vec4(mix(col,own,smoothstep(.35,.9,DEN)),cov);}
-`,
-  /* 3. The word cut into the cube, a mark on its sides. The cut closes. */
-  3:`uniform float CUT;
-float face(vec3 q,out vec3 f,out float sg){f=q;sg=0.;if(abs(q.x)>abs(q.z)){f.xz=q.x>0.?vec2(-q.z,q.x):vec2(q.z,-q.x);sg=1.;}else if(q.z<0.)f.xz=-q.xz;return f.z;}
-float seg(vec2 p,vec2 a,vec2 b,float r){vec2 v=b-a,w=p-a;return length(w-v*clamp(dot(w,v)/dot(v,v),0.,1.))-r;}
-float bow(vec2 p,vec2 A,vec2 B,vec2 C,float r){float d=9.;vec2 a=A;for(int i=1;i<=6;i++){float t=float(i)/6.;vec2 b=mix(mix(A,B,t),mix(B,C,t),t);d=min(d,seg(p,a,b,r));a=b;}return d;}
-/* the mark as the site draws it: a ring that swells and thins, a smile under it, a dot */
-float logo(vec2 f){vec2 p=vec2(324.,330.)+vec2(f.x,-f.y)*132.;vec2 q=p-vec2(309.,278.);float a=atan(q.y,q.x),w=14.2+3.1*cos(a-.5);
-  float d=abs(length(q)-120.5)-w;d=min(d,bow(p,vec2(188.,471.),vec2(270.,492.),vec2(355.,484.),12.));d=min(d,bow(p,vec2(340.,485.),vec2(395.,472.),vec2(452.,452.),7.6));return min(d,length(p-vec2(455.,451.))-22.)/132.;}
-float let2(vec3 f,float sg){if(sg>.5)return logo(f.xy);return word(f.xy/S)*S;}
-float map(vec3 q){float b=box(q,HB,RB);if(CUT<.002||b>.3)return b;vec3 f;float sg;face(q,f,sg);float g=edge(let2(f,sg),f.z-HB,CUT,0.);float h=max(-g,b);
-  /* the lip is broken by a fine chamfer */
-  float c=(b-g+.045)*.7071;return max(h,c);}
-vec3 back3(vec3 n){return normalize(vec3(n.z,0.,-n.x));}
-vec3 nor(vec3 p,float e){vec2 k=vec2(1.,-1.);return normalize(k.xyy*map(p+k.xyy*e)+k.yyx*map(p+k.yyx*e)+k.yxy*map(p+k.yxy*e)+k.xxx*map(p+k.xxx*e));}
-vec4 one(vec3 P){vec3 ro=vE,rd=normalize(P-ro);ro.xz=rot(ROT)*ro.xz;rd.xz=rot(ROT)*rd.xz;float t=length(P-vE),t1=t+12.,near=1e3,d;bool hit=false;
-  for(int i=0;i<80;i++){d=map(ro+rd*t);float w=t*PX;if(d<w*.12){hit=true;break;}near=min(near,d/w);t+=d*.9;if(t>t1)break;}
-  float cov=hit?1.:1.-smoothstep(.15,.95,near);if(!hit&&cov<=0.)return vec4(0.);
-  vec3 p=ro+rd*t,n=nor(p,max(t*PX*.6,.004));mat2 back=rot(-ROT);vec3 f;float sg;face(p,f,sg);
-  float in_=smoothstep(-.02,-.07,f.z-HB)*step(abs(p.y),HB-RB)*smoothstep(.02,.08,CUT),lt=let2(f,sg);if(near<1.6||(abs(lt)<t*PX*3.+.07&&CUT>.002&&abs(p.y)<HB-RB))gE=1.;
-  vec3 wn=n;wn.xz=back*wn.xz;vec3 wp=p;wp.xz=back*wp.xz;float k=1.-smoothstep(.6,1.,K);
-  {float h=fract(sin(floor(p.y*150.+(sg>.5?37.:0.))*12.9898)*43758.5453),h2=fract(sin(floor(p.y*61.)*78.233)*43758.5453);wn=normalize(wn+back3(wn)*((h-.5)*.0016+(h2-.5)*.0022)*k*step(abs(p.y),HB-RB)*(1.-in_));}vec3 own=skin(wn,wp);float F=pow(1.-max(dot(-rd,n),0.),5.);
-  vec3 c=own+F*vec3(.10,.16,.24)*k;
-  /* the floor of the cut is polished pale, its walls hold the shade */
-  float wall=1.-smoothstep(.3,.8,abs(dot(n,f.z==p.z?vec3(0.,0.,1.):f.z==-p.z?vec3(0.,0.,-1.):f.z==p.x?vec3(1.,0.,0.):vec3(-1.,0.,0.))));
-  float dw=-lt;vec3 pale=mix(vec3(.62,.80,.97),vec3(1.),smoothstep(0.,.10,dw))*(.8+.2*smoothstep(-1.4,1.2,f.y));
-  c=mix(c,mix(pale,mix(vec3(.05,.2,.44),vec3(.85,.94,1.),smoothstep(-.6,.6,-n.y)),wall),in_);
-  return vec4(c,cov);}
-`};
+`;
   return function(A){var T=A.T,cube=A.cube,cam=A.camera,D=Math.PI/180,root=new T.YJl,F=field(),f16=1015;A.group.add(root);
     function half(D){var o=new Uint16Array(D.length),v=new Float32Array(1),b=new Int32Array(v.buffer);for(var i=0;i<D.length;i++){v[0]=D[i];var x=b[0],e=((x>>23)&255)-112;o[i]=((x>>16)&0x8000)|(e<=0?0:(e<<10)|((x>>13)&1023))}return o}
     function tex(d,type,f){var t=new T.GYF(d,F.w,F.h,d.length>F.w*F.h*2?1023:1030,type);t.magFilter=t.minFilter=f;t.unpackAlignment=1;t.needsUpdate=true;return t}
     var fine=tex(F.D,1015,1003),quick=tex(half(F.Q),1016,1006);
     var tw=0,cells=[].map.call(W,function(c,i){var a=G[c][0],m=tw+a/2;tw+=a;return[F.cells[i][0]+F.cells[i][1]/2,F.cells[i][1]*CELL/1000,m/1000]});tw/=1000;
     var P={fragmentShader:'#include <common>\nvec4 matcapColor = texture2D( matcap, uv );',vertexShader:''};A.skin.onBeforeCompile&&A.skin.onBeforeCompile(P);var own=P.fragmentShader.split('vec4 matcapColor = texture2D( matcap, uv );')[1]||'';
-    var U={tG:{value:quick},tN:{value:fine},matcap:{value:A.skin.matcap},uG:{value:new Float32Array([].concat.apply([],cells.map(function(c){return[c[0],c[1],c[2]-tw/2,0]})))},uT:{value:{x:F.w,y:F.h}},K:{value:0},T:{value:0},PX:{value:.001},S:{value:5},ROT:{value:0},Q:{value:1},M:{value:{x:0,y:0}},uL:{value:new Float32Array(16)},ZM:{value:.5},RUN:{value:0},DROP:{value:1.1},DEN:{value:0},CUT:{value:.17}};
-    var mat=new T.BKk({uniforms:U,vertexShader:VERT,fragmentShader:'#define CELLE '+(CELL/1000).toFixed(4)+'\n#define BOUNCE 5\n'+HEAD.replace('/*SKIN*/',own)+BODY[kind]+MAIN,transparent:true,depthWrite:false});
-    var sz=kind===1?[16.4,7.4,5.2]:[6.6,4.6,6.6],shell=new T.eaF(new T.iNn(sz[0],sz[1],sz[2]),mat);shell.renderOrder=5;shell.frustumCulled=false;root.add(shell);root.rotation.order='YXZ';
-    var mx=0,my=0,t0=null,slow=0,tired=0;
+    var U={tG:{value:quick},tN:{value:fine},matcap:{value:A.skin.matcap},uG:{value:new Float32Array([].concat.apply([],cells.map(function(c){return[c[0],c[1],c[2]-tw/2,0]})))},uT:{value:{x:F.w,y:F.h}},K:{value:0},uSim:{value:null},uRes:{value:{x:1,y:1}},WET:{value:0},WH:{value:0},PX:{value:.001},S:{value:5},ROT:{value:0},Q:{value:1},uL:{value:new Float32Array(16)},ZM:{value:.5},RUN:{value:0},DROP:{value:1.1}};
+    var mat=new T.BKk({uniforms:U,vertexShader:VERT,fragmentShader:'#define CELLE '+(CELL/1000).toFixed(4)+'\n'+HEAD.replace('/*SKIN*/',own)+BODY+MAIN,transparent:true,depthWrite:false});
+    var shell=new T.eaF(new T.iNn(16.4,7.4,5.2),mat);shell.renderOrder=5;shell.frustumCulled=false;root.add(shell);root.rotation.order='YXZ';
+    /* the water, on a grid 320 cells long as in the source; two sheets take turns, one the last step, one the next */
+    var gl2=null,sheet=[],flip=0,wet=0,acc=0,ptr=state.ptr,quad=new T.bdM(2,2);
+    function pass(f,u,x){var m=new T.eaF(quad,new T.BKk({uniforms:u,vertexShader:FLAT,fragmentShader:f,depthTest:false,depthWrite:false,transparent:!!x}));m.frustumCulled=false;return m}
+    var V={uPrev:{value:null},uTexel:{value:{x:0,y:0}},uSeg:{value:{x:0,y:0,z:0,w:0}},uForce:{value:0},uRad:{value:.022},uAspect:{value:1}},sim=pass(SIM,V);
+    var N={uSim:U.uSim,uRes:U.uRes,uTime:{value:12},uWater:{value:[.82,.915,.985]},uDeep:{value:[.52,.76,.95]},uNet:{value:1.15},uAmp:{value:.3},uGlint:{value:1},uK:{value:.25},uLine:{value:.5},uSun:{value:.74},uShow:{value:1}},floor=pass(FLOOR,N,1);
+    floor.renderOrder=4;floor.visible=false;A.group.add(floor);shell.onBeforeRender=function(r){gl2=r};
+    function water(dt,k){var c=A.canvas,q=320/Math.max(c.width,c.height),w=Math.round(c.width*q),h=Math.round(c.height*q),f=ptr.f;U.uRes.value={x:c.width,y:c.height};
+      if(!gl2||k>.4){ptr.f=0;wet=0}else{if(f>0)wet=6;
+        if(wet>0){if(!sheet[0]||sheet[0].height!==h||sheet[0].width!==w){sheet.forEach(function(s){s.dispose()});sheet=[0,1].map(function(){return new T.nWS(w,h,{type:f16+1,format:1023,minFilter:1006,magFilter:1006,depthBuffer:false})});V.uTexel.value={x:1/w,y:1/h};V.uAspect.value=c.width/c.height}
+          var old=gl2.getRenderTarget(),n;acc=Math.min(4,acc+dt*120);for(n=Math.floor(acc),acc-=n;n>0;n--){V.uPrev.value=sheet[flip].texture;V.uForce.value=ptr.f;V.uSeg.value={x:ptr.px,y:ptr.py,z:ptr.x,w:ptr.y};gl2.setRenderTarget(sheet[flip=1-flip]);gl2.render(sim,cam);ptr.f=0;ptr.px=ptr.x;ptr.py=ptr.y}
+          gl2.setRenderTarget(old);U.uSim.value=sheet[flip].texture;wet-=dt}}
+      U.WET.value=wet>0?1-io(seg(k,.04,.4)):0;floor.visible=wet>0;N.uShow.value=U.WET.value;N.uTime.value+=dt}
+    var t0=null,slow=0,tired=0;
     return function(t,g){var k=state.out,tall=cam.aspect<.8,az=Math.atan2(cam.position.x,cam.position.z),el=Math.atan2(cam.position.y-cube.position.y,Math.hypot(cam.position.x,cam.position.z)),e;
-      root.visible=k<1&&g<.5;if(!root.visible)return;cube.visible=false;var dt=t0===null?0:Math.min(.1,t-t0);t0=t;slow=c01(slow+(dt>.034?.02:-.01));/* a slow screen smooths the edges with fewer samples, and with none only while the scroll moves */U.Q.value=slow<1&&!tired?1:(tired=1,k>.02?0:.75);
-      mx+=((state.mx||0)-mx)*(1-Math.exp(-dt*7));my+=((state.my||0)-my)*(1-Math.exp(-dt*7));
+      root.visible=k<1&&g<.5;if(!root.visible){floor.visible=false;return}cube.visible=false;var dt=t0===null?0:Math.max(0,Math.min(.1,t-t0));t0=t;slow=c01(slow+(dt>.034?.02:-.01));/* a slow screen smooths the edges with fewer samples, and with none only while the scroll moves */U.Q.value=slow<1&&!tired?1:(tired=1,k>.02?0:.75);
+      water(dt,k);
       /* the rain waits above until the scroll starts */
       var fall=io(seg(k,.3,1));A.bars.forEach(function(b){b.m.position.y+=(1-fall)*26});
-      U.K.value=k;U.T.value=t;U.M.value.x=mx+.16*Math.sin(t*.37);U.M.value.y=my+.1*Math.sin(t*.29);U.PX.value=2*Math.tan(cam.fov*D/2)/A.canvas.height;
+      U.K.value=k;U.PX.value=2*Math.tan(cam.fov*D/2)/A.canvas.height;
       root.position.copy(cube.position);root.scale.setScalar(1);root.rotation.set(0,az,0);
-      if(kind===1){var S=tall?3.95:6.9;U.S.value=S;e=io(seg(k,.1,1));
-        root.rotation.x=(-el)*(1-e)+my*.05*(1-e);root.rotation.y=az+(mx*.09+.05*Math.sin(t*.5))*(1-e);root.position.y=mix(cube.position.y+(tall?1.1:.55),cube.position.y,e);
+      var S=tall?3.95:6.9;U.S.value=S;U.WH.value=S*.13;e=io(seg(k,.1,1));
+        root.rotation.x=-el*(1-e);root.rotation.y=az;root.position.y=mix(cube.position.y+(tall?1.1:.55),cube.position.y,e);
         cells.forEach(function(_,i){var L=U.uL.value,c=(cells[i][2]-tw/2)*S,o=Math.abs(i-1.5);L[i*4]=c*(1-io(seg(k,.34-.04*o,.8)));L[i*4+1]=0;L[i*4+2]=io(seg(k,.03+.05*(1.5-o),.42));L[i*4+3]=io(seg(k,.6,.92))});
         U.DROP.value=S*.19;U.ZM.value=S*.078;U.RUN.value=.02+1.3*io(seg(k,.2,.5))*(1-io(seg(k,.78,.98)));
         U.ROT.value=cube.rotation.y-root.rotation.y}
-      else{e=io(seg(k,.08,1));root.scale.setScalar(mix(tall?1.22:1.2,1,e));root.rotation.x=-el*.5*(1-e);root.position.y+=mix(tall?.9:-.1,0,e);
-        var from=(state.deg||(kind===2?-17:tall?31:26))+(kind===2?5:3)*Math.sin(t*.33)+mx*(kind===2?9:6),to=90+(cube.rotation.y-az)/D;U.ROT.value=mix(from,to,e)*D;U.S.value=kind===2?1.62:1.72;
-        U.DEN.value=io(seg(k,.05,.92));U.CUT.value=.2*(1-io(seg(k,.2,.8)))}}
   }};

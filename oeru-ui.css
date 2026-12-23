@@ -1,6 +1,4 @@
-/* /oeru: every screen of the product. Shared pieces: section shell, one screen tile, the enlarged view.
-   Three layouts sit on top: ?ou=a|b|c (oeru-ui-a/b/c.css and .js). */
-html[data-ou="a"] [data-oux]:not([data-oux="a"]),html[data-ou="b"] [data-oux]:not([data-oux="b"]),html[data-ou="c"] [data-oux]:not([data-oux="c"]){display:none!important}
+/* /oeru: every screen of the product. Shared pieces: section shell, one screen tile, the enlarged view. The stage and the list are in oeru-ui-stage.css and .js. */
 .ou{position:relative;background:#000;color:#e9e7e1;font-family:inherit;--ou-navy:#0a1b2e;--ou-ease:cubic-bezier(.32,.72,0,1)}
 .ou *{box-sizing:border-box}
 .ou h2{margin:0;font-size:clamp(40px,5.4vw,78px);line-height:1;font-weight:300;letter-spacing:-.035em;color:#fff;text-wrap:balance}

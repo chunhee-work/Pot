@@ -1,4 +1,4 @@
-/* /oeru layout C: the product family on one stage, each device opens as the real thing; below, every screen by part */
+/* /oeru: the product family on one stage, each device opens as the real thing; below, every screen by part */
 .ouc{overflow:clip}
 /* the stage stays while the page scrolls past it: oeru.com first, then For Workers over it */
 .ouc-top{height:1120vh;height:1120svh}
@@ -39,11 +39,10 @@
 /* the word itself is in the scene */
 .ouc-hero h2 b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .ouc .ouc-hero.is-home{color:#0b2a45;padding-top:max(94px,24.6vh)}.ouc-hero.is-home h2{color:inherit;font-size:clamp(21px,1.95vw,32px);line-height:1.1;font-weight:400;letter-spacing:-.022em}
-.ouc .ouc-hero:is(.is-ow2,.is-ow3){padding-top:max(94px,15.4vh)}
-.is-tall .ouc-hero.is-home{padding-top:calc(50svh - 34vw)}.is-tall .ouc-hero:is(.is-ow2,.is-ow3){padding-top:calc(50svh - 63vw)}.is-tall .ouc-hero.is-home h2{font-size:23px}
-@media (min-aspect-ratio:17/10){.ouc .ouc-hero.is-ow1{padding-top:max(94px,22.4vh)}}
-/* a phone on its side: the menu leaves no room above the cube, which carries the name itself */
-@media (max-height:519px){.ouc .ouc-hero.is-home{padding-top:88px}.ouc .ouc-hero:is(.is-ow2,.is-ow3) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.is-tall .ouc-hero.is-home{padding-top:calc(50svh - 34vw)}.is-tall .ouc-hero.is-home h2{font-size:23px}
+@media (min-aspect-ratio:17/10){.ouc .ouc-hero.is-home{padding-top:max(94px,22.4vh)}}
+/* a phone on its side */
+@media (max-height:519px){.ouc .ouc-hero.is-home{padding-top:88px}}
 /* nothing dissolves: the words leave over the top edge, the button under the bottom one */
 .ouc-hero.is-home h2{translate:0 calc(var(--off,0) * -34vh)}.ouc-hero.is-home :is(.ouc-visit,.ouc-cue){translate:0 calc(var(--off,0) * 40vh)}
 .ouc-hero.is-work{translate:0 calc(var(--in,0) * (100% + 90px))}.ouc-hero.is-work h3{translate:0 calc((var(--off,0) - var(--in,0)) * -70vh)}.ouc-hero.is-work .ouc-visit{translate:0 calc((var(--off,0) - var(--in,0)) * 40vh)}
@@ -74,7 +73,7 @@
 .is-flat .ouc-top{height:auto}.is-flat .ouc-pin{position:static;height:auto;overflow:visible;background:none}
 .is-flat .ouc-hero{position:relative;min-height:max(100svh,440px);background:#0a1e31 url(/assets/oeru-hero/globe-14d035ae.webp) 50% 60%/cover;padding-top:96px}
 .is-flat.is-tall .ouc-hero{background-image:url(/assets/oeru-hero/globe-m-c400bca9.webp);background-position:50% 72%}
-.is-flat .ouc-hero.is-ow1{background:#fff url(/assets/oeru-hero/open1-a5f541bd.webp) 50% 50%/auto 100% no-repeat}.is-flat.is-tall .ouc-hero.is-ow1{background-image:url(/assets/oeru-hero/open1-m-cca68fc5.webp);background-size:100% auto}.is-flat .ouc-hero.is-ow2{background:#fff url(/assets/oeru-hero/open2-ce81c8ff.webp) 50% 50%/auto 100% no-repeat}.is-flat.is-tall .ouc-hero.is-ow2{background-image:url(/assets/oeru-hero/open2-m-b0d4ed47.webp);background-size:100% auto}.is-flat .ouc-hero.is-ow3{background:#fff url(/assets/oeru-hero/open3-ab1829c2.webp) 50% 50%/auto 100% no-repeat}.is-flat.is-tall .ouc-hero.is-ow3{background-image:url(/assets/oeru-hero/open3-m-93b5cdbc.webp);background-size:100% auto}
+.is-flat .ouc-hero.is-home{background:#fff url(/assets/oeru-hero/open1-7671845a.webp) 50% 50%/auto 100% no-repeat}.is-flat.is-tall .ouc-hero.is-home{background-image:url(/assets/oeru-hero/open1-m-c80b25c6.webp);background-size:100% auto}
 .is-flat .ouc-hero.is-work{margin-top:clamp(56px,9vw,120px)}
 .is-flat .ouc-cue{display:none}
 .is-flat .ouc-pin{display:flex;flex-direction:column}
