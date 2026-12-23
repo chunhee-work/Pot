@@ -17,7 +17,7 @@
   /* look d: true once its files are here (or have failed); the first call, made by the home page only, fetches them */
   window.__worldsReady = function () {
     if (!CODE) return true;
-    if (!code) { code = 1; ['engine', 'loh', 'tcg', 'oeru', 'apc'].forEach(function (n) { var s = document.createElement('script'); left++; s.async = false; s.src = 'code-worlds/' + n + '.js'; s.onload = s.onerror = function () { left--; }; document.head.appendChild(s); }); }
+    if (!code) { code = 1; ['engine', 'loh', 'tcg', 'oeru', 'apc'].forEach(function (n) { var s = document.createElement('script'); left++; s.async = false; s.src = 'code-worlds/' + n + '.js'; s.onload = s.onerror = function () { left--; }; document.head.appendChild(s); }); /* the shape of the cars, the one big file: nothing waits for it, that world joins when it is here */ var c = document.createElement('script'); c.async = false; c.src = 'code-worlds/car.js'; document.head.appendChild(c); }
     return left === 0;
   };
   window.__worldsCode = CODE;
