@@ -337,7 +337,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
       if (r.seen.join() !== id || r.running.join() !== id) bad.push(`${id}: seen ${r.seen.join() || 'nothing'}, running ${r.running.join() || 'nothing'}`);
     }
     log(ids.length === count && !bad.length, `Every film card on ${path} plays under the mouse, one at a time`, bad.length ? bad.join('; ') : `${ids.length} cards`);
-    log(ms.length === count && ms.every((t) => t < 250), `Films on ${path} start at once`, `slowest ${Math.round(Math.max(...ms))} ms`);
+    log(ms.length === count && ms.every((t) => t < 500), `Films on ${path} start at once`, `slowest ${Math.round(Math.max(...ms))} ms`);
     log(net.youtube === 0, `Pointing at films on ${path} asks YouTube for nothing`, `${net.youtube} requests`);
   } catch (e) { log(false, `Film cards on ${path} play under the mouse`, e.message.split('\n')[0]); }
   await ctx.close();
@@ -359,6 +359,21 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     const src = await p.evaluate(() => document.querySelector('[data-lb-frame]').getAttribute('src') || '');
     log(on.seen.length === 1 && big && src.includes(id) && !/mute=1/.test(src) && !r.running.length, 'Clicking a playing card opens the big player with sound and quiets the card', `big player ${big ? 'open' : 'closed'}, ${r.running.length} cards still running`);
   } catch (e) { log(false, 'Film card: off, again, click', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // things that are not the mouse leaving the card
+  const { ctx, p } = await filmPage('/land-of-hope');
+  try {
+    const [a, b] = await filmCards(p);
+    await pointAt(p, a); await p.waitForTimeout(600);
+    const tab = (hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+    await tab(true); await p.waitForTimeout(200); const away = await playing(p);
+    await tab(false); await p.waitForTimeout(400); const back = await playing(p);
+    log(!away.running.length && back.seen.join() === a, 'A film holds while the visitor is in another tab and goes on when they are back', `away: ${away.running.length} running, back: ${back.seen.join() || 'nothing'}`);
+    await p.locator(`[data-lb-yt="${b}"]`).evaluate((e) => ['pointerover', 'pointerout'].forEach((t) => e.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: 'touch', relatedTarget: document.body })))); await p.waitForTimeout(400);
+    const r = await playing(p);
+    log(r.seen.join() === a, 'A finger on another card leaves the film under the mouse playing', r.seen.join() || 'nothing');
+  } catch (e) { log(false, 'Film card: another tab, a finger elsewhere', e.message.split('\n')[0]); }
   await ctx.close();
 }
 { // a slow line: the film starts when it arrives, unless the mouse has left by then

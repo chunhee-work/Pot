@@ -75,13 +75,17 @@
     film(card).play().catch(function () {}); // refused or interrupted: the still stays
   });
   document.addEventListener('pointerout', function (e) {
+    if (e.pointerType !== 'mouse') return;
     var card = e.target.closest && e.target.closest('[data-lb-yt]');
     if (!card || card.contains(e.relatedTarget)) return;
     card.parentNode.classList.remove('hp-lit');
     stop();
   });
   document.addEventListener('click', stop, true); // the big player takes over
-  document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });
+  document.addEventListener('visibilitychange', function () { // another tab: hold the film, and go on when the visitor is back
+    var v = cur && cur._hp;
+    if (v) document.hidden ? v.pause() : v.play().catch(function () {});
+  });
 
   /* fetch ahead, for a mouse and a line that can spare it */
   function ahead() {
