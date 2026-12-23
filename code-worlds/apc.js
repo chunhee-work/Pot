@@ -103,7 +103,7 @@
             'vec3 al=mix(k.c,k.c*k2.c*2.3,.45)*(.80+.35*h1(floor(h/2.4)*7.+vR*31.));al*=(1.-.72*ln)*(1.-.88*ho);al*=1.-.55*smoothstep(.55,.0,h)*k.h;' +
             /* the deep places between the ribs keep their dark */
             'float side=1.-abs(dot(n,vec3(step(9.,abs(vW.x-vL.x)),0.,1.-step(9.,abs(vW.x-vL.x)))));float dp=mix(1.,.45,sat(side))*mix(1.,.35,step(.88,vS.z)*step(vS.x,.55)+step(.88,vS.x)*step(vS.z,.55)*step(9.,vS.y));float rl=ringl(vW,nn),fo=foot(vW,nn);vec3 c=al*(vec3(1.,1.02,1.05)*rl*mix(.34,.085,cl)*mix(1.,.7,1.-dp)+vec3(.96,.98,1.04)*fo*.50*dp*smoothstep(-.35,.5,1.2-h*.08)+vec3(.007,.0085,.011));vec3 r=reflect(-v,nn);c+=hall(vW,r,.5)*fres(n,v,.02)*.10*dp;' +
-            'vec3 q=vS*.5-abs(vL);float ed=smoothstep(.035,.0,min(q.x,q.z));c*=1.+.5*ed*k2.h;float t=touch(vW);c+=ICE*ed*t*.8;c+=ICE*ring(vW)*.5;oC=vec4(fog(c,vW,.017),1.);}');
+            'vec3 q=vS*.5-abs(vL);float ed=smoothstep(.035,.0,abs(n.x)>.5?q.z:q.x);c*=1.+.5*ed*k2.h;float t=touch(vW);c+=ICE*ed*t*.8;c+=ICE*ring(vW)*.5;oC=vec4(fog(c,vW,.017),1.);}');
           var P = [], Z = []; [-1, 1].forEach(function (s) { for (var z = 12; z > -46; z -= 1.7) { P.push(s * (12.4 - (r() < .3 ? .35 : 0)), 0, z, 0); Z.push(.9, 26, 1.02, r()); P.push(s * 13.3, 0, z - .85, 0); Z.push(.5, 26, .9, r()); } }); for (var x = -13; x < 14; x += 1.7) { P.push(x, 0, -46, 0); Z.push(1.02, 26, .9, r()); P.push(x + .85, 0, -47, 0); Z.push(.9, 26, .5, r()); }
           /* the roof: a slab on deep beams, with a pipe or two */
           P.push(0, 12.6, -17, 0); Z.push(30, .3, 64, .5); for (var z = 12; z > -46; z -= 4) { P.push(0, 11.9, z, 0); Z.push(26, .75, .42, r()); } [-8.2, 8.2].forEach(function (x) { P.push(x, 11.6, -17, 0); Z.push(.34, .34, 62, r()); });
