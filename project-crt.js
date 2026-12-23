@@ -3,6 +3,10 @@
    Each project arrives as a curved, glass-fronted screen rising from below, opens up to fill the screen,
    then the camera keeps pushing into it as you scroll; leaving, it folds back into a screen
    and drifts off the top while the next one rises. Drawn with WebGL on the projects' own videos.
+   2026-12-23 "make the switching better": the hand-over never leaves an empty black screen, the next name arrives
+   half way, and a scroll that stops half way finishes by itself. Looks: ?sw=b (default) the next project opens as a
+   window in the middle while the camera flies on into it; a: the next one slides up over this one; c: the camera pulls
+   back a little and pans sideways to it; 0: the first version (both fold to small screens).
    No WebGL or reduced motion: the page keeps the plain cross-fade. Exposes window.__crtK (which project
    is showing) for project-hero.js. */
 (function () {
@@ -11,6 +15,7 @@
   var d = document.documentElement;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var T = .8, H = 1;                       /* stretch of scroll for a hand-over and for a hold, in project units */
+  var SW = (/[?&]sw=([abc0])/.exec(location.search) || [0, 'b'])[1], K = SW === '0' ? .5 : .4;   /* K: where the next project takes over */
   function on() { return d.getAttribute('data-pc') === 'c' && d.getAttribute('data-pt') === 'd' && d.getAttribute('data-view') === 'home'; }
   function sm(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -99,14 +104,31 @@
     if (i >= n - 1) return { k: n - 1, list: [{ i: n - 1, role: 'hold', h: Math.min(1, (y - (n - 1) * (H + T)) / H) }] };
     if (r < H) return { k: i, list: [{ i: i, role: 'hold', h: r / H }] };
     var q = (r - H) / T;
-    return { k: q < .5 ? i : i + 1, list: [{ i: i, role: 'out', q: q }, { i: i + 1, role: 'in', q: q }] };
+    return { k: q < K ? i : i + 1, list: [{ i: i, role: 'out', q: q }, { i: i + 1, role: 'in', q: q }] };
   }
   function draw(W, Hh, now, st, s) {
     var mob = W < 768, cs = mob ? .74 : .5, cw = W * cs, ch = Hh * cs, off = Hh / 2 + ch / 2 + 60;
     var o = { bow: 0, x: 0, y: 0, w: W, h: Hh, tilt: 0, bulge: 0, zoom: 1, bezel: 0, rad: 0, glitch: 0, blur: 0, dim: 1, barrel: 0 };
     function card(e) { o.w = lerp(cw, W, e); o.h = lerp(ch, Hh, e); o.rad = lerp(mob ? 16 : 20, 0, e); }
-    var push = 1.22;
+    var push = 1.22, alpha = 1, q0 = st.q, incoming = st.role === 'in';
     if (st.role === 'hold') { o.zoom = 1 + (push - 1) * st.h; }
+    else if (SW === 'b') {
+      /* one unbroken push: this picture keeps coming closer, the next opens in its middle and becomes the screen */
+      if (incoming) {
+        var g = Math.pow(sm(q0), 1.25), s0 = mob ? .3 : .2; g = s0 + (1 - s0) * g;
+        o.w = W * g; o.h = Hh * g; o.rad = (mob ? 18 : 26) * Math.min(1, (1 - g) * 5); o.zoom = 1 + .3 * (1 - g); alpha = sm(q0 / .14);
+      } else { o.zoom = push + 1.1 * q0 * q0; o.dim = 1 - .38 * sm(q0 * 1.3); }
+    } else if (SW === 'a') {
+      /* the next picture slides up over this one, which sinks back a little */
+      var ea = sm(q0);
+      if (incoming) { o.y = -(1 - ea) * (Hh + 2); o.rad = (mob ? 24 : 36) * Math.min(1, (1 - ea) * 6); o.zoom = 1 + .22 * (1 - ea); }
+      else { var k1 = 1 - .1 * ea; o.w = W * k1; o.h = Hh * k1; o.y = ea * Hh * .07; o.rad = (mob ? 24 : 36) * Math.min(1, ea * 6); o.zoom = push; o.dim = 1 - .65 * ea; }
+    } else if (SW === 'c') {
+      /* the camera steps back a little, pans to the picture hanging next to this one and steps in again */
+      var pull = sm(q0 / .32) * sm((1 - q0) / .32), k2 = 1 - (mob ? .12 : .16) * pull, tr = sm((q0 - .1) / .8), gap = (mob ? 14 : 28) * pull, dist = W * k2 + gap;
+      o.w = W * k2; o.h = Hh * k2; o.rad = (mob ? 18 : 24) * pull; o.x = incoming ? (1 - tr) * dist : -tr * dist;
+      o.zoom = incoming ? 1 + .12 * (1 - tr) : push;
+    }
     else if (st.role === 'in') {
       var q = st.q, a = sm(q / .55), b = sm((q - .55) / .45);
       card(b); o.y = -(1 - a) * off; o.tilt = -(1 - a) * .7; 
@@ -124,7 +146,7 @@
     gl.uniform2f(U.uTexSize, s.w, s.h); gl.uniform2f(U.uPos, s.pos[0], s.pos[1]); gl.uniform1f(U.uCrop, s.crop); gl.uniform2f(U.uCropC, s.cropC[0], s.cropC[1]);
     gl.uniform1f(U.uZoom, o.zoom); gl.uniform1f(U.uBarrel, o.barrel); gl.uniform1f(U.uCA, 0);
     gl.uniform1f(U.uGlitch, o.glitch); gl.uniform1f(U.uTime, (now - t0) / 1000); gl.uniform1f(U.uBezel, o.bezel); gl.uniform1f(U.uRadius, o.rad);
-    gl.uniform1f(U.uBlur, o.blur); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uDim, o.dim);
+    gl.uniform1f(U.uBlur, o.blur); gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uDim, o.dim);
     var mk = !!markTex && !!s.it.querySelector('.ph-oeru-mark'), mw = mob ? .58 : Math.min(.3, 380 / W), mh = mw * W / Hh;
     gl.uniform1f(U.uMarkOn, mk ? 1 : 0); gl.uniform1f(U.uMarkTurn, Math.cos(Math.sin((now - t0) / 1000 * Math.PI / 5) * 24 * Math.PI / 180));
     gl.uniform4f(U.uMarkR, mob ? .5 - mw / 2 : .5, 1 - (mob ? .12 : .09) - mh, mw, mh);
@@ -134,12 +156,31 @@
   var GL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*/<>+=';
   function scramble(el) {
     if (!el) return; var full = el.getAttribute('data-full'); if (full == null) { full = el.textContent; el.setAttribute('data-full', full); }
-    var s = performance.now(), D = 700;
+    var s = performance.now(), D = 480;
     (function f(n) {
       var k = Math.min(1, (n - s) / D), shown = Math.floor(full.length * k), out = '';
       for (var i = 0; i < full.length; i++) out += i < shown || full[i] === ' ' ? full[i] : GL[(Math.random() * GL.length) | 0];
       el.textContent = out; if (k < 1) requestAnimationFrame(f);
     })(s);
+  }
+  /* a scroll that stops in the middle of a hand-over finishes it, in the direction it was going */
+  var still = 0, dir = 1, held = false, glide = null, lastTop = null, fx = null;
+  function letGo() { glide = null; still = performance.now(); }
+  addEventListener('wheel', letGo, { passive: true }); addEventListener('keydown', letGo);
+  addEventListener('pointerdown', function () { held = true; letGo(); }); addEventListener('pointerup', function () { held = false; letGo(); });
+  addEventListener('touchstart', function () { held = true; letGo(); }, { passive: true });
+  ['touchend', 'touchcancel', 'pointercancel', 'blur'].forEach(function (e) { addEventListener(e, function (v) { held = !!(v.touches && v.touches.length); letGo(); }); });
+  function settle(now, x, n, top, span, total) {
+    var y = scrollY;
+    if (glide) {
+      var g = Math.min(1, (now - glide.t) / glide.ms), e = g < .5 ? 2 * g * g : 1 - Math.pow(-2 * g + 2, 2) / 2;
+      scrollTo({ top: glide.a + (glide.b - glide.a) * e, behavior: 'instant' }); lastTop = scrollY; if (g >= 1) { glide = null; still = now; } return;
+    }
+    if (lastTop === null || Math.abs(y - lastTop) > .5) { if (lastTop !== null) dir = y > lastTop ? 1 : -1; lastTop = y; still = now; return; }
+    if (held || now - still < 160 || x <= 0 || x >= total) return;
+    var i = Math.floor(x / (H + T)), q = (x - i * (H + T) - H) / T; if (i >= n - 1 || q <= .001 || q >= .999) return;
+    var fwd = dir > 0 ? q > .2 : q > .8, to = (fwd ? (i + 1) * (H + T) : i * (H + T) + H) / total * span + top, far = Math.abs(to - y);
+    if (far > 1) glide = { a: y, b: fwd ? Math.ceil(to) : Math.floor(to), t: now, ms: Math.max(260, Math.min(700, far * 1.8)) };
   }
   var wasOn = false;
   function frame(now) {
@@ -152,7 +193,13 @@
     var y = scrollY, dt = Math.max(8, now - (frame.t || now - 16)); frame.t = now; vel = lerp(vel, (y - lastY) / dt * 16, .2); lastY = y;
     var its = [].slice.call(document.querySelectorAll('.ph-it')), n = its.length; if (!n) return;
     var rr = track.getBoundingClientRect(), span = track.offsetHeight - innerHeight, f = span > 0 ? Math.min(1, Math.max(0, -rr.top / span)) : 0;
-    var total = n * H + (n - 1) * T, x = f * total, A = at(x, n);
+    var total = n * H + (n - 1) * T, x = f * total;
+    if (SW !== '0') {
+      settle(now, x, n, rr.top + scrollY, span, total);
+      /* wheel steps are smoothed out; a jump (End key, a link, coming back) lands at once */
+      fx = fx === null || Math.abs(x - fx) > 1.2 ? x : Math.abs(x - fx) < .0005 ? x : lerp(fx, x, 1 - Math.exp(-Math.min(100, dt) / 80)); x = fx;
+    }
+    var A = at(x, n);
     window.__crtK = A.k;
     var sr = stage.getBoundingClientRect(), W = sr.width, Hh = sr.height, dpr = Math.min(devicePixelRatio || 1, 1.5);
     if (sr.bottom < 0 || sr.top > innerHeight) return;
@@ -166,8 +213,9 @@
       var sv = it.querySelector('section-video'); if (near && sv) { sv.offstage = false; if (sv.play) sv.play(); }
       /* the words show while the project fills the screen */
       var bd = it.querySelector('.ph-body'), st = vis[i], op = 0;
-      if (st) op = st.role === 'hold' ? 1 : st.role === 'in' ? sm((st.q - .82) / .18) : 1 - sm(st.q / .14);
-      var css = 'opacity: ' + op.toFixed(3) + '; visibility: ' + (op > .02 ? 'visible' : 'hidden') + ';';   /* unseen words must not take a click */
+      if (st && SW !== '0') op = st.role === 'hold' ? 1 : st.role === 'in' ? sm((st.q - .36) / .2) : 1 - sm((st.q - .08) / .26);
+      else if (st) op = st.role === 'hold' ? 1 : st.role === 'in' ? sm((st.q - .82) / .18) : 1 - sm(st.q / .14);
+      var css = 'opacity: ' + op.toFixed(3) + '; visibility: ' + (op > .02 ? 'visible' : 'hidden') + (op < .5 ? '; pointer-events: none;' : ';');   /* unseen words must not take a click */
       if (bd && bd.__css !== css) { bd.__css = css; bd.style.cssText = css; }
       if (op > .5 && shown !== i) { shown = i; scramble(it.querySelector('.ph-t')); scramble(it.querySelector('.ph-s')); }
     });
