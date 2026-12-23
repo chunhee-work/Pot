@@ -253,8 +253,11 @@
     }
     var ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     function un(m, x, y, z) { var w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w]; }
-    /* the page draws its cards on the same canvas: never leave one of our vertex arrays open for it to write into */
-    function shut() { gl.bindVertexArray(null); }
+    /* the page draws its films on the same canvas: hand it back as it was (a vertex array or a frame buffer of ours left open turns a resting film black) */
+    function shut() {
+      gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
     shut();
     return { draw: function (o) { draw(o); shut(); }, want: function (i) { want(i); shut(); }, wave: hit, rest: function () { live = false; feed(soft ? 40 : 5); shut(); }, code: true,
       look: function () { return { scale: scale, on: W4.map(function (w) { return !!w.on; }), bad: W4.map(function (w) { return w.err || !!w.bad; }), flip: W4.map(function (w) { return w.flip; }), samples: SAMP }; },
