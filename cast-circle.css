@@ -1,0 +1,88 @@
+/* Land of Hope, the cast as a circle: cast-circle.js. ?cast=a|b|c picks the view, 0 = the twelve cards.
+   html[data-castv] is set in the head, so the cards never flash before the circle is there. */
+@media not print{
+html[data-castv]:not([data-castv="0"]) [data-cast]{height:100vh;height:100svh;min-height:max(480px,min(600px,100svh));max-height:1200px;padding:0!important}
+html[data-castv]:not([data-castv="0"]) [data-cast] [data-voices],
+html[data-castv]:not([data-castv="0"]) [data-cast-head]>span{display:none!important}
+html[data-castv]:not([data-castv="0"]) [data-cast-head]{position:absolute!important;inset:0;max-width:none!important;margin:0!important;padding:0!important;pointer-events:none;z-index:4!important}
+html[data-castv]:not([data-castv="0"]) [data-cast-head]>*{opacity:1!important;transform:none!important;transition:opacity .45s ease!important}
+}
+.cc{position:absolute;inset:0;z-index:3;overflow:hidden;color:#f5f5f2;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:grab}
+.cc.is-held,.cc.is-held .cc-hit{cursor:grabbing}
+.cc-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cc-sky{max-width:none!important;position:absolute;inset:-3%;width:106%;height:106%;object-fit:cover;opacity:.34;filter:brightness(.7) saturate(.7);-webkit-mask:linear-gradient(180deg,transparent,#000 26%,#000 62%,transparent);mask:linear-gradient(180deg,transparent,#000 26%,#000 62%,transparent);transition:opacity .7s ease}
+.cc.is-in .cc-sky{opacity:.12}
+
+/* the chosen one's own place: it settles while they come forward */
+.cc-env{position:absolute;inset:-2.5%;overflow:hidden;pointer-events:none;-webkit-mask:linear-gradient(180deg,transparent 2%,#000 14%,#000 84%,transparent 98%);mask:linear-gradient(180deg,transparent 2%,#000 14%,#000 84%,transparent 98%)}
+.cc-env img{max-width:none!important;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%;opacity:0;scale:1.09;filter:brightness(.74);transition:opacity .7s ease,scale 0s .7s}
+.cc-env img.on{opacity:1;scale:1;transition:opacity .9s ease .1s,scale 2.4s cubic-bezier(.16,1,.3,1)}
+
+/* title: in views a and b it is drawn inside the 3D scene, so the page keeps it for screen readers and search */
+@media not print{
+html[data-castv="a"].cc-on [data-cast-head] h2,html[data-castv="b"] [data-cast-head] h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html[data-castv="a"]:not(.cc-on) [data-cast-head] h2{position:absolute;left:0;right:0;top:var(--cc-top,14svh);margin:0!important;text-align:center;font-size:var(--cc-size,clamp(48px,9vw,130px))!important;line-height:.94!important;letter-spacing:-.03em!important;white-space:nowrap}
+html[data-castv="a"]:not(.cc-on) [data-cast-head] h2 b{display:block}
+html[data-castv="c"] [data-cast-head] h2{position:absolute;left:0;right:0;top:clamp(84px,11svh,124px);text-align:center;margin:0!important;padding:0 22px}
+@media (max-width:640px){html[data-castv="c"] [data-cast-head] h2 b{display:block}}
+html[data-castv]:not([data-castv="0"]) [data-cast-head]>p{text-wrap:balance!important}
+html[data-castv]:not([data-castv="0"]) [data-cast-head]>p{position:absolute;left:50%;bottom:clamp(24px,4.4svh,46px);width:min(640px,100% - 44px);max-width:none!important;margin:0 0 0 calc(min(640px,100% - 44px)/-2)!important;text-align:center;font-size:15.5px!important}
+html[data-castv]:not([data-castv="0"]) [data-cast]:has(.cc.is-in) [data-cast-head]>*{opacity:0!important}
+}
+
+/* one button over each character: click, hover, Tab */
+.cc-hits{position:absolute;inset:0}
+.cc-hit{position:absolute;left:-59px;top:-104px;width:118px;height:208px;padding:0;border:0;background:none;color:#f5f5f2;font:inherit;cursor:pointer;visibility:hidden;touch-action:pan-y;-webkit-tap-highlight-color:transparent;will-change:transform}
+.cc-hit span{position:absolute;left:50%;top:100%;translate:-50% 0;scale:var(--q,1);transform-origin:50% 0;margin-top:8px;white-space:nowrap;font-size:12.5px;line-height:20px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 0 10px #000,0 0 3px #000}
+.cc-hit:focus-visible{outline:none}
+.cc-hit:focus-visible span{outline:2px solid #f5f5f2;outline-offset:5px;border-radius:4px}
+
+/* the introduction */
+.cc-card{position:absolute;z-index:5;left:max(clamp(22px,4vw,56px),50% - 600px + clamp(22px,4vw,56px));top:50%;translate:0 -50%;width:min(500px,44vw);opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s;cursor:auto}
+.cc::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .6s ease;background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(0,0,0,.76) 32%,rgba(0,0,0,.34) 48%,transparent 62%)}
+.cc.is-in::after{opacity:1}
+/* the floor sinks into black under the caption */
+.cc-hits::before{content:"";position:absolute;left:0;right:0;bottom:0;height:26%;background:linear-gradient(0deg,#000 34%,transparent);pointer-events:none;transition:opacity .5s ease}
+.cc.is-in .cc-hits::before{opacity:0}
+.cc.is-in .cc-card{opacity:1;visibility:visible;transition:opacity .5s ease .2s,visibility 0s}
+.cc-role{font-size:clamp(20px,2vw,28px);font-weight:200;letter-spacing:-.01em;line-height:1.2;color:#f5f5f2}
+.cc-name{font-size:clamp(56px,7.4vw,112px);font-weight:800;letter-spacing:-.035em;line-height:.94;margin:6px 0 0 -.04em;color:#f5f5f2;overflow-wrap:anywhere}
+.cc-line{margin-top:26px;text-wrap:pretty;font-size:clamp(18px,1.6vw,22px);font-weight:300;line-height:1.5;max-height:calc(1.5em*5);overflow-y:auto;scrollbar-width:none;outline:none;-webkit-user-select:text;user-select:text}
+.cc-line::-webkit-scrollbar{display:none}
+.cc-line.more{-webkit-mask:linear-gradient(180deg,#000 66%,transparent);mask:linear-gradient(180deg,#000 66%,transparent)}
+.cc-line span{color:#b0b0a9;transition:color .18s ease}
+.cc-line span.on{color:#f5f5f2}
+.cc-row{display:flex;align-items:center;gap:10px;margin-top:30px}
+.cc-row button{height:56px;padding:0;border:0;background:none;color:#f5f5f2;font:inherit;cursor:pointer;display:grid;place-items:center;border-radius:999px;transition:background .25s ease,color .25s ease}
+.cc-row button:focus-visible{outline:2px solid #f5f5f2;outline-offset:3px}
+.cc-row button{flex:none}
+.cc-play{position:relative;width:56px;background:#f5f5f2!important;color:#0a0a0a!important}
+.cc-play i{display:grid}
+.cc-ring{position:absolute;inset:-5px;width:66px;height:66px;rotate:-90deg;fill:none;stroke-width:2}
+.cc-ring circle{stroke:rgba(245,245,242,.16)}
+.cc-ring .cc-arc{stroke:var(--c);stroke-dasharray:1;stroke-dashoffset:1}
+.cc-step{width:48px;height:48px!important;margin-left:6px}
+.cc-step+.cc-step{margin-left:-4px}
+.cc-back{padding:0 16px!important;height:48px!important;font-size:14.5px!important;font-weight:500!important;color:#c4c4bd!important;white-space:nowrap}
+@media (hover:hover){.cc-step:hover{background:rgba(245,245,242,.1)}.cc-back:hover{color:#f5f5f2!important}}
+.cc-card.go .cc-role,.cc-card.go .cc-name,.cc-card.go .cc-line,.cc-card.go .cc-row{animation:ccup .7s cubic-bezier(.16,1,.3,1) both}
+.cc-card.go .cc-name{animation-delay:.06s}.cc-card.go .cc-line{animation-delay:.12s}.cc-card.go .cc-row{animation-delay:.18s}
+@keyframes ccup{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+
+/* upright screens: the character above, the introduction below */
+.is-tall .cc-card{left:22px;right:22px;width:auto;max-width:560px;margin:0 auto;top:auto;bottom:max(26px,env(safe-area-inset-bottom,0px) + 18px);translate:none}
+.is-tall.cc::after{background:linear-gradient(0deg,rgba(0,0,0,.94) 0%,rgba(0,0,0,.82) 32%,transparent 52%)}
+.is-tall .cc-env{bottom:38%;-webkit-mask:linear-gradient(180deg,transparent 2%,#000 16%,#000 66%,transparent);mask:linear-gradient(180deg,transparent 2%,#000 16%,#000 66%,transparent)}
+.is-tall .cc-env img{object-position:50% 50%}
+.is-tall .cc-role{font-size:19px}
+.is-tall .cc-name{font-size:clamp(46px,14.5vw,84px)}
+.is-tall .cc-line{margin-top:14px;font-size:17px;min-height:calc(1.5em*4);max-height:calc(1.5em*5)}
+.is-tall .cc-row{margin-top:16px}
+@media (max-width:379px){.cc-row{gap:4px}.cc-step,.cc-step+.cc-step{width:44px;margin-left:0}.cc-back{padding:0 4px!important;font-size:13.5px!important}}
+/* low, wide screens (a phone on its side) */
+@media (max-height:500px) and (min-aspect-ratio:1/1){html[data-castv]:not([data-castv="0"]) [data-cast]{min-height:340px}html[data-castv]:not([data-castv="0"]) [data-cast-head]>p{font-size:12.5px!important;line-height:1.45!important;bottom:12px}html[data-castv="c"] [data-cast-head] h2{top:22px;font-size:34px!important}.cc-role{font-size:17px}.cc-row{margin-top:10px!important}}
+@media (max-height:640px) and (min-aspect-ratio:1/1){.cc-name{font-size:clamp(44px,13vh,72px)}.cc-line{margin-top:14px;max-height:calc(1.5em*4);font-size:17px}.cc-row{margin-top:16px}}
+@media (max-width:640px){.cc-hit span{font-size:11px;letter-spacing:.12em}html[data-castv]:not([data-castv="0"]) [data-cast-head]>p{font-size:14.5px!important;line-height:1.5}}
+@media (prefers-reduced-motion:reduce){.cc-card.go *{animation:none!important}.cc-env img{scale:1!important;transition:opacity .2s ease!important}}
+/* on paper: the twelve cards */
+@media print{.cc{display:none}}
