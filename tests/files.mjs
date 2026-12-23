@@ -1,7 +1,7 @@
-// Nothing on the site is missing: every picture, style, script and link is there; every page can be opened and found, runs without a
-// script error, and has the same menu as the others.
-// Run: node tests/serve.mjs, then node tests/files.mjs [baseUrl]   (default http://localhost:8080). It also takes the address of a preview
-// or of the live site. That is about 2,200 requests each time, and Vercel's free plan has a million a month, for the visitors too.
+// Nothing on the site is missing: every picture, style and script is there, and what every link to this site leads to (links to other
+// sites: open them yourself); every page can be opened and found, runs without a script error, and has the same menu as the others.
+// Run: node tests/serve.mjs, then node tests/files.mjs [baseUrl]   (default http://localhost:8080). It also takes the address of a
+// preview. That is about 2,200 requests each time, and Vercel's free plan has a million a month, for the visitors too.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { base, chromium, PAGES, settles } from './lib/page.mjs';
@@ -14,7 +14,7 @@ const ours = (what) => execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exc
 
 /* 1. What a page asks this site for arrives, and none of its scripts breaks, scrolling from its first screen to its last. Four pages
       at the same time. On a real line a page may stumble once, so a page that is not complete is opened once more. */
-const browser = await chromium.launch(), menus = new Map();
+const browser = await chromium.launch(), menus = new Map(), places = new Map();
 const visits = WIDTHS.flatMap((w) => pages.map((path) => [path, w]));
 /* the menu as a visitor gets it: the words that show and where they lead, and what is wrong with it */
 const menuOf = () => {
@@ -24,6 +24,9 @@ const menuOf = () => {
     wrong: [[row.scrollWidth - row.clientWidth > 6, 'is cut off'], [getComputedStyle(row).maskImage !== 'none', 'fades out at its end'], [!links.some((a) => a.hasAttribute('aria-haspopup')), 'opens no list under Projects'],
       [!nav.querySelector('canvas'), 'has no metal edge'], [getComputedStyle(nav).position !== 'fixed', 'has no style']].filter(([is]) => is).map(([, what]) => what).join(', ') };
 };
+/* the places on a page that a link can name with a #, and the places its own links name */
+const placesOf = () => { const real = (what) => [...document.querySelectorAll(what)].filter((e) => !e.closest('x-dc'));
+  return { has: real('[id]').map((e) => e.id), to: real('a[href*="#"]').map((a) => new URL(a.href)).filter((u) => u.origin === location.origin && u.hash.length > 1).map((u) => u.pathname + u.hash) }; };
 async function visit(path, w) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
   ctx.setDefaultTimeout(60000); // for a slow machine
@@ -33,7 +36,7 @@ async function visit(path, w) {
   try {
     await p.goto(base + path, { waitUntil: 'load' });
     for (let y = 0; y < await p.evaluate(() => document.documentElement.scrollHeight); y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120); }
-    menus.set(`${path} @${w}`, await settles(() => p.evaluate(menuOf), (m) => !m?.wrong));
+    menus.set(`${path} @${w}`, await settles(() => p.evaluate(menuOf), (m) => !m?.wrong)); places.set(`${path} @${w}`, await p.evaluate(placesOf));
     return [!wrong.size && asked.size > 1, [...wrong].join(', ') || `${asked.size} files`];
   } catch (e) { return [false, e.message.split('\n')[0]]; } finally { await ctx.close(); }
 }
@@ -43,7 +46,7 @@ await Promise.all([1, 2, 3, 4].map(async () => {
 await browser.close();
 
 /* 2. The same for what no page asks for by itself at this screen size: other picture sizes, the CV file, the picture behind a click,
-      the kind of film that only Safari takes, every link */
+      the kind of film that only Safari takes, every link to this site */
 const text = new Map(), names = new Set(), need = (file) => names.add('/' + file.replace(/^\.?\//, '')), mine = ours('.'), missing = [];
 async function ask(path, how) { // three tries, for the same reason
   for (let left = 2; ; left--) { try { const r = await fetch(new URL(path, base + '/'), how); if (r.status < 500 || !left) return r; } catch (e) { if (!left) return { status: 'no answer', text: () => '' }; } await pause(1000); }
@@ -63,7 +66,11 @@ for (const t of text.values()) {
 }
 const todo = [...names];
 await Promise.all(Array.from({ length: 8 }, async () => { while (todo.length) { const file = todo.shift(), r = await ask(file, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${file}`); } }));
-check(names.size > 100 && !missing.length, 'Every file and link named in the code is there', missing.length ? 'missing: ' + missing.join(', ') : `${names.size} names`);
+check(names.size > 100 && !missing.length, 'Every file that the code names is there, and every page of this site that it links to', missing.length ? 'missing: ' + missing.join(', ') : `${names.size} names`);
+const spots = [...places].flatMap(([on, { to }]) => to.map((link) => { const [page, id] = link.split('#'), w = on.split(' @')[1]; return [`${link} (on ${on})`, places.get(`${page} @${w}`)?.has.includes(decodeURIComponent(id))]; }));
+for (const { source, destination } of redirects) if (destination.includes('#')) { const [page, id] = destination.split('#'); spots.push([`${destination} (from ${source})`, places.get(`${page} @1280`)?.has.includes(id)]); }
+const nowhere = [...new Set(spots.filter(([, there]) => !there).map(([link]) => link))];
+check(spots.length > 20 && !nowhere.length, 'Every link into the middle of a page (with a #) leads to a place that is on it', nowhere.length ? 'not there: ' + nowhere.join(', ') : `${spots.length} links`);
 
 /* 3. A page needs more than its file: an address, a line for search engines, and the same menu as the others */
 const files = ours(':(glob)*.html').filter((f) => f !== '404.html');

@@ -6,8 +6,9 @@
  * It only reads. What changes something is printed, for you to run. Test: tests/pr.mjs.
  *
  * Why it exists: GitHub can be told to refuse an untested merge only in a public or a paid repository, and never what goes live, because
- * that is done at Vercel. Why the tests run on the machine of whoever makes the change: GitHub took 19 minutes for what takes about 6
- * there (2026-12-23).
+ * that is done at Vercel. Vercel refuses what does not come with the word YES (ignoreCommand in vercel.json); who gets that word is
+ * decided here. Why the tests run on the machine of whoever makes the change: GitHub took 19 minutes for what takes about 6 there
+ * (2026-12-23).
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 
 const REPO = 'chunhee-work/Pot'
 const TEAM = 'chunhee00s-projects', SITE = 'chunhee-portfolio' // at Vercel; the live site is https://SITE.vercel.app
+const YES = 'chun-hee-said-yes' // Vercel is told this in place of the branch, it is the only free text there
 const TRIES = 10
 
 /** What the Vercel tool create_deployment is given to put one commit online. */
@@ -33,7 +35,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   const end = (ready = false) => ({ ready, text: text.join('\n') })
   const api = `gh api repos/${REPO}`, me = `node scripts/pr.mjs ${n}`
   const live = (await gh('')).default_branch
-  const newest = (await gh(`/commits/${live}`)).sha
+  const top = await gh(`/commits/${live}`), newest = top.sha
   let pr = await gh(`/pulls/${n}`)
   const fetch = `(git fetch --unshallow origin ${live} || git fetch origin ${live})` // the first one is for a copy without its history
 
@@ -42,6 +44,8 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   const others = (await gh('/pulls?state=all&per_page=100')).filter((p) => p.number !== Number(n) && p.base.ref === live && p.head.repo?.full_name === REPO)
   const commitsOf = (number) => gh(`/pulls/${number}/commits?per_page=100`), commits = await commitsOf(n), inIt = []
   for (const p of others) if ((p.merged_at ? [p.head] : await commitsOf(p.number)).some(({ sha }) => commits.some((c) => c.sha === sha))) inIt.push(p)
+  const when = [yes].flat().join(' ').replace(/\s+/g, ' ').trim().replaceAll("'", '’') // so it stays one word for the shell, between ' and '
+  const dated = /\d[-/:月]\d/.test(when), undated = when && !dated ? `«${when}» does not say when: the day or the time belongs to it, like 12-23 or 18:20. ` : ''
   const list = (prs) => prs.map((p) => `PR ${p.number} (${p.merged_at ? 'merged' : p.state}), ${p.title}`).join('; ')
 
   say(`PR ${n}, ${pr.title}: ${pr.head.ref} into ${pr.base.ref}`)
@@ -53,10 +57,11 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     const whole = (await gh(`/commits/${pr.merge_commit_sha}`)).commit.message.startsWith(`Merge pull request #${n} `) // else it came in with another one, and no single commit holds it
     const what = whole ? `-m 1 ${pr.merge_commit_sha}` : commits.filter((c) => c.parents.length === 1).map((c) => c.sha).reverse().join(' ')
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
-      `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`,
-      `A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again:`, online(live, newest, 'production'),
-      `  Still the old one after that? Most likely somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once.`,
-      `The same commit? node tests/files.mjs https://${SITE}.vercel.app, open the changed pages yourself, then send Chun Hee the links and pictures.`,
+      `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`)
+    if (dated || /^Chun Hee said yes: /m.test(top.commit.message)) say(`A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again:`, online(YES, newest, 'production'),
+      `  Still the old one after that? Most likely somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once.`)
+    else say(`A different commit? ${undated}«${top.commit.message.split('\n')[0]}», the last merge, does not say when Chun Hee agreed to it. Ask them with a decision card, and ${me} "<when and where they said it>" shows how to put it online`)
+    say(`The same commit? Open the changed pages there yourself, then send Chun Hee the links and pictures.`,
       undo ? `PR ${undo.number} (${undo.merged_at ? 'merged' : 'open'}) takes it back.`
         : `Broken (tell Chun Hee at once, with a decision card), or not wanted any more? What takes it back (not Vercel's rollback, which keeps later versions from going live): ${fetch} && git switch -c claude/undo-${n} FETCH_HEAD && git revert ${what}, push, and a PR called «撤掉 #${n}»${inIt.length ? `. That takes back too what it has of ${list(inIt)}` : ''}`)
     return end()
@@ -71,7 +76,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
 
   const more = list(inIt.filter((p) => !p.merged_at))
   if (more) say(`${more}, has some of the same commits. What another thread made goes live with this one: Chun Hee's yes has to be for that too.`)
-  const byHand = `${fetch} && git merge FETCH_HEAD, solve the conflicts, push`
+  const byHand = `${fetch} && git merge FETCH_HEAD, solve the conflicts so that both sides stay (git diff FETCH_HEAD then shows your changes and nothing else), push`
   const conflicts = () => { say('It conflicts with the live version, so there is no preview.', `NEXT: ${byHand}`); return end() }
   const { behind_by: behind } = await gh(`/compare/${live}...${pr.head.sha}`)
   if (pr.mergeable === false) return conflicts()
@@ -83,11 +88,11 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
 
   // GitHub merges it with the live version on trial, some seconds after each push. That commit goes online as the preview: it is what
   // will be live, and it carries the name Vercel asks for in a private repository (it refuses the commits of others there).
-  let trial = ''
+  let trial, files // the files it would leave
   for (let i = 0; pr.mergeable !== false && !trial; i++) {
     if (pr.mergeable && pr.merge_commit_sha) {
-      const [onto, from] = (await gh(`/commits/${pr.merge_commit_sha}`)).parents
-      if (onto?.sha === newest && from?.sha === pr.head.sha) trial = pr.merge_commit_sha
+      const { parents: [onto, from], commit } = await gh(`/commits/${pr.merge_commit_sha}`)
+      if (onto?.sha === newest && from?.sha === pr.head.sha) { trial = pr.merge_commit_sha; files = commit.tree.sha }
     }
     if (trial || i === TRIES) break
     await wait()
@@ -95,28 +100,28 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   }
   if (pr.mergeable === false) return conflicts()
   if (!trial) { say('GitHub has not looked at its last commit yet.', `NEXT: ${me} again in a minute`); return end() }
-  say('A preview of the site as it will be after the merge (already made for this commit? Use that one, Vercel makes 100 a day for all threads together):', online(pr.head.ref, trial),
+  say('A preview of the site as it will be after the merge. There is one for this commit, or you only brought in the live version since? Then no new one (Vercel makes 100 a day for all threads together), node tests/serve.mjs shows the same:', online(pr.head.ref, trial),
     `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: open the changed pages there. Only if you changed vercel.json or .vercelignore: node tests/files.mjs https://<alias>`)
 
   if (pr.draft) {
     say('It is a draft, and GitHub does not merge drafts.', `NEXT: when it is finished, ${api}/pulls/${n}/ccr/ready_for_review -X POST (outside a Claude cloud session: gh pr ready ${n}), and ${me} again`)
     return end()
   }
-  if (tested !== pr.head.sha) {
+  // a merge that is taken back before the next one leaves what was live before it: no need to test that again, and it is urgent
+  const asBefore = tested !== pr.head.sha && files === (await gh(`/commits/${top.parents[0].sha}`)).commit.tree.sha
+  if (tested !== pr.head.sha && !asBefore) {
     say(`The tests have not been green on this machine for its last commit, ${pr.head.sha.slice(0, 7)}.`,
       `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when the rest is done that item 6 of the project instructions asks for, git pull --no-rebase, node tests/all.mjs (about six minutes), and ${me} again`)
     return end()
   }
-  say('The tests were green here for exactly this commit, and it has everything that is live.',
-    'NEXT: is all done that item 6 of the project instructions asks for, and have you looked at this preview yourself? That first.')
-  const when = [yes].flat().join(' ').replace(/\s+/g, ' ').trim().replaceAll("'", '’') // so it stays one word for the shell, between ' and '
-  if (!/\d[-/:月]\d/.test(when)) {
-    if (when) say(`«${when}» does not say when: the day or the time belongs to it, like 12-23 or 18:20.`)
-    say(`Then ask Chun Hee with a decision card, unless item 6 says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)
+  say(asBefore ? 'It leaves the site as it was before the last merge, file for file, so it needs no tests.' : 'The tests were green here for exactly this commit, and it has everything that is live.',
+    'NEXT: is all done that item 6 of the project instructions asks for, and have you looked at the changed pages yourself, as they are now? That first.')
+  if (!dated) {
+    say(`${undated}Then ask Chun Hee with a decision card, unless item 6 says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)
     return end()
   }
   say(`Did you change anything since that yes that needs a new one? Then ask again. Else merge with the next line, then ${me} again:`,
-    `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message='Chun Hee said yes: ${when}. Tests green.' || echo "Not merged. ${me} says why"`)
+    `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message='Chun Hee said yes: ${when}. ${asBefore ? 'As it was before the last merge, file for file.' : 'Tests green.'}' || echo "Not merged. ${me} says why"`)
   return end(true)
 }
 

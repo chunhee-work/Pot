@@ -866,10 +866,11 @@ if (!notMine()) { // the shared 3D file fails for the first part of the page tha
   await ctx.close();
 }
 if (!notMine()) { // a phone fetches the finer model only for someone who was chosen
-  const got = []; const { ctx, p } = await castPage(390, { init: async (c) => { c.on('request', (r) => /assets\/cast\/.*\.glb/.test(r.url()) && got.push(r.url().split('/').pop())); } });
+  const finer = [...(await (await fetch(base + '/cast-circle.js')).text()).matchAll(/\bz: '([^']+)'/g)].map(([, file]) => file); // MODELS, however many characters have one of their own
+  const got = []; const { ctx, p } = await castPage(390, { init: async (c) => { c.on('request', (r) => finer.some((file) => r.url().endsWith('/' + file)) && got.push(r.url())); } });
   try {
     await castReady(p); await p.waitForTimeout(2500); const before = got.length; await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await settles(() => got.length, (n) => n > before);
-    log(before === 1 && got.length === 2, 'A phone fetches the finer model only after a tap', `${before} then ${got.length}`);
+    log(!before && got.length > 0, 'A phone fetches the finer model only after a tap', `${before} then ${got.length} of ${finer.length}`);
   } catch (e) { log(false, 'A phone fetches the finer model only after a tap', e.message.split('\n')[0]); }
   await ctx.close();
 }
