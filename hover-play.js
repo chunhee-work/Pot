@@ -2,8 +2,10 @@
    film play at once, muted, round and round, inside the card; move off and the
    still comes back. A click still opens the whole film with sound (openLb in the
    page). Each card names its clip in data-lb-clip, without the ending: .webm and
-   .mp4 lie side by side. Clips are fetched when their card comes near the window,
-   so they are ready before the mouse gets there.
+   .mp4 lie side by side. Clips are fetched when their card comes near the window
+   and kept in memory, so they are ready before the mouse gets there. (Left to
+   itself the browser lets go of a waiting clip and asks for it again, twice, when
+   the mouse arrives.)
    A finger never triggers it, nor does a visitor who asked for less motion, and
    neither fetches anything. A clip that cannot play leaves the still in place.
    The card also gives off a soft light in the film's own colours: the still,
@@ -12,6 +14,7 @@
   if (window.__hp) return; window.__hp = 1; // the page runtime runs this file twice: one copy is enough
   var less = matchMedia('(prefers-reduced-motion: reduce)');
   var cur = null;
+  var queue = [], load = null, wait = null; // cards to fetch ahead for, the fetch under way, the card whose film the mouse is waiting for
 
   var css = document.createElement('style');
   css.textContent =
@@ -27,8 +30,8 @@
     '.hp-lit::before{opacity:.8;transition-duration:.6s}';
   document.head.appendChild(css);
 
-  /* the card's film, on its way or already here */
-  function film(card) {
+  /* the card's film: from memory if it was fetched ahead, else straight off the line */
+  function film(card, kept) {
     if (card._hp) return card._hp;
     var v = card._hp = document.createElement('video');
     v.className = 'hp-f';
@@ -38,14 +41,15 @@
     v.setAttribute('aria-hidden', 'true');
     function failed() { // next time starts afresh
       v.remove(); card._hp = null; card.classList.remove('hp-wait', 'hp-on');
-      v.dispatchEvent(new Event('hp-failed'));
+      if (wait === card) go();
     }
-    ['webm', 'mp4'].forEach(function (ext) {
+    function from(src, type) {
       var s = document.createElement('source');
-      s.type = 'video/' + ext;
-      s.src = card.getAttribute('data-lb-clip') + '.' + ext;
+      s.type = type; s.src = src;
       v.appendChild(s);
-    });
+    }
+    if (kept) from(URL.createObjectURL(kept), kept.type);
+    ['webm', 'mp4'].forEach(function (ext) { from(card.getAttribute('data-lb-clip') + '.' + ext, 'video/' + ext); });
     v.lastChild.addEventListener('error', failed);
     v.addEventListener('error', failed);
     v.addEventListener('playing', function () {
@@ -53,6 +57,7 @@
       card.classList.remove('hp-wait');
       card.classList.add('hp-on');
     });
+    v.addEventListener('canplaythrough', function () { if (wait === card) go(); });
     card.appendChild(v);
     return v;
   }
@@ -75,6 +80,7 @@
     stop();
     cur = card;
     card.classList.add('hp-wait');
+    if (!card._hp) { wait = card; if (load) load.abort(); } // the mouse was faster: this film gets the line to itself
     film(card).play().catch(function () {}); // refused or interrupted: the still stays
   });
   document.addEventListener('pointerout', function (e) {
@@ -82,9 +88,9 @@
     var card = e.target.closest && e.target.closest('[data-lb-yt]');
     if (!card || card.contains(e.relatedTarget)) return;
     card.parentNode.classList.remove('hp-lit');
-    stop();
+    stop(); go();
   });
-  document.addEventListener('click', stop, true); // the big player takes over
+  document.addEventListener('click', function () { stop(); go(); }, true); // the big player takes over
   document.addEventListener('visibilitychange', function () { // another tab: hold the film, and go on when the visitor is back
     var v = cur && cur._hp;
     if (v) document.hidden ? v.pause() : v.play().catch(function () {});
@@ -92,19 +98,22 @@
 
   /* fetch ahead, for a mouse and a line that can spare it: only cards the visitor
      lingers near, and one clip at a time, so what is on screen keeps the line */
+  var ext = document.createElement('video').canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4';
+  function next() {
+    if (load || wait) return;
+    var card = queue.shift();
+    if (!card) return;
+    if (card._hp) { next(); return; }
+    load = new AbortController();
+    fetch(card.getAttribute('data-lb-clip') + '.' + ext, { priority: 'low', signal: load.signal })
+      .then(function (r) { if (!r.ok) throw r; return r.blob(); })
+      .then(function (b) { film(card, b); })
+      .catch(function (e) { if (e.name === 'AbortError') queue.unshift(card); }) // made way for the mouse: try later. Failed: the mouse will ask again
+      .then(function () { load = null; next(); });
+  }
+  function go() { wait = null; setTimeout(next, 100); } // not at once: the mouse may be on its way to the next card
   function ahead() {
     if (less.matches || !matchMedia('(hover: hover) and (pointer: fine)').matches || (navigator.connection || {}).saveData) return;
-    var queue = [], busy = false;
-    function next() {
-      if (busy) return;
-      var card = queue.shift();
-      if (!card) return;
-      if (card._hp) { next(); return; }
-      busy = true;
-      var v = film(card), done = function () { busy = false; next(); };
-      v.addEventListener('canplaythrough', done, { once: true });
-      v.addEventListener('hp-failed', done, { once: true });
-    }
     var near = new IntersectionObserver(function (seen) {
       seen.forEach(function (s) {
         var card = s.target;

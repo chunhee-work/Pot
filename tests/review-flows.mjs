@@ -321,7 +321,7 @@ const pointAt = async (p, id, settle = 150) => {
 const playing = (p) => p.evaluate(async () => {
   const all = [...document.querySelectorAll('[data-lb-yt]')].map((c) => [c, c.querySelector('video')]).filter(([, v]) => v), t = all.map(([, v]) => v.currentTime);
   await new Promise((ok) => setTimeout(ok, 200));
-  const run = all.filter(([c, v], i) => !v.paused && v.muted && v.currentTime !== t[i] && v.currentSrc.includes(c.getAttribute('data-lb-clip')));
+  const run = all.filter(([c, v], i) => !v.paused && v.muted && v.currentTime !== t[i] && (v.currentSrc.startsWith('blob:') || v.currentSrc.includes(c.getAttribute('data-lb-clip'))));
   const id = ([c]) => c.getAttribute('data-lb-yt');
   return { running: run.map(id), seen: run.filter(([, v]) => +getComputedStyle(v).opacity > 0.9).map(id) };
 });
@@ -401,6 +401,36 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     const back = await playing(p);
     log(!down.running.length && back.seen.join() === id, 'A film that failed to load plays the next time it is pointed at', back.seen.join() || 'nothing');
   } catch (e) { log(false, 'A film that failed to load plays the next time', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // a clip that is here stays here: pointing at its card needs no line at all, and it is that card's own film
+  const { ctx, p, net } = await filmPage('/land-of-hope');
+  try {
+    const ids = await filmCards(p), bad = [];
+    for (const id of ids) { await p.locator(`[data-lb-yt="${id}"]`).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(700); }
+    const size = await p.evaluate(async () => Object.fromEntries(await Promise.all([...document.querySelectorAll('[data-lb-clip]')].map(async (c) => [c.getAttribute('data-lb-yt'), await Promise.all(['.webm', '.mp4'].map(async (x) => (await (await fetch(c.getAttribute('data-lb-clip') + x)).blob()).size))]))));
+    net.down = true; const before = net.clips.length;
+    for (const id of ids) {
+      await p.mouse.move(4, 400); await pointAt(p, id); await p.waitForTimeout(500);
+      const r = await playing(p), n = await p.locator(`[data-lb-yt="${id}"] video`).evaluate(async (v) => v.currentSrc.startsWith('blob:') ? (await (await fetch(v.currentSrc)).blob()).size : 0).catch(() => 0);
+      if (r.seen.join() !== id || !size[id].includes(n)) bad.push(id);
+    }
+    log(!bad.length && net.clips.length === before, 'A clip that has arrived plays with the line cut', bad.length ? 'did not play: ' + bad.join(' ') : `${ids.length} cards, ${net.clips.length - before} requests when pointed at`);
+  } catch (e) { log(false, 'A clip that has arrived plays with the line cut', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // the film under the mouse has the line to itself; the rest are fetched once it is running
+  const { ctx, p, net } = await filmPage('/land-of-hope', { slow: 1200 });
+  try {
+    const live = new Set(), clip = (r) => (r.url().match(/assets\/film\/(.+)-/) || [])[1];
+    p.on('request', (r) => clip(r) && live.add(r)); for (const x of ['requestfinished', 'requestfailed']) p.on(x, (r) => live.delete(r));
+    const id = (await filmCards(p))[2], c = p.locator(`[data-lb-yt="${id}"]`), own = await c.evaluate((e) => e.getAttribute('data-lb-clip').match(/film\/(.+)-/)[1]);
+    await c.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(600);
+    const first = [...live].map(clip).join(); await pointAt(p, id, 0); await p.waitForTimeout(500);
+    const now = [...live].map(clip).join(); await p.waitForTimeout(1500);
+    const r = await playing(p); await p.waitForTimeout(6000); const all = new Set(net.clips).size;
+    log(first && first !== own && now === own && r.seen.join() === id && all >= 4, 'The film under the mouse has the line to itself', `before: ${first || 'none'}, pointed at: ${now || 'none'}, ${r.seen.length} playing, ${all} fetched in the end`);
+  } catch (e) { log(false, 'The film under the mouse has the line to itself', e.message.split('\n')[0]); }
   await ctx.close();
 }
 { // clips must not take the line from what is on screen: none at the top of the page, none for cards scrolled past, then one by one
