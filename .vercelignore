@@ -2,7 +2,5 @@
 .github
 scripts
 tests
-fix-loop.config.json
 start-site.command
-AGENTS.md
 CLAUDE.md
