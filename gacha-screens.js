@@ -1,5 +1,5 @@
 /* The Chill Gallery: every screen of the live game, desktop and phone.
-   ?gs=c one long strip (default, picked by Chun Hee 2026-12-23), ?gs=a one window that runs through all of them, ?gs=b a binder of cards, ?gs=0 none.
+   ?gs=c one long strip (default, picked by Chun Hee 2026-12-23), ?gs=a one window that runs through all of them, ?gs=b a binder of cards, ?gs=d a wheel, ?gs=0 none.
    Everything below is built once inside <gacha-screens>, so the page runtime never re-renders it. */
 (function () {
   if (window.customElements && customElements.get('gacha-screens')) return;
@@ -42,7 +42,7 @@
 {"g":"Account","s":[{"id":"more","t":"Menu","r":"more","n":"Everything that is not a daily action, each with a line saying what it is.","p":["more-p-c38387592b.webp",546,1181]},
 {"id":"referral","t":"Referral Program","r":"referral","n":"The link, the bonus and the earnings on one page, in that order.","d":["referral-d-b7e53ffb69.webp",1320,825],"p":["referral-p-b12e034139.webp",546,1181]},
 {"id":"settings","t":"Settings","r":"settings","n":"Account, sound, connections. Sign out is the only red on the page.","d":["settings-d-e9c84a5291.webp",1320,825],"p":["settings-p-0ece75b11a.webp",546,1181]}]}];
-  var m = /[?&]gs=([abc0])/.exec(location.search), LOOK = m ? m[1] : 'c';
+  var m = /[?&]gs=([abcd0])/.exec(location.search), LOOK = m ? m[1] : 'c';
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var apple = /Apple/.test(navigator.vendor || '');
   var ALL = [];
@@ -318,11 +318,102 @@
     dress(); size();
   }
 
+  /* ───────── D: the wheel ─────────
+     After the "Works Wheel" component Chun Hee sent (2026-12-23), same geometry (cards as wide as the screens, so no side is cut), written for this page: no React, nothing new to load.
+     At rest the screens stand in a ring around a title. Scrolling opens the ring into a drum: the screen at the front lies flat, the ones
+     above and below turn away. One number runs it: 0 is the ring, 1 is the drum with the first screen at the front, and so on.
+     The original takes the mouse wheel away from the page; here the page scroll itself turns it, so touch, keys and the scrollbar work too. */
+  function lookD(root) {
+    var list = ['film', 'pack', 'signin', 'home', 'refills', 'vault', 'card', 'roster', 'forge', 'battle', 'arena', 'report', 'bounty', 'leaderboard', 'skills', 'pulse']
+      .map(function (id) { return ALL.filter(function (s) { return s.id === id; })[0]; }), N = list.length;
+    var STEP = 40, DRUM = 2.22, LENS = 2.7, RING_R = 1.14, BOW = 1.82, CULL = 1.6, EASE = .12, SETTLE = 140;
+    var small = matchMedia('(max-width: 899px) and (orientation: portrait)'), M = {}, turn = 0, target = 0, active = -1, raf = 0, rest = 0, open, seen = false;
+    var drum = h('div', 'gs-wdrum'), stage = h('div', 'gs-wstage', {}, [drum]);
+    var label = h('div', 'gs-wlabel', {}, [h('h2', '', { html: 'Gacha <b>’26</b>' }), h('p', '', { text: 'Scroll to turn it' })]);
+    var name = h('h3', 'gs-wname'), note = h('p', 'gs-note'), count = h('span', 'gs-count'), say = h('div', 'gs-wsay', {}, [count, name, note]);
+    var index = h('ol', 'gs-windex', { 'aria-label': 'Screens on the wheel' });
+    var pin = h('div', 'gs-wpin', {}, [stage, label, say, index, h('p', 'gs-src', { text: NOTE + ' Open one to step through all ' + ALL.length + '.' })]), tall = h('div', 'gs-tall', {}, [pin]);
+    var cards = list.map(function (s, i) {
+      var face = h('span', 'gs-wf'), b = h('button', 'gs-wc', { type: 'button', tabindex: '-1', 'aria-label': 'Open ' + s.t }, [face]);
+      b.addEventListener('click', function () { if (moved) return; if (i === active && target >= 1) open(s, ALL, b); else go(i + 1); });
+      drum.appendChild(b);
+      var x = h('button', '', { type: 'button', text: s.t }); x.addEventListener('click', function () { go(i + 1); });
+      index.appendChild(h('li', '', {}, [x]));
+      return { s: s, b: b, face: face, x: x, m: null, k: '' };
+    });
+    root.appendChild(tall); open = sheet(root);
+
+    function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+    /* phones get the phone pictures on an upright card, everything else the desktop ones */
+    function dress() {
+      var k = small.matches ? 'p' : 'd';
+      cards.forEach(function (c) {
+        if (c.k === k) return; c.k = k; c.face.textContent = ''; c.m = media(c.s, k, true); c.face.appendChild(c.m); c.face.classList.toggle('gs-long', c.m.tagName === 'IMG' && c.s[k][2] / c.s[k][1] > (k === 'd' ? .63 : 1.4));
+        c.face.appendChild(h('span', 'gs-wview', { 'aria-hidden': 'true', html: '<svg viewBox="0 0 12 12"><path d="M3 9 9 3M4 3h5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>View' }));
+        if (c.m.tagName === 'VIDEO') { var v = c.m; near(tall, function (on) { if (on) v.poster = v._poster; }, '900px'); }
+      });
+      active = -1;
+    }
+    function size() {
+      var w = stage.clientWidth, H = stage.clientHeight; if (!w || !H) return;
+      var up = small.matches, ratio = up ? .72 : 1.6, cw = up ? Math.min(H * .42 * ratio, w * .6) : Math.min(H * .38 * ratio, w * .38), ch = cw / ratio;
+      var ring = Math.min(ch * RING_R, (w / 2 - 10) / (1 + Math.PI / N * .82 / ratio));
+      M = { ring: ring, scale: clamp(2 * Math.PI * ring / N * .82 / cw, .16, 1), drum: ch * DRUM, bow: ch * BOW * (up ? .35 : 1), unit: up ? 300 : 420 };
+      stage.style.perspective = ch * LENS + 'px';
+      pin.style.setProperty('--cw', cw + 'px'); pin.style.setProperty('--ch', ch + 'px');
+      tall.style.height = H + N * M.unit + 'px';
+      read(); kick();
+    }
+    function read() { var raw = clamp(-tall.getBoundingClientRect().top / M.unit, 0, N); target = reduced ? Math.round(raw) : raw; }
+    function go(i) { scrollTo({ top: scrollY + tall.getBoundingClientRect().top + clamp(i, 0, N) * M.unit, behavior: 'instant' }); read(); kick(); }
+    function draw() {
+      raf = 0; if (!M.unit) return;
+      var gap = target - turn; turn = Math.abs(gap) < .0005 || reduced ? target : turn + gap * EASE;
+      var m = clamp(turn, 0, 1), pos = Math.max(0, turn - 1), R = Math.PI / 180;
+      drum.style.transform = 'translateZ(' + -m * M.drum + 'px)';
+      cards.forEach(function (c, i) {
+        var d = i - pos, a = d * STEP;
+        c.b.style.transform = 'translateX(' + -m * M.bow * (1 - Math.cos(a * R)) + 'px) rotateZ(' + (1 - m) * d * (360 / N) + 'deg) translateY(' + -(1 - m) * M.ring + 'px) rotateX(' + m * a + 'deg) translateZ(' + m * M.drum + 'px)';
+        var off = m > .5 && Math.abs(d) > CULL; c.b.style.opacity = off ? 0 : 1; c.b.style.pointerEvents = off ? 'none' : '';
+        c.b.style.zIndex = Math.round(100 - Math.abs(d) * 2);
+        c.face.style.transform = 'scale(' + (M.scale + (1 - M.scale) * m) + ')';
+      });
+      label.style.opacity = clamp(1 - m * 2.6, 0, 1); say.style.opacity = m; index.style.opacity = .35 + .65 * m;
+      var at = turn < .5 ? -1 : clamp(Math.round(pos), 0, N - 1);
+      if (at !== active) mark(at);
+      if (turn !== target) kick();
+    }
+    function mark(at) {
+      cards.forEach(function (c, i) { var on = i === at; c.b.tabIndex = on ? 0 : -1; c.b.classList.toggle('gs-front', on); if (on) c.x.setAttribute('aria-current', 'true'); else c.x.removeAttribute('aria-current'); if (on && seen) run(c.m); else halt(c.m); });
+      active = at; if (at < 0) return;
+      name.textContent = list[at].t; note.textContent = list[at].n; count.textContent = (at + 1) + ' / ' + N;
+    }
+    function kick() { if (!raf) raf = requestAnimationFrame(draw); }
+    /* scrolling stops anywhere; the wheel does not: it settles on the nearest screen */
+    addEventListener('scroll', function () {
+      if (!M.unit || !seen) return;
+      read(); kick(); clearTimeout(rest); rest = setTimeout(function () { target = Math.round(target); kick(); }, SETTLE);
+    }, { passive: true });
+    near(tall, function (on) { seen = on; if (on) { size(); target = Math.round(target); if (active >= 0) run(cards[active].m); } else cards.forEach(function (c) { halt(c.m); }); }, '200px');
+    if (window.ResizeObserver) new ResizeObserver(size).observe(stage); else addEventListener('resize', size);
+    if (small.addEventListener) small.addEventListener('change', function () { dress(); size(); });
+    root.addEventListener('keydown', function (e) {
+      var by = ({ ArrowDown: 1, ArrowUp: -1 })[e.key]; if (!by || e.target.closest('dialog')) return;
+      var to = clamp(Math.round(target) + by, 0, N); e.preventDefault(); go(to); if (document.activeElement.classList.contains('gs-wc')) { var n = cards[Math.max(0, to - 1)]; n.b.tabIndex = 0; n.b.focus({ preventScroll: true }); }
+    });
+    /* a mouse can also take hold of it */
+    var from = null, moved = false;
+    stage.addEventListener('pointerdown', function (e) { moved = false; if (e.pointerType === 'mouse' && e.button === 0) from = e.clientY; });
+    addEventListener('pointermove', function (e) { if (from === null) return; var dy = from - e.clientY; if (!moved && Math.abs(dy) < 6) return; moved = true; from = e.clientY; pin.classList.add('gs-held'); scrollBy({ top: dy, behavior: 'instant' }); });
+    addEventListener('pointerup', function () { from = null; pin.classList.remove('gs-held'); });
+    dress(); size();
+  }
+
   function build(el) {
     if (el._gs || LOOK === '0') return;
     if (el.closest('x-dc')) return;  /* the page runtime copies its template from here: built now, everything below would be on the page twice */
     el._gs = 1; el.classList.add('gs', 'gs-' + LOOK);
-    ({ a: lookA, b: lookB, c: lookC })[LOOK](el);
+    ({ a: lookA, b: lookB, c: lookC, d: lookD })[LOOK](el);
   }
   if (!window.customElements) return;
   customElements.define('gacha-screens', class extends HTMLElement { connectedCallback() { build(this); } });

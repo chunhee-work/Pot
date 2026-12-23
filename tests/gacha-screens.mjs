@@ -1,5 +1,5 @@
 // Every screen of the live game on /the-chill-gallery. Live is C, the long strip (Chun Hee picked it 2026-12-23):
-// 16 screens roll past sideways, any of them opens and steps through all 38. ?gs=a (one window) and ?gs=b (collection) stay.
+// 16 screens roll past sideways, any of them opens and steps through all 38. ?gs=a (one window), ?gs=b (collection) and ?gs=d (wheel, for review) stay.
 // Run: node tests/gacha-screens.mjs [baseUrl]   (default http://localhost:8080)
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
@@ -165,6 +165,44 @@ jobs.push(async () => {
   const seen = []; for (const look of ['0', 'c']) { const { ctx, p } = await open(1280, 800, look); await p.waitForTimeout(1500);
     seen.push(await p.evaluate(() => { const e = [...document.querySelectorAll('#gacha .gu-h')].find((x) => /pack screen/.test(x.textContent)); scrollTo({ top: e.getBoundingClientRect().top + scrollY - 120, behavior: 'instant' }); return new Promise((r) => { let tries = 0; const look = () => { const c = document.querySelector('canvas[data-gdust]'), b = c.getBoundingClientRect(), s = c.height / b.height, d = c.getContext('2d').getImageData(0, Math.round(-b.top * s), c.width, Math.round(innerHeight * s)).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; if (n > 40 || ++tries > 12) r(n); else setTimeout(look, 300); }; setTimeout(look, 900); }); })); await ctx.close(); }
   log(seen[1] / seen[0] > .7 && seen[1] / seen[0] < 1.4, 'Long strip: the dust behind the page is as dense as without it', seen.join(' / '));
+});
+/* D, the wheel (?gs=d): a ring that opens into a drum, the page's own scroll turns it */
+const turnTo = async (p, k) => { await p.evaluate((k) => { const t = document.querySelector('.gs-tall'), n = document.querySelectorAll('.gs-wc').length; scrollTo({ top: scrollY + t.getBoundingClientRect().top + k * (t.offsetHeight - innerHeight) / n, behavior: 'instant' }); }, k); await p.waitForTimeout(80); await p.waitForFunction((k) => { const f = [...document.querySelectorAll('.gs-wc')].findIndex((b) => b.classList.contains('gs-front')); if (f !== k - 1) return false; const r = (f < 0 ? document.querySelector('.gs-wlabel') : document.querySelectorAll('.gs-wc')[f]).getBoundingClientRect(), v = r.top + r.left + r.width; if (Math.abs(window.__r - v) < .05) return ++window.__n > 3; window.__r = v; window.__n = 0; return false; }, k, { timeout: 8000, polling: 'raf' }).catch(() => {}); };
+const laps = (p) => p.evaluate(() => { const box = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length && +getComputedStyle(e).opacity > .3 && e.textContent.trim()).map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); });
+  const say = box('.gs-wsay .gs-count,.gs-wname,.gs-wsay .gs-note').filter(() => +document.querySelector('.gs-wsay').style.opacity > .5), idx = box('.gs-windex'), src = box('.gs-wpin .gs-src'), f = document.querySelector('.gs-front'), front = f ? [f.getBoundingClientRect()] : [], hit = (a, b) => a.some((x) => b.some((y) => x.right > y.left + 1 && y.right > x.left + 1 && x.bottom > y.top + 1 && y.bottom > x.top + 1));
+  const out = []; if (hit(say, front)) out.push('words on card'); if (hit(idx, front)) out.push('list on card'); if (hit(src, front)) out.push('note on card'); if (hit(src, idx)) out.push('note on list'); if (hit(say, src)) out.push('note on words');
+  if ([...say, ...idx, ...src].some((x) => x.left < 0 || x.right > innerWidth || x.top < 0 || x.bottom > innerHeight)) out.push('words off the edge'); if (front.some((x) => x.left < 0 || x.right > innerWidth || x.top < 0 || x.bottom > innerHeight)) out.push('card off the edge'); return out; });
+for (const [w, h] of [[1440, 900], [1280, 720], [1024, 500], [932, 430], [768, 1024], [390, 844], [375, 667]]) jobs.push(async () => {
+  const { ctx, p } = await open(w, h, 'd');
+  try {
+    await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 0); await p.waitForTimeout(500);
+    log(await p.evaluate(() => { const r = [...document.querySelectorAll('.gs-wf')].map((c) => c.getBoundingClientRect()); return r.length === 16 && r.every((x) => x.left >= -1 && x.right <= innerWidth + 1 && x.top >= -1 && x.bottom <= innerHeight + 1); }), `Wheel: starts as a whole ring of 16 @${w}x${h}`);
+    const seen = [], bad = new Set((await laps(p)).map((x) => 'ring: ' + x));
+    for (let k = 1; k <= 16; k++) { await turnTo(p, k); seen.push(await p.evaluate(() => { const f = document.querySelector('.gs-front'), n = document.querySelector('.gs-wname').textContent, m = f && f.querySelector('.gs-m'); return f && f.getAttribute('aria-label') === 'Open ' + n && (m.tagName === 'VIDEO' || (m.complete && m.naturalWidth)) ? n : '?'; })); (await laps(p)).forEach((x) => bad.add(seen[k - 1] + ': ' + x)); }
+    log(new Set(seen).size === 16 && !seen.includes('?'), `Wheel: scrolling brings all 16 to the front, each with its name and picture @${w}x${h}`, seen.filter((s) => s === '?').length + ' off');
+    log(!bad.size, `Wheel: words, list, note and front card stay clear of each other @${w}x${h}`, [...bad].slice(0, 4).join('; '));
+    await turnTo(p, 6); const y0 = await p.evaluate(() => scrollY), r = await p.evaluate(() => { const r = document.querySelector('.gs-front').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    if (w < 500) await p.touchscreen.tap(...r); else await p.mouse.click(...r); await p.waitForTimeout(700);
+    const name = await p.evaluate(() => [document.querySelector('.gs-dlg').open, document.querySelector('.gs-dlg').textContent.includes(document.querySelector('.gs-wname').textContent)]);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+    log(name[0] && name[1] && Math.abs(await p.evaluate(() => scrollY) - y0) < 3 && await p.evaluate(() => document.querySelector('.gs-wname').textContent) === seen[5], `Wheel: the front card opens, closing leaves it where it was @${w}x${h}`, String(name));
+    log(!p.bad.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Wheel: nothing missing, no sideways slide @${w}x${h}`, p.bad.slice(0, 3).join(', '));
+  } catch (e) { log(false, `Wheel @${w}x${h}`, e.message.split('\n')[0]); }
+  await ctx.close();
+});
+jobs.push(async () => {
+  const { ctx, p } = await open(1440, 900, 'd'); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 0); await p.waitForTimeout(400);
+  const now = () => p.evaluate(() => (document.querySelector('.gs-front') || { getAttribute: () => 'ring' }).getAttribute('aria-label'));
+  await p.mouse.move(720, 450); for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, 100); await p.waitForTimeout(30); } await p.waitForTimeout(2600);
+  const a = await now(), still = await p.evaluate(() => { const t = document.querySelector('.gs-front').getBoundingClientRect(); return Math.abs(t.top + t.height / 2 - innerHeight / 2); }); log(/^Open/.test(a) && still < 6, 'Wheel: a scroll that stops half way settles on a screen', `${a}, ${Math.round(still)}px off centre`);
+  await p.evaluate(() => [...document.querySelectorAll('.gs-windex button')].find((b) => b.textContent === 'Leaderboard').click()); await p.waitForTimeout(1600); log(await now() === 'Open Leaderboard', 'Wheel: a name in the list brings that screen to the front');
+  await p.evaluate(() => document.querySelector('.gs-front').focus({ preventScroll: true })); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(1300); const d = await now(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(1500); log(d === 'Open Skill Trees' && await now() === 'Open Bounty Hunter', 'Wheel: arrow keys turn it', `${d}, ${await now()}`);
+  await p.mouse.move(720, 450); await p.mouse.down(); for (let i = 1; i <= 14; i++) { await p.mouse.move(720, 450 - i * 30); await p.waitForTimeout(16); } await p.mouse.up(); await p.waitForTimeout(1500); log(await now() === 'Open Leaderboard' && !(await p.evaluate(() => document.querySelector('.gs-dlg').open)), 'Wheel: a mouse can pull it, and pulling does not open a screen', await now());
+  await ctx.close();
+});
+jobs.push(async () => {
+  const { ctx, p } = await open(1440, 900, 'd', { reducedMotion: 'reduce' }); await p.waitForSelector('.gs-wc'); await p.waitForTimeout(400); await turnTo(p, 5); await p.waitForTimeout(200);
+  log(await p.evaluate(() => document.querySelector('.gs-wname').textContent === 'Refill ring' && [...document.querySelectorAll('gacha-screens video')].every((v) => v.paused)), 'Wheel, reduced motion: jumps screen to screen, films stay still'); await ctx.close();
 });
 /* the other pages do not get it */
 for (const path of ['/', '/about', '/oeru', '/land-of-hope']) jobs.push(async () => {
