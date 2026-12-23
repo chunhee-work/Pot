@@ -170,7 +170,7 @@
       two: function (y) { if (y) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); }, scene: function () { return R.copy && R.copy.t; } };
     var W4 = ORDER.map(function (k) { return { k: k, st: 0, flip: 0, on: false }; });
     function want(i) { var w = W4[i]; if (!w || w.st || !make[w.k]) return; w.st = 1; try { var n = all.length; w.w = make[w.k](E); w.steps = w.w.build.slice(); w.from = n; } catch (e) { console.warn(e); w.bad = true; } }
-    function feed(ms) { var t = performance.now(); for (var i = 0; i < 4; i++) { var w = W4[i]; if (!w.w || w.on || w.bad) continue; try { while (w.steps.length) { w.steps.shift()(); if (performance.now() - t > ms) return; } if (!w.wait) w.wait = all.slice(w.from); while (w.wait.length) { if (!ready(w.wait[0])) return; w.wait.shift(); if (performance.now() - t > ms) return; } w.on = true; w.born = performance.now(); } catch (e) { console.warn(e); w.bad = true; w.err = String(e); } } }
+    function feed(ms) { if (gl.isContextLost()) return; var t = performance.now(); for (var i = 0; i < 4; i++) { var w = W4[i]; if (!w.w || w.on || w.bad) continue; try { while (w.steps.length) { w.steps.shift()(); if (performance.now() - t > ms) return; } if (!w.wait) w.wait = all.slice(w.from); while (w.wait.length) { if (!ready(w.wait[0])) return; w.wait.shift(); if (performance.now() - t > ms) return; } w.on = true; w.born = performance.now(); } catch (e) { console.warn(e); w.bad = true; w.err = String(e); } } }
 
     /* ---------- the hand: pointer, finger, or a slow light of its own when nobody touches anything ---------- */
     var hand = { x: .5, y: .5, px: .5, py: .5, sx: .5, sy: .5, t: -1e9, v: 0 }, cam = [0, 0], pan = null, drag = null, live = false, wave = null, box = null, tilt = null;
@@ -251,7 +251,10 @@
     }
     var ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
     function un(m, x, y, z) { var w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w]; }
-    return { draw: draw, want: want, wave: hit, rest: function () { live = false; feed(soft ? 40 : 5); }, code: true,
+    /* the page draws its cards on the same canvas: never leave one of our vertex arrays open for it to write into */
+    function shut() { gl.bindVertexArray(null); }
+    shut();
+    return { draw: function (o) { draw(o); shut(); }, want: function (i) { want(i); shut(); }, wave: hit, rest: function () { live = false; feed(soft ? 40 : 5); shut(); }, code: true,
       look: function () { return { scale: scale, on: W4.map(function (w) { return !!w.on; }), bad: W4.map(function (w) { return w.err || !!w.bad; }), flip: W4.map(function (w) { return w.flip; }), samples: SAMP }; },
       test: function (s) { dbg = s.cam || dbg || [0, 0]; if (s.scale) scale = s.scale; if (s.samples !== undefined) { SAMP = s.samples; R.w = 0; } if (s.hand) { hand.x = s.hand[0]; hand.y = s.hand[1]; hand.t = 1e15; } if (s.flip) s.flip.forEach(function (f, i) { W4[i].flip = f; }); } };
   };

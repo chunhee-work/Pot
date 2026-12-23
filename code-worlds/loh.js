@@ -47,7 +47,7 @@
     var SW = 'vec3 brk(vec3 p){vec3 c=floor(p/3.2);vec3 h=vec3(h3(c),h3(c+7.),h3(c+13.))-.5;return p+(h*22.+vec3(sign(p.x)*7.,6.,0.))*uAt.y*uAt.y*1.2;}';
     var up = [], down = [], side = [];
     return {
-      acc: [1, .76, .42], mirror: 0, reach: 26, span: 90, look: { bloom: .15, exp: 1, ao: .85, aoR: 1.0 }, shadow: { dir: SUN, at: [0, 7, -1], size: 27 },
+      acc: [1, .76, .42], mirror: 0, reach: 26, span: 90, look: { bloom: .15, exp: 1.14, ao: .85, aoR: 1.0 }, shadow: { dir: SUN, at: [0, 7, -1], size: 27 },
       cam: function (P, t, x, y, asp) {
         var tall = asp < 1, u = (P + 1) / 2, e = C.path(tall ? [[2, 12, 27], [0, 8, 21.5], [-1.2, 6.6, 18.6], [0, 7, 8], [0, 14, -34]] : [[7, 16, 31], [2.4, 9, 23.5], [0, 6.9, 20.5], [0, 6.6, 8], [0, 14, -34]], u), a = C.path(tall ? [[0, 6, -20], [0, 7, -20], [-.6, 8, -20], [0, 9, -50], [-8, 22, -150]] : [[0, 5, -20], [0, 7, -20], [0, 8.2, -20], [0, 9, -50], [-8, 22, -150]], u);
         e[0] += x * 1.9 + Math.sin(t * .14) * .25; e[1] += y * 1.0 + Math.sin(t * .2) * .12; a[0] -= x * 1.5; return { eye: e, at: a, fov: tall ? 56 : 50, roll: -x * .007, near: .3, far: 520 };
