@@ -297,12 +297,14 @@ for (const w of [390, 1280, 1440]) {
       fetched keeps the still. */
 const filmPage = async (path, opts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: opts.touch ? 390 : 1280, height: 800 }, isMobile: !!opts.touch, hasTouch: !!opts.touch, reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
-  const net = { clips: [], youtube: 0, down: !!opts.blocked, hold: opts.slow || 0 };
+  const net = { clips: [], youtube: 0, now: new Set(), most: 0, down: !!opts.blocked, hold: opts.slow || 0 };
   await ctx.route('**/www.youtube-nocookie.com/**', (r) => { net.youtube++; return r.fulfill({ contentType: 'text/html', body: '' }); });
   await ctx.route('**/assets/film/**', async (r) => {
-    net.clips.push(new URL(r.request().url()).pathname);
+    const file = new URL(r.request().url()).pathname; net.clips.push(file);
     if (net.down) return r.abort();
+    net.now.add(file); net.most = Math.max(net.most, net.now.size);
     if (net.hold) await new Promise((ok) => setTimeout(ok, net.hold));
+    net.now.delete(file);
     return r.continue().catch(() => {});
   });
   const p = await ctx.newPage();
@@ -337,7 +339,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
       if (r.seen.join() !== id || r.running.join() !== id) bad.push(`${id}: seen ${r.seen.join() || 'nothing'}, running ${r.running.join() || 'nothing'}`);
     }
     log(ids.length === count && !bad.length, `Every film card on ${path} plays under the mouse, one at a time`, bad.length ? bad.join('; ') : `${ids.length} cards`);
-    log(ms.length === count && ms.every((t) => t < 500), `Films on ${path} start at once`, `slowest ${Math.round(Math.max(...ms))} ms`);
+    log(ms.length === count && ms.every((t) => t < 500), `Films on ${path} start at once`, `${ms.map(Math.round).join(" ")} ms`);
     log(net.youtube === 0, `Pointing at films on ${path} asks YouTube for nothing`, `${net.youtube} requests`);
   } catch (e) { log(false, `Film cards on ${path} play under the mouse`, e.message.split('\n')[0]); }
   await ctx.close();
@@ -399,6 +401,18 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     const back = await playing(p);
     log(!down.running.length && back.seen.join() === id, 'A film that failed to load plays the next time it is pointed at', back.seen.join() || 'nothing');
   } catch (e) { log(false, 'A film that failed to load plays the next time', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // clips must not take the line from what is on screen: none at the top of the page, none for cards scrolled past, then one by one
+  const { ctx, p, net } = await filmPage('/land-of-hope', { slow: 400 });
+  try {
+    await p.waitForTimeout(700); const top = net.clips.length;
+    await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((ok) => setTimeout(ok, 30)); } });
+    const past = new Set(net.clips).size;
+    const ids = await filmCards(p);
+    await p.locator(`[data-lb-yt="${ids[0]}"]`).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(3500);
+    log(top === 0 && past <= 1 && net.most === 1 && new Set(net.clips).size >= 4, 'Clips are fetched near their cards only, one at a time', `${top} at the top, ${past} after a quick scroll past, at most ${net.most} at once, ${new Set(net.clips).size} in the end`);
+  } catch (e) { log(false, 'Clips are fetched near their cards only, one at a time', e.message.split('\n')[0]); }
   await ctx.close();
 }
 for (const [name, path, opts] of [['Home', '/', {}], ['A phone', '/land-of-hope', { touch: true }], ['A visitor who asked for less motion', '/land-of-hope', { reduced: true }]]) { // nobody pays for films they will not see

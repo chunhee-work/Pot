@@ -2,8 +2,8 @@
    film play at once, muted, round and round, inside the card; move off and the
    still comes back. A click still opens the whole film with sound (openLb in the
    page). Each card names its clip in data-lb-clip, without the ending: .webm and
-   .mp4 lie side by side. Clips are fetched when their card is within a screen of
-   the window, so they are ready before the mouse gets there.
+   .mp4 lie side by side. Clips are fetched when their card comes near the window,
+   so they are ready before the mouse gets there.
    A finger never triggers it, nor does a visitor who asked for less motion, and
    neither fetches anything. A clip that cannot play leaves the still in place.
    The card also gives off a soft light in the film's own colours: the still,
@@ -36,7 +36,10 @@
     v.preload = 'auto';
     v.disablePictureInPicture = true;
     v.setAttribute('aria-hidden', 'true');
-    function failed() { v.remove(); card._hp = null; card.classList.remove('hp-wait', 'hp-on'); } // next time starts afresh
+    function failed() { // next time starts afresh
+      v.remove(); card._hp = null; card.classList.remove('hp-wait', 'hp-on');
+      v.dispatchEvent(new Event('hp-failed'));
+    }
     ['webm', 'mp4'].forEach(function (ext) {
       var s = document.createElement('source');
       s.type = 'video/' + ext;
@@ -87,12 +90,29 @@
     if (v) document.hidden ? v.pause() : v.play().catch(function () {});
   });
 
-  /* fetch ahead, for a mouse and a line that can spare it */
+  /* fetch ahead, for a mouse and a line that can spare it: only cards the visitor
+     lingers near, and one clip at a time, so what is on screen keeps the line */
   function ahead() {
     if (less.matches || !matchMedia('(hover: hover) and (pointer: fine)').matches || (navigator.connection || {}).saveData) return;
+    var queue = [], busy = false;
+    function next() {
+      if (busy) return;
+      var card = queue.shift();
+      if (!card) return;
+      if (card._hp) { next(); return; }
+      busy = true;
+      var v = film(card), done = function () { busy = false; next(); };
+      v.addEventListener('canplaythrough', done, { once: true });
+      v.addEventListener('hp-failed', done, { once: true });
+    }
     var near = new IntersectionObserver(function (seen) {
-      seen.forEach(function (s) { if (s.isIntersecting) { near.unobserve(s.target); film(s.target); } });
-    }, { rootMargin: '100% 0px' });
+      seen.forEach(function (s) {
+        var card = s.target;
+        clearTimeout(card._hpNear);
+        if (s.isIntersecting) card._hpNear = setTimeout(function () { queue.push(card); next(); }, 200);
+        else queue = queue.filter(function (c) { return c !== card; });
+      });
+    }, { rootMargin: '40% 0px' });
     document.querySelectorAll('[data-lb-clip]').forEach(function (c) { near.observe(c); });
   }
   if (document.readyState === 'complete') ahead(); else addEventListener('load', ahead);
