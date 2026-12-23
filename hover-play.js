@@ -36,7 +36,7 @@
     ':has(>[data-lb-yt]){position:relative;isolation:isolate}' +
     ':has(>[data-lb-yt])::before,:has(>[data-lb-yt])::after{content:"";position:absolute;pointer-events:none;opacity:0;transition:opacity .4s cubic-bezier(.32,.72,0,1)}' +
     ':has(>[data-lb-yt])::before{z-index:-1;inset:-18px -18px auto;aspect-ratio:16/8.1;border-radius:44px;' +
-    'background:linear-gradient(rgba(245,245,242,.2) 0 0),var(--hp-still) center/cover;filter:blur(32px) saturate(1.8) brightness(1.9)}' + // a wider blur holds up the film's first picture
+    'background:linear-gradient(rgba(245,245,242,.2) 0 0),var(--hp-still) center/cover;filter:blur(32px) saturate(1.4) brightness(1.6)}' + // a wider blur holds up the film's first picture
     /* the dark: over the whole page but the card */
     ':has(>[data-lb-yt])::after{z-index:-2;inset:0;border-radius:inherit;box-shadow:0 0 0 100vmax rgba(4,4,5,.8)}' +
     '.hp-lit::before,.hp-lit::after{opacity:1}' +
