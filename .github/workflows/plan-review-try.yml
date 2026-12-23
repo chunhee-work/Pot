@@ -1,0 +1,26 @@
+# Temporary: runs this branch's plan review once on the test plan #16. Removed again in the next commit.
+name: plan-review-try
+on:
+  pull_request:
+    paths: [.github/workflows/plan-review-try.yml]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/16" --jq '{issue: ., comment: {body: "/review", user: {login: "chunhee00"}}}' > "$RUNNER_TEMP/event.json"
+          GITHUB_EVENT_PATH="$RUNNER_TEMP/event.json" node scripts/plan-review.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GROK_WEBHOOK_URL: ${{ secrets.GROK_WEBHOOK_URL }}
+          GROK_WEBHOOK_SECRET: ${{ secrets.GROK_WEBHOOK_SECRET }}
