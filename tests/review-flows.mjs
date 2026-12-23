@@ -6,7 +6,7 @@
 //   6. KL skyline never crosses the contact rows while scrolling (pixel check, home + /about, 5 widths)
 //   8. Film cards on /land-of-hope and /the-chill-gallery play in place and glow while the mouse is over them, at once and without YouTube
 //   1b. Home first screen: portrait visible, capsule nav hidden, role line not covered, at 390/768/1024/1440
-//   2. "Open the production line" on /land-of-hope goes to /process (fresh, and again after Back)
+//   2. /land-of-hope has no "How it's made" screen: after the cast comes the next project, and /process still opens (old #process links go there too)
 //   3. /#films and /#gameui (old CV links) land on Land of Hope films / The Chill Gallery game UI,
 //      on a fresh load and on a same-page hash change
 //   4. Escape closes every dialog: The Chill Gallery before/after, Land of Hope episode player,
@@ -89,50 +89,37 @@ for (const w of [390, 768, 1024, 1440]) for (const when of ['first paint', 'sett
   await ctx.close();
 }
 
-/* 2. Production line */
+/* 2. "How it's made" is gone from /land-of-hope (Chun Hee, 2026-12-23): the cast is followed straight by the next
+      project, and the "how" link in the episodes text still opens /process */
 for (const w of WIDTHS) {
   if (notMine()) continue;
-  const ctx = await ctxFor(w); const p = await ctx.newPage();
+  const ctx = await ctxFor(w); const p = await ctx.newPage(); const bad = [];
+  p.on('pageerror', (e) => bad.push(e.message)); p.on('response', (r) => { if (r.status() >= 400) bad.push(r.status() + ' ' + new URL(r.url()).pathname); });
   try {
     await p.goto(base + '/land-of-hope', { waitUntil: 'load' }); await p.waitForTimeout(800);
-    const label = p.getByText(/Open the production line/i);
-    await label.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
-    await press(p, w, label);
+    const r = await p.evaluate(() => {
+      const on = [...document.querySelectorAll('main>section')].filter((s) => s.getClientRects().length), i = on.findIndex((s) => s.id === 'farm');
+      return { order: on.map((s) => s.id), after: on[i + 1] && on[i + 1].id, gap: on[i + 1] ? Math.round(on[i + 1].getBoundingClientRect().top - on[i].getBoundingClientRect().bottom) : null,
+        left: /open the production line/i.test(document.body.textContent) || !!document.querySelector('process-sphere,process-stars,#process') };
+    });
+    log(!r.left && r.after === 'next' && r.gap === 0 && !bad.length, `No "How it's made" screen on /land-of-hope @${w}`, r.order.join(' → ') + (bad.length ? ', ' + bad[0] : ''));
+    const link = p.locator('#series a[href="/process"]');
+    await link.scrollIntoViewIfNeeded(); await p.waitForTimeout(700);
+    if (w < 500) await link.tap(); else await link.click(); // the link can wrap over two lines, so not its middle
     const ms = await waitUrl(p, /^\/process$/);
-    log(ms >= 0, `Production line → /process @${w}`, ms >= 0 ? `arrived in ${ms}ms` : 'stayed on ' + new URL(p.url()).pathname);
-    if (ms >= 0) {
-      await p.waitForTimeout(800); await p.goBack({ waitUntil: 'load' }); await p.waitForTimeout(1000);
-      const l2 = p.getByText(/Open the production line/i);
-      await l2.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
-      await press(p, w, l2);
-      const ms2 = await waitUrl(p, /^\/process$/);
-      log(ms2 >= 0, `Production line again after Back @${w}`, ms2 >= 0 ? `arrived in ${ms2}ms` : 'stayed on ' + new URL(p.url()).pathname);
-    }
-  } catch (e) { log(false, `Production line @${w}`, e.message.split('\n')[0]); }
+    log(ms >= 0, `The link in the episodes text opens /process @${w}`, ms >= 0 ? `arrived in ${ms}ms` : 'stayed on ' + new URL(p.url()).pathname);
+  } catch (e) { log(false, `"How it's made" @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 
-/* 2b. Production line card is a plain link: one real mouse click on the sphere itself, nothing on the page cancels it */
-for (const w of WIDTHS) for (const spot of ['sphere', 'label']) {
+for (const w of WIDTHS) for (const from of ['/#process', '/land-of-hope#process']) {
   if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
-    await p.goto(base + '/land-of-hope', { waitUntil: 'load' }); await p.waitForTimeout(800);
-    const card = p.locator('a[data-sphere-portal]').first();
-    const target = spot === 'sphere' ? card.locator('process-sphere') : p.getByText(/Open the production line/i);
-    await target.scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
-    const bb = await target.boundingBox(); const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2;
-    const info = await p.evaluate(([x, y]) => {
-      const el = document.elementFromPoint(x, y), a = el && el.closest('a');
-      window.__prevented = null; addEventListener('click', (e) => { window.__prevented = e.defaultPrevented; }, { once: true });
-      return { href: a && a.getAttribute('href'), tag: el && el.tagName };
-    }, [x, y]);
-    if (w < 500) await p.touchscreen.tap(x, y); else await p.mouse.click(x, y);
-    const prevented = await p.evaluate(() => window.__prevented).catch(() => false);
-    const ms = await waitUrl(p, /^\/process$/, 4000);
-    log(info.href === '/process' && ms >= 0 && !prevented, `Production line, one click on the ${spot} @${w}`,
-      `hit ${info.tag} in <a href="${info.href}">, ${prevented ? 'click was cancelled' : 'not cancelled'}, ${ms >= 0 ? 'on /process in ' + ms + 'ms' : 'stayed on ' + new URL(p.url()).pathname}`);
-  } catch (e) { log(false, `Production line, one click on the ${spot} @${w}`, e.message.split('\n')[0]); }
+    await p.goto(base + from, { waitUntil: 'load' });
+    const ms = await waitUrl(p, /^\/process$/), h = await p.locator('h1').first().textContent();
+    log(ms >= 0 && /made/i.test(h), `Old link ${from} opens /process @${w}`, new URL(p.url()).pathname + ', ' + h.trim());
+  } catch (e) { log(false, `Old link ${from} @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 
