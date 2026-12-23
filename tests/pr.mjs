@@ -9,7 +9,8 @@ const LIVE = 'the-live-branch', NEWEST = 'a'.repeat(40), HEAD = 'b'.repeat(40), 
 const other = { number: 9, title: 'Another one', state: 'open', merged_at: null, base: { ref: LIVE }, head: { ref: 'their-branch', sha: 'f'.repeat(40), repo: { full_name: 'chunhee-work/Pot' } } };
 
 /** Pull request 7 on a pretend GitHub. `pr` may be a list: GitHub answers the first, then the second, … then the last again and again.
-    `others` are the repository's newest pull requests, `commits` those of number 7, `title` what the commit is called that merged it;
+    `others` are the repository's newest pull requests (with `commits` where one has more than its last), `commits` those of number 7,
+    `title` what the commit is called that merged it;
     `tested` is the commit that tests/all.mjs found green on this machine, `yes` what the thread says about Chun Hee's yes. Both are
     there unless a check takes them away. */
 async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], commits = [HEAD], title = 'Merge pull request #7 from chunhee-work/my-branch', tested = HEAD, yes = '决定卡，12-23 18:20' } = {}) {
@@ -20,6 +21,7 @@ async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], c
     if (path === `/commits/${TRIAL}`) return { parents: trial.map((sha) => ({ sha })) };
     if (path === `/commits/${OLD}`) return { commit: { message: title } };
     if (path.startsWith('/pulls/7/commits')) return commits.map((sha) => ({ sha, parents: sha === MERGE ? [{}, {}] : [{}] }));
+    const p = others.find((p) => path.startsWith(`/pulls/${p.number}/commits`)); if (p) return (p.commits ?? [p.head.sha]).map((sha) => ({ sha }));
     if (path === '/pulls/7') return { number: 7, title: 'T', state: 'open', draft: false, merged: false, mergeable: true, merge_commit_sha: TRIAL,
       base: { ref: LIVE }, head: { ref: 'my-branch', sha: HEAD, repo: { full_name: 'chunhee-work/Pot' } }, ...(answers.length > 1 ? answers.shift() : answers[0]) };
     if (path === `/compare/${LIVE}...${HEAD}`) return { behind_by: behind };
@@ -33,14 +35,18 @@ let r = await ask();
 check(r.ready && r.merge && r.preview && r.text.includes('node tests/files.mjs') && r.text.includes(`sha=${HEAD}`) && r.text.includes('决定卡，12-23 18:20') && !r.text.includes('"target"'), 'Tests green, Chun Hee said yes, nothing newer is live: shows the preview and how to merge exactly this commit', r.text);
 check(new RegExp(`commits/${LIVE}[^\\n]*= ${NEWEST} [^\\n]*&&[^\\n]*/merge `).test(r.text), 'The merge line first looks whether the live version is still the one it was tested with', r.text);
 check(/NEXT.*item 6.*looked at.*since that yes.*\/merge /s.test(r.text), 'Before the merge line it asks whether all is done that the rules want, and whether that yes was for this version', r.text);
-r = await ask({ commits: [other.head.sha, HEAD], others: [other, { ...other, number: 10, title: 'Not in it', head: { ...other.head, sha: OLD } }] });
-check(r.merge && /carries PR 9 \(open\), Another one[^]*\/merge /.test(r.text) && !/PR 10\b/.test(r.text), 'It carries the commits of another pull request: says so before the merge, that one goes live too', r.text);
+const more = { ...other, commits: [other.head.sha, OLD], head: { ...other.head, sha: OLD } }, not = { ...other, number: 10, title: 'Not in it', head: { ...other.head, sha: OLD } };
+for (const [what, one] of [['', other], [', which went on since', more], [', which was closed without a merge', { ...more, state: 'closed' }]]) {
+  r = await ask({ commits: [other.head.sha, HEAD], others: [one, not] });
+  check(r.merge && new RegExp(`PR 9 \\(${one.state}\\), Another one, .*same commits.*yes has to be[^]*/merge `).test(r.text) && !/PR 10\b/.test(r.text), `It has commits of another pull request${what}: says so before the merge, they go live too`, r.text);
+}
 for (const yes of ['', ' ', []]) {
   r = await ask({ yes }); check(!r.ready && !r.merge && r.preview && /NEXT.*item 6.*looked at.*decision card/s.test(r.text), `Tests green, but no yes (${JSON.stringify(yes)}): no merge, the next step is to ask Chun Hee`, r.text);
 }
-for (const yes of ['<when and where they said it>', '--help', 'decision card']) {
+for (const yes of ['<when and where they said it>', '--help', 'decision card', 'the card for PR 7', 'https://claude.ai/code/project/a1?over=task_7', '决定卡，<月-日> <时:分>']) {
   r = await ask({ yes }); check(!r.ready && !r.merge && r.text.includes(`«${yes}» does not say when`), `Tests green, but the words about the yes name no day or time (${yes}): no merge`, r.text);
 }
+for (const yes of ['决定卡，12-23', 'chat, 18:20', '12月23日的决定卡', '2026/12/23']) { r = await ask({ yes }); check(r.merge && r.text.includes(yes), `The words about the yes name a day or a time (${yes}): shows how to merge`, r.text); }
 r = await ask({ yes: ['decision', 'card,', '12-23', '18:20'] }); check(r.merge && r.text.includes('decision card, 12-23 18:20'), 'The words about the yes came without quotes: all of them count', r.text);
 const words = `chat, it's "go" $(id) \`id\` \\ !! 上线 https://claude.ai/code/project/a?b=c&d=task_7, 12-23 18:20`;
 r = await ask({ yes: words.replace(', it', ',\n it') });
@@ -68,12 +74,14 @@ const merged = { merged: true, state: 'closed', merge_commit_sha: OLD }, undo = 
 r = await ask({ pr: merged, others: [{ ...undo, title: '撤掉 #77' }, { ...undo, state: 'closed' }] });
 check(!r.merge && r.text.includes(`"ref":"${LIVE}","sha":"${NEWEST}"`) && r.text.includes('"target":"production"') && r.text.includes('"idOrUrl":"chunhee-portfolio.vercel.app"'), 'Merged: the newest commit of the live branch goes online, also when others were merged since', r.text);
 check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 9\b/.test(r.text), 'Merged: names the command that takes exactly this merge back', r.text);
-check(/rollback[^\n]*ask Chun Hee[^\n]*yes[^\n]*request_promote/.test(r.text), 'Somebody went back to an older version at Vercel: putting a newer one online again is for Chun Hee to say', r.text);
+check(/next line[^\n]*:\n  create_deployment[^\n]*\n[^\n]*rollback[^\n]*ask Chun Hee[^\n]*yes[^\n]*request_promote[^\n]*[^:]\n/.test(r.text), 'Somebody went back to an older version at Vercel: putting a newer one online again is for Chun Hee to say', r.text);
 for (const [what, more] of [["a stranger's copy", { head: { ...undo.head, repo: { full_name: 'stranger/Pot' } } }], ['another branch than the live one', { base: { ref: 'staging' } }]]) {
   r = await ask({ pr: merged, others: [{ ...undo, ...more }] }); check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 9\b/.test(r.text), `Merged, and one that says it takes it back comes from or goes to ${what}: does not count`, r.text);
 }
 r = await ask({ pr: merged, commits: [other.head.sha, HEAD], others: [{ ...other, state: 'closed', merged_at: '2026-01-01T00:00:00Z' }] });
 check(/git revert[^\n]*PR 9 \(merged\), Another one/.test(r.text), 'Merged, and another one came in with it: says that the way back takes both', r.text);
+r = await ask({ pr: merged, commits: [other.head.sha, HEAD], others: [more, not] });
+check(/git revert[^\n]*PR 9 \(open\), Another one/.test(r.text) && !/PR 10\b/.test(r.text), 'Merged, and it had commits of one that is still open: says that the way back takes them too', r.text);
 r = await ask({ pr: merged, title: "Merge branch 'my-branch' into their-branch", commits: [TRIAL, MERGE, HEAD] });
 check(r.text.includes(`git revert ${HEAD} ${TRIAL},`) && !r.text.includes('-m 1') && !r.text.includes(MERGE), 'It came in with another one, so no single commit holds it: takes back its own commits, the newest first', r.text);
 for (const [what, more] of [['open', {}], ['merged', { state: 'closed', merged_at: '2026-01-01T00:00:00Z' }]]) {

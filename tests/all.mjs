@@ -19,7 +19,7 @@ if (unknown.length) { console.error(`No test is called ${unknown.join(' or ')}. 
 
 const git = (...words) => { try { return execFileSync('git', ['-C', dir, ...words], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 const loose = git('status', '--porcelain'), commit = git('rev-parse', 'HEAD');
-if (loose && !asked.length) { console.error(`Commit first: a run of all of them only counts for a commit, and this is not in one:\n${loose}`); process.exit(2); }
+if (loose && !asked.length) { console.error(`Commit first (what is not part of the site: move it out of this folder). A run of all of them only counts for a commit, and this is not in one:\n${loose}`); process.exit(2); }
 const mark = git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'); // scripts/pr.mjs prints no merge without it
 if (!asked.length) rmSync(mark, { force: true });
 
@@ -35,7 +35,7 @@ async function run(test, PART = '') {
   const [code, signal] = await new Promise((done) => child.on('close', (...how) => done(how)).on('exit', (...how) => setTimeout(done, 2000, how))); // what it started may live on, and keep the line open
   const took = Math.round((Date.now() - began) / 1000), lines = out.trimEnd().split('\n'), bad = lines.filter((l) => l.startsWith('FAIL'));
   if (code === 0 && !bad.length) red.delete(name);
-  else red.set(name, signal === 'SIGKILL' ? [...bad, `FAIL ${name} was cut off after ${took} s. This machine has too much to do: end the other work on it and run this again, nothing else`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-25)]);
+  else red.set(name, signal === 'SIGKILL' ? [...bad, `FAIL ${name} was cut off after ${took} s. Either this machine has too much to do: end the other work on it and run this again, nothing else. Or the site is so broken that every check waits in vain: open the page and look`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-25)]);
   console.log(`== ${name}: ${red.has(name) ? 'RED' : 'green'}, ${took} s`);
 }
 const todo = (asked.length ? asked : all).map((t) => [t, readFileSync(file(t), 'utf8').includes('process.env.PART')]).sort((a, b) => b[1] - a[1]) // the long ones first
@@ -49,12 +49,11 @@ const again = first.filter((name) => !red.has(name)), names = [...new Set([...re
 console.log(red.size ? `\nRed: ${[...red.keys()].join(', ')}\n${[...red.values()].flat().join('\n')}
 
 What now?
-- The site is broken: repair the site.
 - Chun Hee asked for what the test forbids: change only that check (item 6 of the project instructions).
 - The site is fine, the test did not wait long enough: make it wait for what should happen (tests/lib/page.mjs). That does not loosen it.
-- The live site has it too? Try: L=$(mktemp -d) && git fetch origin HEAD && git worktree add --detach $L FETCH_HEAD && cp -r tests $L && node $L/tests/all.mjs ${names}
-  The same FAIL line there: that gets its own pull request first. Somebody has one already? Wait until it is live, then bring the live
-  version in. Not their branch: Chun Hee may not have said yes to it.
+- The site is broken: repair it. Was it broken before you came? Try the live version: L=$(mktemp -d) && git fetch origin HEAD && git worktree add --detach $L FETCH_HEAD && cp -r tests $L && node $L/tests/all.mjs ${names}
+  The same FAIL line there: that repair gets its own pull request, and goes first. Somebody has one already? Wait until it is live, then
+  bring the live version in. Not their branch: Chun Hee may not have said yes to it.
 Then first only these: node tests/all.mjs ${names}` : asked.length ? `\nGreen: ${asked.join(', ')}. Before the merge all of them have to be: node tests/all.mjs` : '\nAll green');
 if (again.length) console.log(`But ${again.join(', ')} only at the second try. Read what it said at the first one, above: was something late? That is this machine. Was something wrong? Then it is wrong now and then: repair it.`);
 if (!red.size && !asked.length) {

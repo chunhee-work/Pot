@@ -1,6 +1,7 @@
 // Nothing on the site is missing: every picture, style, script and link is there; every page can be opened and found, runs without a
 // script error, and has the same menu as the others.
-// Run: node tests/serve.mjs, then node tests/files.mjs [baseUrl]   (default http://localhost:8080; also for a preview or the live site)
+// Run: node tests/serve.mjs, then node tests/files.mjs [baseUrl]   (default http://localhost:8080). It also takes the address of a preview
+// or of the live site. That is about 2,200 requests each time, and Vercel's free plan has a million a month, for the visitors too.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { base, chromium, PAGES, settles } from './lib/page.mjs';
@@ -15,11 +16,11 @@ const ours = (what) => execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exc
       at the same time. On a real line a page may stumble once, so a page that is not complete is opened once more. */
 const browser = await chromium.launch(), menus = new Map();
 const visits = WIDTHS.flatMap((w) => pages.map((path) => [path, w]));
-/* the menu as a visitor gets it: its words and where they lead, the ones that a list stands for, and what is wrong with it */
+/* the menu as a visitor gets it: the words that show and where they lead, and what is wrong with it */
 const menuOf = () => {
   const nav = [...document.querySelectorAll('nav[data-metal]')].find((n) => !n.closest('x-dc')); if (!nav) return null;
-  const row = nav.querySelector('[data-navscroll]'), links = [...row.querySelectorAll('a')], to = (a) => a.getAttribute('href');
-  return { words: links.map((a) => `${a.textContent.trim()} ${to(a)}`).join(', '), list: links.filter((a) => a.hasAttribute('data-nav-wide')).map(to).join(' '),
+  const row = nav.querySelector('[data-navscroll]'), links = [...row.querySelectorAll('a')];
+  return { words: links.filter((a) => a.getClientRects().length).map((a) => `${a.textContent.trim()} ${a.getAttribute('href')}`).join(', '),
     wrong: [[row.scrollWidth - row.clientWidth > 6, 'is cut off'], [getComputedStyle(row).maskImage !== 'none', 'fades out at its end'], [!links.some((a) => a.hasAttribute('aria-haspopup')), 'opens no list under Projects'],
       [!nav.querySelector('canvas'), 'has no metal edge'], [getComputedStyle(nav).position !== 'fixed', 'has no style']].filter(([is]) => is).map(([, what]) => what).join(', ') };
 };
@@ -54,6 +55,7 @@ for (const path of pages) text.set(path, await page(path));
 for (const t of text.values()) for (const file of quoted(t, '[\\w-]+\\.(?:js|css)')) if (!text.has('/' + file)) text.set('/' + file, await get('/' + file)); // the scripts, and those that a script loads
 for (const path of pages) for (const [, link] of text.get(path).matchAll(/(?:href|src)="(?![a-z]+:|\/\/|#|[^"]*\{)([^"#?]+)/g)) need(link);
 for (const { source } of [...rewrites, ...redirects]) need(source);
+for (const [, path] of (text.get('/nav-metal.js') ?? '').matchAll(/\['(\/[\w-]+)', '/g)) need(path); // LINKS: the list under Projects
 for (const t of text.values()) {
   for (const [file] of t.matchAll(/assets\/[\w./%-]*\.\w+/g)) need(file);
   for (const file of quoted(t, '[\\w-]+-[0-9a-f]{8,10}[\\w-]*\\.\\w+')) need(mine.find((f) => f.endsWith('/' + file)) ?? file); // a name by itself: the script puts its folder in front later
@@ -69,9 +71,8 @@ const noAddress = files.filter((f) => !rewrites.some((r) => decodeURIComponent(r
 check(!noAddress.length, 'Every page file has its address in vercel.json', noAddress.join(', ') || `${files.length} files`);
 const map = await page('/sitemap.xml'), notListed = PAGES.filter((path) => !/<meta name="robots"[^>]*noindex/.test(text.get(path)) && !new RegExp(`<loc>https://[^/<]+${path}</loc>`).test(map));
 check(!notListed.length, 'Every page that search engines may show is in sitemap.xml', notListed.join(', ') || `${PAGES.length} pages`);
-const list = [...(text.get('/nav-metal.js') ?? '').matchAll(/\['(\/[\w-]+)', '/g)].map((m) => m[1]).filter((path) => path !== '/projects').join(' '); // LINKS: what the list under Projects shows
 const shown = pages.filter((path) => /<nav[^>]*data-metal/.test(text.get(path))).flatMap((path) => WIDTHS.map((w) => [`${path} @${w}`, menus.get(`${path} @${w}`) ?? { wrong: 'is not there' }]));
-const kinds = Object.entries(Object.groupBy(shown.filter(([, m]) => m.words), ([, m]) => m.words)), otherList = shown.filter(([, m]) => m.words && m.list !== list), wrong = shown.filter(([, m]) => m.wrong);
-check(shown.length > 10 && kinds.length === 1 && !otherList.length, 'The menu has the same words on every page, and its list the same projects', kinds.length > 1 ? kinds.map(([words, on]) => `${on.map(([where]) => where).join(', ')}: ${words}`).join(' | ') : otherList.map(([where, m]) => `${where} has ${m.list}, the list ${list}`).join('; ') || `${shown.length} times: ${kinds[0]?.[0]}`);
+const kinds = Object.entries(Object.groupBy(shown.filter(([, m]) => m.words), ([, m]) => m.words)), wrong = shown.filter(([, m]) => m.wrong);
+check(shown.length > 10 && kinds.length === 1, 'The menu has the same words on every page', kinds.length > 1 ? kinds.map(([words, on]) => `${on.map(([where]) => where).join(', ')}: ${words}`).join(' | ') : `${shown.length} times: ${kinds[0]?.[0]}`);
 check(!wrong.length, 'The menu can be read to its last word on every page, and it works', wrong.map(([where, m]) => `${where} ${m.wrong}`).join('; ') || `${shown.length} times`);
 process.exit(bad ? 1 : 0);

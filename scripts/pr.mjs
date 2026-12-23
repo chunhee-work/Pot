@@ -2,7 +2,7 @@
 /**
  * Where a pull request stands, and what to do next. Run it whenever you wonder:
  *   node scripts/pr.mjs 88                                         needs `gh`, signed in
- *   node scripts/pr.mjs 88 "decision card, 12-23 18:20"            when and where Chun Hee said yes: without it, it shows no way to merge
+ *   node scripts/pr.mjs 88 "decision card, <day> <time>"           when Chun Hee said yes: without it, it shows no way to merge
  * It only reads. What changes something is printed, for you to run. Test: tests/pr.mjs.
  *
  * Why it exists: GitHub can be told to refuse an untested merge only in a public or a paid repository, and never what goes live, because
@@ -37,10 +37,12 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   let pr = await gh(`/pulls/${n}`)
   const fetch = `(git fetch --unshallow origin ${live} || git fetch origin ${live})` // the first one is for a copy without its history
 
-  // a branch that took in the branch of another pull request brings that one along (92 did, with 94, on 2026-12-23)
+  // a branch can have commits of another pull request: 92 took in the branch of 94 on 2026-12-23. That one may have gone on since, so
+  // its last commit says nothing unless it is merged
   const others = (await gh('/pulls?state=all&per_page=100')).filter((p) => p.number !== Number(n) && p.base.ref === live && p.head.repo?.full_name === REPO)
-  const commits = await gh(`/pulls/${n}/commits?per_page=100`)
-  const inIt = others.filter((p) => commits.some((c) => c.sha === p.head.sha)), list = (prs) => prs.map((p) => `PR ${p.number} (${p.merged_at ? 'merged' : p.state}), ${p.title}`).join('; ')
+  const commitsOf = (number) => gh(`/pulls/${number}/commits?per_page=100`), commits = await commitsOf(n), inIt = []
+  for (const p of others) if ((p.merged_at ? [p.head] : await commitsOf(p.number)).some(({ sha }) => commits.some((c) => c.sha === sha))) inIt.push(p)
+  const list = (prs) => prs.map((p) => `PR ${p.number} (${p.merged_at ? 'merged' : p.state}), ${p.title}`).join('; ')
 
   say(`PR ${n}, ${pr.title}: ${pr.head.ref} into ${pr.base.ref}`)
   if (pr.merged) {
@@ -52,10 +54,11 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     const what = whole ? `-m 1 ${pr.merge_commit_sha}` : commits.filter((c) => c.parents.length === 1).map((c) => c.sha).reverse().join(' ')
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
       `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`,
-      `A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again. Still the old one? Then somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once:`, online(live, newest, 'production'),
+      `A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again:`, online(live, newest, 'production'),
+      `  Still the old one after that? Most likely somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once.`,
       `The same commit? node tests/files.mjs https://${SITE}.vercel.app, open the changed pages yourself, then send Chun Hee the links and pictures.`,
       undo ? `PR ${undo.number} (${undo.merged_at ? 'merged' : 'open'}) takes it back.`
-        : `Broken (tell Chun Hee at once, with a decision card), or not wanted any more? What takes it back (not Vercel's rollback, which keeps later versions from going live): ${fetch} && git switch -c claude/undo-${n} FETCH_HEAD && git revert ${what}, push, and a PR called «撤掉 #${n}»${inIt.length ? `. That takes back too what came in with it: ${list(inIt)}` : ''}`)
+        : `Broken (tell Chun Hee at once, with a decision card), or not wanted any more? What takes it back (not Vercel's rollback, which keeps later versions from going live): ${fetch} && git switch -c claude/undo-${n} FETCH_HEAD && git revert ${what}, push, and a PR called «撤掉 #${n}»${inIt.length ? `. That takes back too what it has of ${list(inIt)}` : ''}`)
     return end()
   }
   if (pr.state !== 'open') { say('It is closed without a merge. Nothing to do.'); return end() }
@@ -67,7 +70,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   }
 
   const more = list(inIt.filter((p) => !p.merged_at))
-  if (more) say(`It carries ${more}. That goes live with it, so Chun Hee's yes has to be for that too.`)
+  if (more) say(`${more}, has some of the same commits. What another thread made goes live with this one: Chun Hee's yes has to be for that too.`)
   const byHand = `${fetch} && git merge FETCH_HEAD, solve the conflicts, push`
   const conflicts = () => { say('It conflicts with the live version, so there is no preview.', `NEXT: ${byHand}`); return end() }
   const { behind_by: behind } = await gh(`/compare/${live}...${pr.head.sha}`)
@@ -93,7 +96,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   if (pr.mergeable === false) return conflicts()
   if (!trial) { say('GitHub has not looked at its last commit yet.', `NEXT: ${me} again in a minute`); return end() }
   say('A preview of the site as it will be after the merge (already made for this commit? Use that one, Vercel makes 100 a day for all threads together):', online(pr.head.ref, trial),
-    `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: node tests/files.mjs https://<alias>, then open the changed pages.`)
+    `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: open the changed pages there. Only if you changed vercel.json or .vercelignore: node tests/files.mjs https://<alias>`)
 
   if (pr.draft) {
     say('It is a draft, and GitHub does not merge drafts.', `NEXT: when it is finished, ${api}/pulls/${n}/ccr/ready_for_review -X POST (outside a Claude cloud session: gh pr ready ${n}), and ${me} again`)
@@ -107,8 +110,8 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   say('The tests were green here for exactly this commit, and it has everything that is live.',
     'NEXT: is all done that item 6 of the project instructions asks for, and have you looked at this preview yourself? That first.')
   const when = [yes].flat().join(' ').replace(/\s+/g, ' ').trim().replaceAll("'", '’') // so it stays one word for the shell, between ' and '
-  if (!/\d/.test(when)) {
-    if (when) say(`«${when}» does not say when: the day and the time belong to it.`)
+  if (!/\d[-/:月]\d/.test(when)) {
+    if (when) say(`«${when}» does not say when: the day or the time belongs to it, like 12-23 or 18:20.`)
     say(`Then ask Chun Hee with a decision card, unless item 6 says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)
     return end()
   }
