@@ -1,59 +1,77 @@
-// Nothing on the site is missing: every picture, style, script and link is there, and every page can be opened and found.
+// Nothing on the site is missing: every picture, style, script and link is there; every page can be opened and found, runs without a
+// script error, and has the same menu as the others.
 // Run: node tests/serve.mjs, then node tests/files.mjs [baseUrl]   (default http://localhost:8080; also for a preview or the live site)
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { base, chromium } from './lib/page.mjs';
-const { rewrites } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
-// every page a visitor can open, from the settings that make it one: a new page is tested without being added here
-const PAGES = rewrites.map((r) => r.source);
+import { base, chromium, PAGES, settles } from './lib/page.mjs';
+const { rewrites, redirects } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+const LOST = '/no-such-page', pages = [...PAGES, LOST], WIDTHS = [1280, 390]; // what a wrong address shows is a page like the others
 let bad = 0;
 const check = (ok, name, detail) => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}  — ${detail}`); };
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+const ours = (what) => execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard', what], { cwd: new URL('..', import.meta.url), encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean); // not what .gitignore names
 
-/* 1. What a page asks this site for arrives, scrolling from its first screen to its last. Four pages at the same time.
-      On a real line a page may stumble once, so a page that is not complete is opened once more. */
-const browser = await chromium.launch();
-const visits = [1280, 390].flatMap((w) => PAGES.map((path) => [path, w]));
+/* 1. What a page asks this site for arrives, and none of its scripts breaks, scrolling from its first screen to its last. Four pages
+      at the same time. On a real line a page may stumble once, so a page that is not complete is opened once more. */
+const browser = await chromium.launch(), menus = new Map();
+const visits = WIDTHS.flatMap((w) => pages.map((path) => [path, w]));
+/* the menu as a visitor gets it: its words and where they lead, the ones that a list stands for, and what is wrong with it */
+const menuOf = () => {
+  const nav = [...document.querySelectorAll('nav[data-metal]')].find((n) => !n.closest('x-dc')); if (!nav) return null;
+  const row = nav.querySelector('[data-navscroll]'), links = [...row.querySelectorAll('a')], to = (a) => a.getAttribute('href');
+  return { words: links.map((a) => `${a.textContent.trim()} ${to(a)}`).join(', '), list: links.filter((a) => a.hasAttribute('data-nav-wide')).map(to).join(' '),
+    wrong: [[row.scrollWidth - row.clientWidth > 6, 'is cut off'], [getComputedStyle(row).maskImage !== 'none', 'fades out at its end'], [!links.some((a) => a.hasAttribute('aria-haspopup')), 'opens no list under Projects'],
+      [!nav.querySelector('canvas'), 'has no metal edge'], [getComputedStyle(nav).position !== 'fixed', 'has no style']].filter(([is]) => is).map(([, what]) => what).join(', ') };
+};
 async function visit(path, w) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
   ctx.setDefaultTimeout(60000); // for a slow machine
-  const p = await ctx.newPage(), asked = new Set(), missing = new Set();
-  p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; asked.add(u.pathname); if (r.status() >= 400 || (/\.(?!html)\w+$/.test(u.pathname) && /text\/html/.test(r.headers()['content-type']))) missing.add(`${r.status()} ${u.pathname}`); }); // Vercel gives a missing film the 404 page, but says 206
+  const p = await ctx.newPage(), asked = new Set(), wrong = new Set();
+  p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; asked.add(u.pathname); if ((r.status() >= 400 && u.pathname !== LOST) || (/\.(?!html)\w+$/.test(u.pathname) && /text\/html/.test(r.headers()['content-type']))) wrong.add(`missing: ${r.status()} ${u.pathname}`); }); // Vercel gives a missing film the 404 page, but says 206
+  p.on('pageerror', (e) => wrong.add(`script error: ${e.message.split('\n')[0]}`));
   try {
     await p.goto(base + path, { waitUntil: 'load' });
     for (let y = 0; y < await p.evaluate(() => document.documentElement.scrollHeight); y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120); }
-    await p.waitForTimeout(800);
-    return [!missing.size && asked.size > 1, missing.size ? 'missing: ' + [...missing].join(', ') : `${asked.size} files`];
+    menus.set(`${path} @${w}`, await settles(() => p.evaluate(menuOf), (m) => !m?.wrong));
+    return [!wrong.size && asked.size > 1, [...wrong].join(', ') || `${asked.size} files`];
   } catch (e) { return [false, e.message.split('\n')[0]]; } finally { await ctx.close(); }
 }
 await Promise.all([1, 2, 3, 4].map(async () => {
-  while (visits.length) { const [path, w] = visits.shift(); let r = await visit(path, w); if (!r[0]) r = await visit(path, w); check(r[0], `Every file ${path} needs is there @${w}`, r[1]); }
+  while (visits.length) { const [path, w] = visits.shift(); let r = await visit(path, w); if (!r[0]) r = await visit(path, w); check(r[0], `Every file ${path} needs is there, and no script breaks @${w}`, r[1]); }
 }));
 await browser.close();
 
-/* 2. The same for what no page asks for by itself at this screen size: other picture sizes, the CV file, every link */
-const text = new Map(), names = new Set(), missing = [], pages = [...PAGES, '/no-such-page'];
+/* 2. The same for what no page asks for by itself at this screen size: other picture sizes, the CV file, the picture behind a click,
+      the kind of film that only Safari takes, every link */
+const text = new Map(), names = new Set(), need = (file) => names.add('/' + file.replace(/^\.?\//, '')), mine = ours('.'), missing = [];
 async function ask(path, how) { // three tries, for the same reason
   for (let left = 2; ; left--) { try { const r = await fetch(new URL(path, base + '/'), how); if (r.status < 500 || !left) return r; } catch (e) { if (!left) return { status: 'no answer', text: () => '' }; } await pause(1000); }
 }
-const get = async (path) => { const r = await ask(path); return r.ok || path === '/no-such-page' ? r.text() : ''; };
-for (const path of pages) text.set(path, await get(path));
-for (const html of [...text.values()]) for (const [, name] of html.matchAll(/(?:src|href)="\/?([\w-]+\.(?:js|css))(?:\?[^"]*)?"/g)) if (!text.has('/' + name)) text.set('/' + name, await get('/' + name));
-for (const t of text.values()) for (const [name] of t.matchAll(/assets\/[\w./%-]*\.\w+/g)) names.add('/' + name);
-for (const path of pages) for (const [, link] of text.get(path).matchAll(/(?:href|src)="(?![a-z]+:|\/\/|#|[^"]*\{)([^"#?]+)/g)) names.add('/' + link.replace(/^\.?\//, ''));
-for (const name of names) { const r = await ask(name, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${name}`); }
+const get = async (path) => { const r = await ask(path); return r.ok || path === LOST ? r.text() : ''; };
+const page = async (path) => (await get(path)).replace(/<!--[\s\S]*?-->/g, ''); // what stands in a comment is not on the page
+const quoted = (t, what) => [...t.matchAll(new RegExp(`["'\`/](${what})["'\`?]`, 'g'))].map((m) => m[1]);
+for (const path of pages) text.set(path, await page(path));
+for (const t of text.values()) for (const file of quoted(t, '[\\w-]+\\.(?:js|css)')) if (!text.has('/' + file)) text.set('/' + file, await get('/' + file)); // the scripts, and those that a script loads
+for (const path of pages) for (const [, link] of text.get(path).matchAll(/(?:href|src)="(?![a-z]+:|\/\/|#|[^"]*\{)([^"#?]+)/g)) need(link);
+for (const { source } of [...rewrites, ...redirects]) need(source);
+for (const t of text.values()) {
+  for (const [file] of t.matchAll(/assets\/[\w./%-]*\.\w+/g)) need(file);
+  for (const file of quoted(t, '[\\w-]+-[0-9a-f]{8,10}[\\w-]*\\.\\w+')) need(mine.find((f) => f.endsWith('/' + file)) ?? file); // a name by itself: the script puts its folder in front later
+  for (const film of quoted(t, '[\\w-]+-[0-9a-f]{8,10}')) for (const f of mine) if (f.includes(`/${film}`) && /\.(mp4|webm)$/.test(f)) for (const kind of ['mp4', 'webm']) need(f.replace(/\w+$/, kind)); // a film without its ending: there are two of it
+}
+const todo = [...names];
+await Promise.all(Array.from({ length: 8 }, async () => { while (todo.length) { const file = todo.shift(), r = await ask(file, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${file}`); } }));
 check(names.size > 100 && !missing.length, 'Every file and link named in the code is there', missing.length ? 'missing: ' + missing.join(', ') : `${names.size} names`);
 
-/* 3. A page needs more than its file: an address, a line for search engines, and the same menu as the others, with its scripts */
-const files = execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard', ':(glob)*.html'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\0').filter((f) => f && f !== '404.html'); // not what .gitignore names
+/* 3. A page needs more than its file: an address, a line for search engines, and the same menu as the others */
+const files = ours(':(glob)*.html').filter((f) => f !== '404.html');
 const noAddress = files.filter((f) => !rewrites.some((r) => decodeURIComponent(r.destination) === '/' + f));
 check(!noAddress.length, 'Every page file has its address in vercel.json', noAddress.join(', ') || `${files.length} files`);
-const map = await get('/sitemap.xml'), notListed = PAGES.filter((path) => !/<meta name="robots"[^>]*noindex/.test(text.get(path)) && !new RegExp(`<loc>https://[^/<]+${path}</loc>`).test(map));
+const map = await page('/sitemap.xml'), notListed = PAGES.filter((path) => !/<meta name="robots"[^>]*noindex/.test(text.get(path)) && !new RegExp(`<loc>https://[^/<]+${path}</loc>`).test(map));
 check(!notListed.length, 'Every page that search engines may show is in sitemap.xml', notListed.join(', ') || `${PAGES.length} pages`);
-const menu = [...(text.get('/nav-metal.js') ?? '').matchAll(/\['(\/[\w-]+)', '/g)].map((m) => m[1]).filter((path) => path !== '/projects').join(' ');
-const other = pages.map((path) => [path, [...text.get(path).matchAll(/href="([^"]+)" data-nav-wide/g)].map((m) => m[1]).join(' ')]).filter(([, links]) => links && links !== menu);
-check(menu && !other.length, 'The Projects menu is the same on every page', other.map(([path, links]) => `${path} has ${links}`).join('; ') || `LINKS in nav-metal.js: ${menu}`);
-const needs = (html) => /<nav[^>]*data-metal/.test(html) ? ['nav-metal.js', 'mountMetalRim', ...(/<nav class="pnav"/.test(html) ? ['site.css'] : [])] : [];
-const withMenu = pages.filter((path) => needs(text.get(path)).length), dead = withMenu.flatMap((path) => needs(text.get(path)).filter((name) => !text.get(path).includes(name)).map((name) => `${path} lacks ${name}`));
-check(withMenu.length > 5 && !dead.length, 'Every page with the menu has its style, and the scripts that open its list and draw its edge', dead.join(', ') || `${withMenu.length} pages`);
+const list = [...(text.get('/nav-metal.js') ?? '').matchAll(/\['(\/[\w-]+)', '/g)].map((m) => m[1]).filter((path) => path !== '/projects').join(' '); // LINKS: what the list under Projects shows
+const shown = pages.filter((path) => /<nav[^>]*data-metal/.test(text.get(path))).flatMap((path) => WIDTHS.map((w) => [`${path} @${w}`, menus.get(`${path} @${w}`) ?? { wrong: 'is not there' }]));
+const kinds = Object.entries(Object.groupBy(shown.filter(([, m]) => m.words), ([, m]) => m.words)), otherList = shown.filter(([, m]) => m.words && m.list !== list), wrong = shown.filter(([, m]) => m.wrong);
+check(shown.length > 10 && kinds.length === 1 && !otherList.length, 'The menu has the same words on every page, and its list the same projects', kinds.length > 1 ? kinds.map(([words, on]) => `${on.map(([where]) => where).join(', ')}: ${words}`).join(' | ') : otherList.map(([where, m]) => `${where} has ${m.list}, the list ${list}`).join('; ') || `${shown.length} times: ${kinds[0]?.[0]}`);
+check(!wrong.length, 'The menu can be read to its last word on every page, and it works', wrong.map(([where, m]) => `${where} ${m.wrong}`).join('; ') || `${shown.length} times`);
 process.exit(bad ? 1 : 0);

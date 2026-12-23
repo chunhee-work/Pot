@@ -11,8 +11,9 @@
 //
 // Without your change it is red, with it green: try both (node tests/all.mjs <its name> starts the site too). The machine may draw one
 // picture a second, so never count milliseconds, and never judge after a fixed time: `until` waits for what should happen, `settles` also
-// looks whether it stays so. Check only what a visitor can see. Playwright is there on Claude's cloud machines; no npm install here, the
-// site has no package.json.
+// looks whether it stays so. Check only what a visitor can see: `share` tells whether a thing is really in the picture. Playwright is there on
+// Claude's cloud machines; no npm install here, the site has no package.json.
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -21,6 +22,8 @@ if (!pw) { console.log('FAIL nothing was tested: Playwright is not on this machi
 export const { chromium } = pw;
 /** The address of the site: the first argument of the test. */
 export const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
+/** Every page a visitor can open, from the settings that make it one: a new page is tested without being named here. */
+export const PAGES = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')).rewrites.filter((r) => r.destination.endsWith('.html')).map((r) => r.source);
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Gives a busy machine a minute for a page or a click. Without a graphics card it paints every point by itself: half as sharp is much
@@ -38,6 +41,18 @@ export async function until(look, ok, ms = 30000) {
 }
 /** The same, and looks once more a moment later: did it stay so? */
 export async function settles(look, ok) { await until(look, ok); await pause(800); return look(); }
+/** How much of its place in the picture is really this thing (a locator), 0 to 1: what changes there when it is hidden. Near 0: something
+    lies over it, or it is not drawn. What moves there counts a little too, so measure the page good and broken before you set a limit. */
+export async function share(p, thing) {
+  const b = await thing.first().boundingBox() ?? { x: 0, y: 0, width: 0, height: 0 }, v = p.viewportSize(), x = Math.max(0, b.x), y = Math.max(0, b.y);
+  const clip = { x, y, width: Math.min(v.width, b.x + b.width) - x, height: Math.min(v.height, b.y + b.height) - y }; if (clip.width < 1 || clip.height < 1) return 0; // not on the screen
+  const picture = async (as) => { await thing.evaluateAll((all, as) => { for (const e of all) e.style.visibility = as; }, as); return (await p.screenshot({ clip })).toString('base64'); };
+  const without = await picture('hidden'), whole = await picture('');
+  return p.evaluate(async (two) => {
+    const [a, b] = await Promise.all(two.map(async (png) => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; }));
+    let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 20) n++; return n * 4 / a.length;
+  }, [without, whole]);
+}
 
 let browser, bad = 0;
 /** A page of the site, as wide as a phone (below 500) or a computer. It closes the one before: two at a time take three times as long. */

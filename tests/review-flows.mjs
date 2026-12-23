@@ -12,13 +12,10 @@
 //      on a fresh load and on a same-page hash change
 //   4. Escape closes every dialog: The Chill Gallery before/after, Land of Hope episode player,
 //      /projects film player, including after a click inside the YouTube player
-import { readFileSync } from 'node:fs';
-import { base, chromium, patient, settles, until } from './lib/page.mjs';
+import { base, chromium, PAGES, patient, settles, share, until } from './lib/page.mjs';
 const browser = patient(await chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => chromium.launch()));
 const SHARP = { deviceScaleFactor: 1 }; // for the checks that look at colours, and for a click into a player of another site
 const WIDTHS = [1280, 390];
-// every page a visitor can open, from the settings that make it one: a new page is tested without being added here
-const PAGES = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).rewrites.map((r) => r.source);
 const rows = [];
 // PART=2/6 runs every sixth case starting with the second, so tests/all.mjs can run six parts at the same time. Without it: every case.
 const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
@@ -242,6 +239,11 @@ for (const w of [390, 768, 1024, 1280, 1440]) {
   try {
     await p.goto(base + '/', { waitUntil: 'load' }); await p.waitForTimeout(1500);
     await p.evaluate(() => scrollTo(0, 2500)); await p.waitForTimeout(500); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(500);
+    let wrong = ''; for (const i of [1, 2, 3, 4, 5, 0]) {
+      const skill = p.locator('[data-sb] .sb-tab').nth(i), only = (open) => open === `${i + 1}`; await (w < 500 ? skill.tap() : skill.click());
+      const open = await until(() => p.$$eval('[data-sb] .sb-panel', (all) => all.flatMap((e, i) => (e.getClientRects().length ? [i + 1] : [])).join()), only); if (!only(open)) { wrong = `skill ${i + 1} shows ${open || 'nothing'}`; break; }
+    }
+    log(!wrong, `A press on a skill opens that one and closes the others @${w}`, wrong || 'six skills');
     const js = errs.filter((e) => !/Failed to load resource|youtube|ERR_/i.test(e));
     log(!js.length, `Home loads without script errors @${w}`, js.length ? js.slice(0, 2).join(' ; ') : 'none');
   } catch (e) { log(false, `Home loads without script errors @${w}`, e.message.split('\n')[0]); }
@@ -417,6 +419,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
       const r = await plays(p, id), f = await filmCard(p, id).evaluate((e) => e.film); youtube += net.youtube;
       if (r.seen.join() !== id || r.running.join() !== id) return [`seen ${r.seen.join() || 'nothing'}, running ${r.running.join() || 'nothing'}`];
       if (!soon(f.took, 500)) return [`took ${f.took.join(' ms/')} pictures`, true];
+      const film = await settles(() => share(p, filmCard(p, id).locator('video')), (s) => s > .6); if (film < .6) return [`runs, but ${Math.round(film * 100)} % of the card is the film: something lies over it`, true];
       took.push(f.took.join('/')); return [];
     });
     log(ids.length === count && !wrong, name, wrong || `${ids.length} cards, ${took.join(' ')} ms/pictures`);
@@ -742,7 +745,7 @@ async function castPage(w, { path = '/land-of-hope', noGl, reduced, long, init }
   if (noGl) await ctx.addInitScript(() => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : o.call(this, t, ...a); }; });
   if (long) await ctx.route(/cast-circle\.js/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/l: "Hot bowl[^"]*"/, () => `l: "${'Hot bowl coming through and it keeps on coming. '.repeat(24).trim()}"`).replace("n: 'Fot'", "n: 'Bartholomewington'") }); });
   if (init) await init(ctx);
-  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('response', (r) => { if (r.status() >= 400) errs.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(500);
   await p.evaluate(() => { const e = document.querySelector('[data-cast]'); scrollTo({ top: e.getBoundingClientRect().top + scrollY, behavior: 'instant' }); });
   return { ctx, p, errs };
@@ -761,14 +764,14 @@ for (const w of WIDTHS) {
   const { ctx, p, errs } = await castPage(w);
   try {
     await castReady(p);
-    const names = await p.$$eval('.cc-hit', (b) => b.map((e) => e.textContent)), at = await castFront(p);
+    const names = await p.$$eval('.cc-hit', (b) => b.map((e) => e.textContent)), people = await share(p, p.locator('.cc-cv')), at = await castFront(p);
     if (w < 500) await p.touchscreen.tap(at.x, at.y); else await p.mouse.click(at.x, at.y);
     const a = await until(() => castState(p), (s) => s.open && s.name === at.n && s.on && s.inside);
     await p.click('.cc-step[data-by="1"]');
     const b = await until(() => castState(p), (s) => s.name !== a.name && s.on && s.voice !== a.voice);
     await p.keyboard.press('Escape');
     const c = await until(() => castState(p), (s) => !s.open && !s.on);
-    log(new Set(names).size === 12, `Cast circle: twelve characters @${w}`, names.join(', '));
+    log(new Set(names).size === 12 && people > .08, `Cast circle: twelve characters @${w}`, `${names.join(', ')}, ${Math.round(people * 100)} % of the picture`);
     log(a.open && a.name === at.n && a.on && a.voice && a.inside && a.wide <= 0, `Clicking a character plays its voice and opens its introduction @${w}`, `${at.n} → ${a.name}, voice-${a.voice} ${a.on ? 'playing' : 'silent'}`);
     log(b.open && b.name !== a.name && b.on && b.voice !== a.voice, `Next goes to the next character @${w}`, `${b.name}, voice-${b.voice}`);
     log(!c.open && !c.on && !errs.length, `Escape goes back to the circle and stops the voice @${w}`, errs[0] || '');
@@ -876,14 +879,15 @@ for (const w of WIDTHS) { // everyone is shown in front of their own place, phon
   const up = () => p.waitForFunction(() => { const i = document.querySelectorAll('.cc-env img.on'); return i.length === 1 && i[0].complete && i[0].naturalWidth > 0 && +getComputedStyle(i[0]).opacity > .9 && i[0]; }).then((h) => h.evaluate((e) => e.getAttribute('src').split('/').pop()));
   try {
     await castReady(p); await p.waitForTimeout(1500); const before = got.size, seen = [];
-    await p.$eval('.cc-hit:nth-child(1)', (e) => e.click());
+    await p.$eval('.cc-hit:nth-child(1)', (e) => e.click()); await up();
+    const place = await settles(() => share(p, p.locator('.cc-env')), (s) => s > .4), one = await share(p, p.locator('.cc-cv')); // nothing lies over the place, and someone stands there
     for (let i = 0; i < 12; i++) {
       seen.push([await p.$eval('.cc-name', (e) => e.textContent.toLowerCase().split(' ').pop()), await up()]);
       if (i < 11) { await p.$eval('.cc-step[data-by="1"]', (e) => e.click()); await p.waitForFunction((o) => { const i = document.querySelector('.cc-env img.on'); return i && !i.src.endsWith(o); }, seen[i][1]); }
     }
     const kept = await p.$$eval('.cc-env img', (e) => e.length); await p.keyboard.press('Escape');
     const left = await settles(() => p.$$eval('.cc-env img', (e) => e.filter((x) => +getComputedStyle(x).opacity > .01).length), (n) => !n), wrong = seen.filter(([n, f]) => !f.startsWith(`env-${n}-${w < 500 ? 'p-' : ''}`));
-    log(!before && !wrong.length && new Set(seen.map((x) => x[1])).size === 12 && kept <= 2 && !left && !errs.length, `Each of the twelve stands in front of their own place at ${w}`, `${seen.length - wrong.length} right, ${before} fetched before a click, ${kept} kept, ${left} left after going back${errs.length ? ', ' + errs[0] : ''}`);
+    log(!before && !wrong.length && new Set(seen.map((x) => x[1])).size === 12 && place > .4 && one > .08 && kept <= 2 && !left && !errs.length, `Each of the twelve stands in front of their own place at ${w}`, `${seen.length - wrong.length} right, ${Math.round(place * 100)} % of the picture is the first place and ${Math.round(one * 100)} % the one in front of it, ${before} fetched before a click, ${kept} kept, ${left} left after going back${errs.length ? ', ' + errs[0] : ''}`);
   } catch (e) { log(false, `Each of the twelve stands in front of their own place at ${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }

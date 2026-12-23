@@ -45,7 +45,9 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   say(`PR ${n}, ${pr.title}: ${pr.head.ref} into ${pr.base.ref}`)
   if (pr.merged) {
     if (pr.base.ref !== live) { say(`It is merged into ${pr.base.ref}, not into the live branch. Nothing to do.`); return end() }
-    const undo = others.find((p) => (p.merged_at || p.state === 'open') && new RegExp(`撤掉 #${n}(?!\\d)`).test(p.title))
+    // the one that takes m back. If that one was taken back too, m is live again and it does not count
+    const takesBack = (m, counts = (p) => p.merged_at) => others.find((p) => p.number > m && counts(p) && new RegExp(`撤掉 #${m}(?!\\d)`).test(p.title) && !takesBack(p.number))
+    const undo = takesBack(Number(n), (p) => p.merged_at || p.state === 'open')
     const whole = (await gh(`/commits/${pr.merge_commit_sha}`)).commit.message.startsWith(`Merge pull request #${n} `) // else it came in with another one, and no single commit holds it
     const what = whole ? `-m 1 ${pr.merge_commit_sha}` : commits.filter((c) => c.parents.length === 1).map((c) => c.sha).reverse().join(' ')
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
@@ -72,7 +74,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   if (pr.mergeable === false) return conflicts()
   if (behind) {
     say(`It lacks the newest of the live version (${behind} commits), so neither its tests nor a preview show what would go live.`,
-      `NEXT: ${api}/pulls/${n}/update-branch -X PUT, wait ten seconds, git pull. If GitHub refuses: ${byHand}`)
+      `NEXT: ${api}/pulls/${n}/update-branch -X PUT, wait ten seconds, git pull --no-rebase. If GitHub refuses: ${byHand}`)
     return end()
   }
 
@@ -99,7 +101,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   }
   if (tested !== pr.head.sha) {
     say(`The tests have not been green on this machine for its last commit, ${pr.head.sha.slice(0, 7)}.`,
-      `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when the rest is done that item 6 of the project instructions asks for, git pull, node tests/all.mjs (about six minutes), and ${me} again`)
+      `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when the rest is done that item 6 of the project instructions asks for, git pull --no-rebase, node tests/all.mjs (about six minutes), and ${me} again`)
     return end()
   }
   say('The tests were green here for exactly this commit, and it has everything that is live.',

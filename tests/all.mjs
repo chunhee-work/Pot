@@ -43,18 +43,20 @@ const todo = (asked.length ? asked : all).map((t) => [t, readFileSync(file(t), '
 await Promise.all(Array.from({ length: availableParallelism() }, async () => { while (todo.length) await run(...todo.shift()); }));
 
 /* All at once is hard on a small machine, and a check may then see too little. So a few red ones run once more, by themselves: red is what is red again. */
-if (red.size && red.size <= 3) { console.log(`\n${[...red.values()].flat().join('\n')}\nOnce more, by itself: ${[...red.keys()].join(', ')}`); for (const name of [...red.keys()]) await run(...name.split(' ')); }
-const names = [...red.keys()].map((name) => name.split(' ')), [first, part] = names[0] ?? [];
+const first = [...red.keys()];
+if (red.size && red.size <= 3) { console.log(`\n${[...red.values()].flat().join('\n')}\nOnce more, by itself: ${first.join(', ')}`); for (const name of first) await run(...name.split(' ')); }
+const again = first.filter((name) => !red.has(name)), names = [...new Set([...red.keys()].map((name) => name.split(' ')[0]))].join(' ');
 console.log(red.size ? `\nRed: ${[...red.keys()].join(', ')}\n${[...red.values()].flat().join('\n')}
 
 What now?
 - The site is broken: repair the site.
 - Chun Hee asked for what the test forbids: change only that check (item 6 of the project instructions).
 - The site is fine, the test did not wait long enough: make it wait for what should happen (tests/lib/page.mjs). That does not loosen it.
-- The live site has it too (${part ? `PART=${part} ` : ''}node tests/${first}.mjs https://chunhee-portfolio.vercel.app): that gets its own pull
-  request first. Somebody has one already? Wait until it is live, then bring the live version in. Not their branch: Chun Hee may not have
-  said yes to it.
-Then first only these: node tests/all.mjs ${[...new Set(names.map(([test]) => test))].join(' ')}` : asked.length ? `\nGreen: ${asked.join(', ')}. Before the merge all of them have to be: node tests/all.mjs` : '\nAll green');
+- The live site has it too? Try: L=$(mktemp -d) && git fetch origin HEAD && git worktree add --detach $L FETCH_HEAD && cp -r tests $L && node $L/tests/all.mjs ${names}
+  The same FAIL line there: that gets its own pull request first. Somebody has one already? Wait until it is live, then bring the live
+  version in. Not their branch: Chun Hee may not have said yes to it.
+Then first only these: node tests/all.mjs ${names}` : asked.length ? `\nGreen: ${asked.join(', ')}. Before the merge all of them have to be: node tests/all.mjs` : '\nAll green');
+if (again.length) console.log(`But ${again.join(', ')} only at the second try. Read what it said at the first one, above: was something late? That is this machine. Was something wrong? Then it is wrong now and then: repair it.`);
 if (!red.size && !asked.length) {
   const changed = git('status', '--porcelain') || git('ls-files', '-z', '--full-name', ':/').split('\0').filter((f) => f && lstatSync(path.join(dir, '..', f)).ctimeMs > began).join('\n') || (commit !== git('rev-parse', 'HEAD') && 'there is a newer commit');
   if (!changed) writeFileSync(mark, commit);

@@ -49,14 +49,14 @@ check(inShell === `Chun Hee said yes: ${words.replace("'", '’')}. Tests green.
 r = await ask({ pr: { draft: true } });
 check(!r.ready && !r.merge && r.preview && /NEXT.*ready_for_review/s.test(r.text), 'A draft: a preview is possible, the next step is to mark it ready, however green it is', r.text);
 r = await ask({ behind: 3, trial: [OLD, HEAD] });
-check(!r.ready && !r.merge && !r.preview && !r.waits && /\b3\b/.test(r.text) && /NEXT.*update-branch/s.test(r.text), 'Something newer is live: that comes in first, however green it was, and before any preview', r.text);
+check(!r.ready && !r.merge && !r.preview && !r.waits && /\b3\b/.test(r.text) && /NEXT.*update-branch.*git pull --no-rebase\b/s.test(r.text), 'Something newer is live: that comes in first, however green it was, and before any preview', r.text);
 r = await ask({ behind: 1, pr: { mergeable: null } });
 check(!r.ready && !r.merge && !r.preview && !r.waits && /NEXT.*update-branch.*git merge/s.test(r.text), 'Something newer is live, and GitHub does not know whether it conflicts: names both ways, waits for nothing', r.text);
 r = await ask({ pr: { mergeable: false }, behind: 3, trial: [OLD, HEAD] });
 check(!r.ready && !r.merge && !r.preview && /NEXT.*git merge/s.test(r.text) && !r.text.includes('update-branch'), 'A conflict: no preview, no merge, the next step is to solve it by hand', r.text);
 
 for (const [what, tested] of [['Never tested here', ''], ['Green here, but for another commit', OLD]]) {
-  r = await ask({ tested }); check(!r.ready && !r.merge && r.preview && /NEXT.*node tests\/all\.mjs/s.test(r.text) && r.text.includes('git push') === !!tested, `${what}: a preview, no merge, and the next step is to run the tests${tested && ', or to push the one that was green'}`, r.text);
+  r = await ask({ tested }); check(!r.ready && !r.merge && r.preview && /NEXT.*node tests\/all\.mjs/s.test(r.text) && !/git pull(?! --no-rebase)/.test(r.text) && r.text.includes('git push') === !!tested, `${what}: a preview, no merge, and the next step is to run the tests${tested && ', or to push the one that was green'}`, r.text);
 }
 
 r = await ask({ pr: [{ mergeable: null }, { mergeable: null }, {}] }); check(r.ready && r.waits === 2, 'GitHub is still thinking about conflicts: waits for it', r.text);
@@ -79,6 +79,11 @@ check(r.text.includes(`git revert ${HEAD} ${TRIAL},`) && !r.text.includes('-m 1'
 for (const [what, more] of [['open', {}], ['merged', { state: 'closed', merged_at: '2026-01-01T00:00:00Z' }]]) {
   r = await ask({ pr: merged, others: [{ ...undo, ...more }] }); check(r.text.includes(`PR 9 (${what})`) && !r.text.includes('git revert'), `Merged, and a pull request that takes it back is ${what}: names that one instead`, r.text);
 }
+const later = { ...undo, state: 'closed', merged_at: '2026-01-01T00:00:00Z' };
+r = await ask({ pr: merged, others: [{ ...later, number: 12, title: '撤掉 #11' }, { ...later, number: 11 }, { ...undo, state: 'closed' }] });
+check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 1[12]\b/.test(r.text), 'Merged, taken back, and that taken back again: it is live once more, so names the command', r.text);
+r = await ask({ pr: merged, others: [{ ...undo, number: 12, title: '撤掉 #11' }, { ...later, number: 11 }] });
+check(r.text.includes('PR 11 (merged)') && !r.text.includes('git revert'), 'Merged and taken back, and the one that brings it back is only open: names the one that took it back', r.text);
 r = await ask({ pr: { ...merged, base: { ref: 'staging' } } }); check(!r.merge && !r.preview && !r.text.includes('"target"') && !r.text.includes('git revert') && /staging/.test(r.text), 'Merged into another branch than the live one: nothing to put online, nothing to take back', r.text);
 r = await ask({ pr: { state: 'closed' } }); check(!r.merge && !r.preview && !r.text.includes('"target"') && /closed/i.test(r.text), 'Closed without a merge: nothing to do', r.text);
 r = await ask({ pr: { base: { ref: 'staging' } } }); check(!r.ready && !r.merge && /staging/.test(r.text) && /cherry-pick/.test(r.text) && !/PATCH/.test(r.text), 'It goes into another branch than the live one: no merge, and only its own commits come along to the live one', r.text);
