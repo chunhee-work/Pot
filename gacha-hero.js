@@ -322,6 +322,9 @@
   class GachaHero extends HTMLElement {
     connectedCallback() {
       if (this._on) return;
+      /* lazy so the other pages never fetch it; here it has to be up with the words */
+      var still = document.documentElement.getAttribute('data-view') === 'tcg' && this.querySelector('img[data-gstill]');
+      if (still) still.loading = 'eager';
       /* the dust is the whole section's sky now, not the hero's own */
       this.d = (this.closest('section') || document).querySelector('canvas[data-gdust]');
       this.m = this.querySelector('canvas[data-gmark]');
