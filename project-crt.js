@@ -76,7 +76,7 @@
     gl = (WD && window.__worldsCode && cv.getContext('webgl2', how)) || cv.getContext('webgl', how);
     if (!gl) { plain(); d.setAttribute('data-pt', 'b'); return false; }
     /* the browser dropped the drawing surface (memory, sleep): fall back to the plain hand-over, never a black stage */
-    cv.addEventListener('webglcontextlost', function () { if (this !== cv) return; ok = false; this.remove(); plain(); d.setAttribute('data-pt', 'b'); });
+    cv.addEventListener('webglcontextlost', function () { if (this !== cv) return; if (worlds && worlds.code && window.__worldsSlow(true)) { this.remove(); return; } ok = false; this.remove(); plain(); d.setAttribute('data-pt', 'b'); });
     function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
     try { pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); }
     catch (e) { console.warn('crt', e); plain(); d.setAttribute('data-pt', 'b'); cv.remove(); return false; }
@@ -271,6 +271,7 @@
         worlds.draw({ a: A.list[0].i, b: A.list[1].i, mix: Math.max(0, Math.min(1, (q - .385) / .23)), qa: Math.min(1, q / .6), qb: Math.max(0, 1 - (q - .4) / .6) * .8, live: q > .04 && q < .96, now: now, W: W, H: Hh, dpr: dpr, rect: sr,
           cards: put.map(function (o) { return [o.x, o.y, o.w, o.h, o.gone ? 0 : Math.max(0, Math.min(1, (1 - o.w / W) * 4))]; }) });
       } else worlds.rest();
+      if (worlds.code && (!window.__worldsCode || worlds.stuck() && window.__worldsSlow())) { cv.remove(); return; }   /* the next frame sets the painted worlds up */
       film(); gl.viewport(0, 0, cv.width, cv.height);
     }
     /* on the white oeru picture the marks of the page turn dark */

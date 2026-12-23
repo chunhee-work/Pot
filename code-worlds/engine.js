@@ -1,4 +1,5 @@
-/* ?wd=d — the worlds behind the project cards drawn by code alone (Chun Hee 2026-12-23: "another version just using code for the BG, go all out").
+/* The worlds behind the project cards drawn by code alone (Chun Hee 2026-12-23: "another version just using code for the BG, go all out"). The home page
+   starts with them; project-worlds.js decides who gets the painted ones instead (?wd=d skips that).
    No pictures: every wall, card, tower, car and cloud is geometry and light worked out while you look. This file is the machine they share:
    a high-range picture with bloom, soft contact shadow, a mirror for polished floors and water, the light the pointer paints, a wave that
    turns a world over, and the hand-over from one world to the next, both standing in the same space.
@@ -246,10 +247,10 @@
       R.bl = []; var bw = w, bh = h; for (var i = 0; i < 6 && Math.min(bw, bh) > 8; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); R.bl.push(target(bw, bh, HDR)); }
     }
     /* sharpness follows what the card can do: down one step when a whole second runs slow, and back up again when it runs well. One hitch, or a world still being built, does not count. */
-    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = 0, ps = { n: 0, s: 0, good: 0, ban: 0, hold: 0 }; if (!fq) scale = STEP[0];
+    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = 0, ps = { n: 0, s: 0, good: 0, ban: 0, hold: 0, stuck: 0, hang: 0 }; if (!fq) scale = STEP[0];
     function pace(now, raw) {
-      if (fq || dbg || soft) return; if (raw > 120 || raw <= 0 || W4.some(function (w) { return w.w && !w.on && !w.bad; })) { ps.n = ps.s = 0; ps.hold = now + 500; return; } if (now < ps.hold) return;
-      ps.n++; ps.s += raw; if (ps.s < 900) return; var ms = ps.s / ps.n; ps.n = ps.s = 0;
+      if (fq || dbg || soft) return; var busy = W4.some(function (w) { return w.w && !w.on && !w.bad; }); /* frames so long that nothing moves count too, by how long they are */ if (raw > 120 && !busy) { ps.hang += Math.min(4, raw / 120); if (ps.hang > 16) ps.stuck = 3; } else if (raw > 0 && !busy) ps.hang = Math.max(0, ps.hang - .5); if (raw > 120 || raw <= 0 || busy) { ps.n = ps.s = 0; ps.hold = now + 500; return; } if (now < ps.hold) return;
+      ps.n++; ps.s += raw; if (ps.s < 900) return; var ms = ps.s / ps.n; ps.n = ps.s = 0; ps.stuck = ms > 38 && lvl === STEP.length - 1 ? ps.stuck + 1 : 0;
       if (ms > 25 && lvl < STEP.length - 1) { lvl++; ps.ban = now + 15000; ps.good = 0; } else if (ms < 18.5 && lvl > 0) { if (++ps.good >= 3 && now > ps.ban) { lvl--; ps.good = 0; } else return; } else { ps.good = 0; return; }
       scale = STEP[lvl]; ps.hold = now + 400;
     }
@@ -260,7 +261,7 @@
 
     /* o: a, b which projects; mix how far a has become b; qa, qb how far through each; cards [x,y,w,h,shade]; W, H, dpr, rect */
     function draw(o) {
-      var now = o.now, raw = now - last, dt = Math.min(60, raw); if (last === 0 || now - last > 400 || dt <= 0) { dt = 16; hand.px = hand.x; hand.py = hand.y; } last = now; box = o.rect; live = o.live; want(o.a); want(o.b); feed(soft ? 40 : 7);
+      var now = o.now, raw = last ? now - last : 0, dt = Math.min(60, raw); if (last === 0 || now - last > 400 || dt <= 0) { dt = 16; hand.px = hand.x; hand.py = hand.y; } last = now; box = o.rect; live = o.live; want(o.a); want(o.b); feed(soft ? 40 : 7);
       var wa = W4[o.a], wb = W4[o.b], asp = o.W / o.H, k = 1 - Math.exp(-dt / 40), TT = now / 1000 % 3600; W4.forEach(function (w) { w.seen = w === wa || w === wb; });
       var idle = now - hand.t > 1600; if (idle) { var g = TT * .55; hand.x += (.5 + .36 * Math.sin(g * 1.3) * Math.cos(g * .37) - hand.x) * .035 * dt / 16; hand.y += (.5 + .33 * Math.sin(g * .9 + 1.2) - hand.y) * .035 * dt / 16; }
       hand.sx += (hand.x - hand.sx) * k; hand.sy += (hand.y - hand.sy) * k;
@@ -319,7 +320,7 @@
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     }
     shut();
-    return { draw: function (o) { draw(o); shut(); }, want: function (i) { want(i); shut(); }, wave: hit, rest: function () { live = false; feed(soft ? 40 : 5); shut(); }, code: true, mats: function (i) { return W4[i].w && W4[i].w.mat; },
+    return { draw: function (o) { draw(o); shut(); }, want: function (i) { want(i); shut(); }, wave: hit, rest: function () { live = false; last = 0; feed(soft ? 40 : 5); shut(); }, code: true, /* still a stutter at the lowest sharpness, three seconds in a row, or a world that will not build here */ stuck: function () { return ps.stuck >= 3 || !gl.isContextLost() && W4.some(function (w) { return w.bad; }); }, mats: function (i) { return W4[i].w && W4[i].w.mat; },
       look: function () { return { scale: scale, on: W4.map(function (w) { return !!w.on; }), bad: W4.map(function (w) { return w.err || !!w.bad; }), flip: W4.map(function (w) { return w.flip; }), samples: SAMP }; },
       test: function (s) { dbg = s.cam || dbg || [0, 0]; if (s.scale) scale = s.scale; if (s.samples !== undefined) { SAMP = s.samples; R.w = 0; } if (s.hand) { hand.x = s.hand[0]; hand.y = s.hand[1]; hand.t = 1e15; } if (s.flip) s.flip.forEach(function (f, i) { W4[i].flip = f; }); } };
   };
