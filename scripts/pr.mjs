@@ -4,7 +4,9 @@
  *   node scripts/pr.mjs 88        needs `gh`, signed in
  * It only reads. What changes something is printed, for you to run. Test: tests/pr.mjs.
  *
- * Why it exists: GitHub refuses an untested merge only in a public or a paid repository.
+ * Why it exists: GitHub refuses an untested merge only in a public or a paid repository. And why the tests run on the machine of
+ * whoever makes the change: GitHub took 19 minutes for what takes 6 there (2026-12-23), and a private repository gets smaller
+ * machines and few free minutes.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -13,7 +15,6 @@ import { fileURLToPath } from 'node:url'
 const REPO = 'chunhee-work/Pot'
 const TEAM = 'chunhee00s-projects', SITE = 'chunhee-portfolio' // at Vercel; the live site is https://SITE.vercel.app
 const TRIES = 10
-const STUCK = 40 // minutes: a run may take 30, so after that it is still waiting for a machine
 
 /** What the Vercel tool create_deployment is given to put one commit online. */
 const online = (ref, sha, target) => '  create_deployment ' + JSON.stringify({
@@ -23,9 +24,9 @@ const online = (ref, sha, target) => '  create_deployment ' + JSON.stringify({
 /** And the question what became of it. */
 const look = (idOrUrl) => 'get_deployment ' + JSON.stringify({ slug: TEAM, idOrUrl })
 
-/** Looks at pull request n. `gh(path)` reads that path of the repository from GitHub; `wait` gives GitHub a few seconds; `here` is
+/** Looks at pull request n. `gh(path)` reads that path of the repository from GitHub; `wait` gives GitHub a few seconds; `tested` is
     the commit that `node tests/all.mjs` found green on this machine. */
-export async function stand(n, gh, wait, here = '') {
+export async function stand(n, gh, wait, tested = '') {
   const text = [], say = (...lines) => text.push(...lines)
   const end = (ready = false) => ({ ready, text: text.join('\n') })
   const api = `gh api repos/${REPO}`, me = `node scripts/pr.mjs ${n}`
@@ -57,7 +58,7 @@ export async function stand(n, gh, wait, here = '') {
   const byHand = `${fetch} && git merge FETCH_HEAD, solve the conflicts, push`
   const { behind_by: behind } = await gh(`/compare/${live}...${pr.head.sha}`)
   if (pr.mergeable === false) {
-    say('It conflicts with the live version, so there is no preview and GitHub does not test it.', `NEXT: ${byHand}`)
+    say('It conflicts with the live version, so there is no preview.', `NEXT: ${byHand}`)
     return end()
   }
   if (behind) {
@@ -83,47 +84,26 @@ export async function stand(n, gh, wait, here = '') {
     `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: node tests/files.mjs https://<alias>, then open the changed pages.`)
 
   if (pr.draft) {
-    say('It is a draft, and GitHub does not test drafts.', `NEXT: when it is finished, ${api}/pulls/${n}/ccr/ready_for_review -X POST (outside a Claude cloud session: gh pr ready ${n})`)
+    say('It is a draft, and GitHub does not merge drafts.', `NEXT: when it is finished, ${api}/pulls/${n}/ccr/ready_for_review -X POST (outside a Claude cloud session: gh pr ready ${n}), and ${me} again`)
     return end()
   }
-
-  const { workflow_runs: runs } = await gh(`/actions/workflows/site-tests.yml/runs?head_sha=${pr.head.sha}&per_page=100`)
-  const test = runs.find((r) => r.conclusion !== 'skipped')
-  const stuck = test && test.status !== 'completed' && Date.now() - Date.parse(test.run_started_at) > STUCK * 60e3
-  if (test && test.status !== 'completed' && !stuck) { say('site-tests is running. It takes five to ten minutes.', `NEXT: wait, then ${me} again`); return end() }
-  let note = ''
-  if (test?.conclusion !== 'success') {
-    const [job] = test && !stuck ? (await gh(`/actions/runs/${test.id}/jobs`)).jobs : []
-    if (job?.steps?.length) {
-      const log = String(await gh(`/actions/jobs/${job.id}/logs`).catch(() => '')).split('\n').map((l) => l.replace(/^\S+Z /, '').trim())
-      const result = log.findLastIndex((l) => l.startsWith('Red:')) // what tests/all.mjs says at its end, about what was red twice
-      say(`site-tests is red: ${job.html_url}`)
-      if (result < 0) say('It never came to its end, so this may be the machine.', 'NEXT: run it once more:', `  ${api}/actions/runs/${test.id}/rerun-failed-jobs -X POST`)
-      else say(...log.slice(result).filter((l) => /^(FAIL|Red:)/.test(l)).slice(0, 20).map((l) => '  ' + l), 'NEXT: repair it. Another run does not help: if only a few were red, they have already had a second try by themselves')
-      return end()
-    }
-    if (here !== pr.head.sha) {
-      say(stuck ? 'GitHub has had no machine for the tests for a long time.' : test ? "GitHub stopped the tests before their first step: this month's free minutes are probably used up." : 'GitHub has not started the tests for its last commit.',
-        `NEXT: ${test ? '' : `${me} again in five minutes. Still not started (GitHub is down, or this month's free minutes are used up)? Then `}git pull, node tests/all.mjs in this folder, and ${me} again: it knows which commit was green here. Tell Chun Hee that GitHub did not test it`)
-      return end()
-    }
-    note = ' Tests ran on another machine, not on GitHub.'
+  if (tested !== pr.head.sha) {
+    say('The tests have not been green on this machine for its last commit.',
+      `NEXT: when it is finished, git pull, node tests/all.mjs (about six minutes), and ${me} again: it knows which commit was green here. Red? Repair it. Another run does not help: if only a few were red, they have already had a second try by themselves`)
+    return end()
   }
-  say(note ? 'The tests were green on this machine for exactly this commit, and it has everything that is live.' : 'site-tests is green, and it has everything that is live.',
+  say('The tests were green here for exactly this commit, and it has everything that is live.',
     `NEXT: is anything missing that the table in the project instructions asks for? That first. Then look at the preview yourself, and ask Chun Hee with a decision card unless they already said yes to this. With their yes: ${me} once more, merge with the next line, ${me} again:`,
-    `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message="Approved by Chun Hee: <when>.${note}" || echo "Not merged. ${me} says why"`)
+    `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message="Approved by Chun Hee: <when>. Tests green." || echo "Not merged. ${me} says why"`)
   return end(true)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [n] = process.argv.slice(2)
   if (!/^\d+$/.test(n ?? '')) { console.error('node scripts/pr.mjs <number>'); process.exit(2) }
-  let here = '' // tests/all.mjs writes it down
-  try { here = readFileSync(execFileSync('git', ['-C', fileURLToPath(new URL('.', import.meta.url)), 'rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'], { encoding: 'utf8' }).trim(), 'utf8') } catch {}
-  const gh = async (path) => {
-    const out = execFileSync('gh', ['api', `repos/${REPO}${path}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] })
-    return path.endsWith('/logs') ? out : JSON.parse(out)
-  }
-  try { console.log((await stand(n, gh, () => new Promise((done) => setTimeout(done, 3000)), here)).text) }
+  let tested = '' // tests/all.mjs writes it down
+  try { tested = readFileSync(execFileSync('git', ['-C', fileURLToPath(new URL('.', import.meta.url)), 'rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'], { encoding: 'utf8' }).trim(), 'utf8') } catch {}
+  const gh = async (path) => JSON.parse(execFileSync('gh', ['api', `repos/${REPO}${path}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }))
+  try { console.log((await stand(n, gh, () => new Promise((done) => setTimeout(done, 3000)), tested)).text) }
   catch (e) { console.error(`GitHub did not answer: ${String(e.stderr || e.message).trim()}`); process.exit(1) }
 }

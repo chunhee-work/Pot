@@ -33,7 +33,6 @@ async function run(test, PART = '') {
   if (code === 0) red.delete(name);
   else red.set(name, code === null ? [...bad, `FAIL ${name} did not end within ${LIMIT} minutes`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-15)]);
   console.log(`== ${name}: ${code === 0 ? 'green' : 'RED'}, ${Math.round((Date.now() - began) / 1000)} s`);
-  if (process.env.CI) console.log(out.trimEnd());
 }
 const todo = (asked.length ? asked : all).map((t) => [t, readFileSync(file(t), 'utf8').includes('process.env.PART')]).sort((a, b) => b[1] - a[1]) // the long ones first
   .flatMap(([t, long]) => long ? Array.from({ length: SHARES }, (_, i) => [t, `${i + 1}/${SHARES}`]) : [[t]]);
@@ -42,8 +41,8 @@ await Promise.all(Array.from({ length: availableParallelism() }, async () => { w
 /* All at once is hard on a small machine, and a check may then see too little. So a few red ones run once more, by themselves: red is what is red again. */
 if (red.size && red.size <= 3) { console.log(`\n${[...red.values()].flat().join('\n')}\nOnce more, by itself: ${[...red.keys()].join(', ')}`); for (const name of [...red.keys()]) await run(...name.split(' ')); }
 console.log(red.size ? `\nRed: ${[...red.keys()].join(', ')}\n${[...red.values()].flat().join('\n')}` : '\nAll green');
-if (!red.size && !asked.length) { // scripts/pr.mjs reads which commit was tested here
+if (!red.size && !asked.length) { // scripts/pr.mjs prints no merge without this
   if (before && before === commit()) writeFileSync(git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'), before);
-  else console.log('But not for a commit: something here is not committed yet.');
+  else console.log('But not for a commit: something here is not committed yet, or changed meanwhile. scripts/pr.mjs will ask for another run.');
 }
 process.exit(red.size ? 1 : 0);
