@@ -4,9 +4,13 @@
    then the camera keeps pushing into it as you scroll; leaving, it folds back into a screen
    and drifts off the top while the next one rises. Drawn with WebGL on the projects' own videos.
    2026-12-23 "make the switching better": the hand-over never leaves an empty black screen, the next name arrives
-   half way, and a scroll that stops half way finishes by itself. Looks: ?sw=b (default) the next project opens as a
+   half way, and a scroll that stops half way finishes by itself. Looks: ?sw=b the next project opens as a
    window in the middle while the camera flies on into it; a: the next one slides up over this one; c: the camera pulls
-   back a little and pans sideways to it; 0: the first version (both fold to small screens).
+   back a little and pans sideways to it.
+   Same day, after seeing them: "keep with what it is, but the empty black behind becomes something huge" → ?sw=0 is the
+   default again (both fold to small screens) and the black is now a painted world per project (project-worlds.js, ?wd=).
+   Its hand-over is longer, with a stretch where the world has the whole screen. The oeru picture is the live cube of
+   oeru.com (oeru-cube.js).
    No WebGL or reduced motion: the page keeps the plain cross-fade. Exposes window.__crtK (which project
    is showing) for project-hero.js. */
 (function () {
@@ -14,8 +18,11 @@
   if (window.__crtOnce) return; window.__crtOnce = true;
   var d = document.documentElement;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var T = .8, H = 1;                       /* stretch of scroll for a hand-over and for a hold, in project units */
-  var SW = (/[?&]sw=([abc0])/.exec(location.search) || [0, 'b'])[1], K = SW === '0' ? .5 : .4;   /* K: where the next project takes over */
+  var SW = (/[?&]sw=([abc0])/.exec(location.search) || [0, '0'])[1], K = SW === '0' ? .5 : .4;   /* K: where the next project takes over */
+  var WD = SW === '0' && !!window.__worlds && !/[?&]wd=0/.test(location.search), worlds = null;
+  var T = WD ? 2 : .8, H = 1;              /* stretch of scroll for a hand-over and for a hold, in project units */
+  if (WD) d.setAttribute('data-wd', '1');  /* the longer track, see project-hero.css */
+  function plain() { WD = false; worlds = null; T = .8; d.removeAttribute('data-wd'); }
   function on() { return d.getAttribute('data-pc') === 'c' && d.getAttribute('data-pt') === 'd' && d.getAttribute('data-view') === 'home'; }
   function sm(v) { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -53,47 +60,60 @@
     'vec3 bez=vec3(.035)+.06*smoothstep(-uBezel,-uBezel*.2,-dist)*(.6+.4*vUv.y);' +
     'c=mix(bez,c,scr);c*=uDim;gl_FragColor=vec4(c*mask*uAlpha,mask*uAlpha);}';
 
-  var cv, gl, pr, buf, nIdx, U = {}, tex = [], markTex = null, srcs = [], vel = 0, lastY = scrollY, t0 = performance.now(), ok = false, shown = -1;
+  var cv, gl, pr, buf, ib, loc, nIdx, U = {}, tex = [], markTex = null, srcs = [], vel = 0, lastY = scrollY, t0 = performance.now(), ok = false, shown = -1;
   function setup(stage) {
     cv = document.createElement('canvas'); cv.className = 'ph-crt'; cv.setAttribute('aria-hidden', 'true');
     stage.insertBefore(cv, stage.firstChild);
     gl = cv.getContext('webgl', { premultipliedAlpha: true, antialias: true, alpha: false });
-    if (!gl) { d.setAttribute('data-pt', 'b'); return false; }
+    if (!gl) { plain(); d.setAttribute('data-pt', 'b'); return false; }
     /* the browser dropped the drawing surface (memory, sleep): fall back to the plain hand-over, never a black stage */
-    cv.addEventListener('webglcontextlost', function () { ok = false; this.remove(); d.setAttribute('data-pt', 'b'); });
+    cv.addEventListener('webglcontextlost', function () { ok = false; this.remove(); plain(); d.setAttribute('data-pt', 'b'); });
     function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
     try { pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); }
-    catch (e) { console.warn('crt', e); d.setAttribute('data-pt', 'b'); cv.remove(); return false; }
+    catch (e) { console.warn('crt', e); plain(); d.setAttribute('data-pt', 'b'); cv.remove(); return false; }
     gl.useProgram(pr);
     var N = 40, v = [], ix = [];
     for (var j = 0; j <= N; j++) for (var i = 0; i <= N; i++) v.push(i / N, j / N);
     for (j = 0; j < N; j++) for (i = 0; i < N; i++) { var a = j * (N + 1) + i; ix.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
     buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
-    var ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); nIdx = ix.length;
-    var loc = gl.getAttribLocation(pr, 'aUv'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW); nIdx = ix.length;
+    loc = gl.getAttribLocation(pr, 'aUv'); film();
     ['uBow', 'uRes', 'uC', 'uSize', 'uTilt', 'uBulge', 'uF', 'uTex', 'uMark', 'uTexSize', 'uPos', 'uCropC', 'uZoom', 'uBarrel', 'uCA', 'uGlitch', 'uTime', 'uBezel', 'uRadius', 'uBlur', 'uAlpha', 'uCrop', 'uMarkOn', 'uMarkTurn', 'uMarkR', 'uDim'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    if (WD) { worlds = window.__worlds(gl); if (!worlds) plain(); window.__w = worlds; }
     return true;
+  }
+  /* back to the film's own drawing after the worlds have used the canvas */
+  function film() {
+    gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
   function mkTex() { var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([7, 7, 7, 255])); return t; }
   function pos(css) { var p = (css || '50% 50%').split(' ').map(function (x) { return parseFloat(x) / 100; }); return [isNaN(p[0]) ? .5 : p[0], 1 - (isNaN(p[1]) ? .5 : p[1])]; }
   function source(i, it) {
     var s = srcs[i]; if (s) return s;
     var vid = it.querySelector('video'), img = new Image();
-    s = srcs[i] = { it: it, vid: vid, img: img, ready: false, w: 16, h: 9, pos: pos(vid && vid.style.objectPosition), crop: it.querySelector('.ph-vis-tcg') ? 1.16 : 1, cropC: [.5, .55] };
+    s = srcs[i] = { it: it, vid: vid, img: img, ready: false, w: 16, h: 9, pos: pos(vid && vid.style.objectPosition), crop: it.querySelector('.ph-vis-tcg') ? 1.16 : 1, cropC: [.5, .55], cube: !!it.querySelector('.ph-vis-oeru') && !!window.__oeruCube };
     img.onload = function () { s.ready = true; s.w = img.naturalWidth; s.h = img.naturalHeight; s.dirty = true; };
     if (vid && vid.getAttribute('data-poster')) img.src = vid.getAttribute('data-poster');
+    else if (it.querySelector('.ph-oeru-still')) img.src = it.querySelector('.ph-oeru-still').getAttribute('src');
     tex[i] = mkTex();
-    if (it.querySelector('.ph-oeru-mark') && !markTex) {
-      var m = new Image(); markTex = mkTex();
-      m.onload = function () { gl.bindTexture(gl.TEXTURE_2D, markTex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); };
-      m.src = it.querySelector('.ph-oeru-mark').getAttribute('src');
-    }
     return s;
   }
-  function upload(i) {
+  /* the pointer turns the oeru cube a little; moving fast makes it spin up */
+  var pm = { x: 0, y: 0, tx: 0, ty: 0, kick: 0, lx: 0 };
+  function aim(x, y) { pm.tx = x / innerWidth * 2 - 1; pm.ty = y / innerHeight * 2 - 1; pm.kick = Math.min(1.6, pm.kick + Math.abs(x - pm.lx) / innerWidth * 3); pm.lx = x; }
+  addEventListener('pointermove', function (e) { aim(e.clientX, e.clientY); }, { passive: true });
+  addEventListener('touchmove', function (e) { aim(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  function upload(i, W, Hh, now) {
     var s = srcs[i], v = s.vid; gl.bindTexture(gl.TEXTURE_2D, tex[i]);
+    if (s.cube) {
+      var dp = Math.min(devicePixelRatio || 1, 1.5); pm.x += (pm.tx - pm.x) * .06; pm.y += (pm.ty - pm.y) * .06; pm.kick *= .96;
+      var c = window.__oeruCube(Math.round(W * dp), Math.round(Hh * dp), now / 1000, pm.x, pm.y, pm.kick);
+      if (c) { s.w = c.width; s.h = c.height; s.pos = [.5, .5]; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); return; }
+      s.cube = false; s.dirty = true;
+    }
     if (v && v.readyState >= 2 && v.videoWidth && !v.paused && v.currentTime > 0) { s.w = v.videoWidth; s.h = v.videoHeight; try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); } catch (e) {} s.dirty = false; s.live = true; }
     else if (s.ready && s.dirty) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s.img); s.dirty = false; }
   }
@@ -106,10 +126,10 @@
     var q = (r - H) / T;
     return { k: q < K ? i : i + 1, list: [{ i: i, role: 'out', q: q }, { i: i + 1, role: 'in', q: q }] };
   }
-  function draw(W, Hh, now, st, s) {
+  function place(W, Hh, st) {
     var mob = W < 768, cs = mob ? .74 : .5, cw = W * cs, ch = Hh * cs, off = Hh / 2 + ch / 2 + 60;
     var o = { bow: 0, x: 0, y: 0, w: W, h: Hh, tilt: 0, bulge: 0, zoom: 1, bezel: 0, rad: 0, glitch: 0, blur: 0, dim: 1, barrel: 0 };
-    function card(e) { o.w = lerp(cw, W, e); o.h = lerp(ch, Hh, e); o.rad = lerp(mob ? 16 : 20, 0, e); }
+    function card(e) { o.w = lerp(cw, W + 3, e); o.h = lerp(ch, Hh + 3, e); o.rad = lerp(mob ? 16 : 20, 0, e); }
     var push = 1.22, alpha = 1, q0 = st.q, incoming = st.role === 'in';
     if (st.role === 'hold') { o.zoom = 1 + (push - 1) * st.h; }
     else if (SW === 'b') {
@@ -130,14 +150,19 @@
       o.zoom = incoming ? 1 + .12 * (1 - tr) : push;
     }
     else if (st.role === 'in') {
-      var q = st.q, a = sm(q / .55), b = sm((q - .55) / .45);
+      /* with the worlds the same move is told in three parts: this one leaves, the world alone, the next one comes */
+      var q = st.q, a = WD ? sm((q - .6) / .2) : sm(q / .55), b = WD ? sm((q - .8) / .2) : sm((q - .55) / .45);
       card(b); o.y = -(1 - a) * off; o.tilt = -(1 - a) * .7; 
       o.dim = .55 + .45 * a;
     } else {
-      var q2 = st.q, a2 = sm(q2 / .45), b2 = sm((q2 - .45) / .55);
+      var q2 = st.q, a2 = WD ? sm(q2 / .2) : sm(q2 / .45), b2 = WD ? sm((q2 - .2) / .2) : sm((q2 - .45) / .55);
       card(1 - a2); o.zoom = push; o.y = b2 * off; o.tilt = b2 * .6;  o.dim = 1 - .45 * b2;
     }
-    o.zoom = Math.max(1, o.zoom);
+    o.zoom = Math.max(1, o.zoom); o.alpha = alpha; o.gone = Math.abs(o.y) >= off - 1;
+    return o;
+  }
+  function draw(W, Hh, now, st, s, o) {
+    var mob = W < 768, alpha = o.alpha;
     var dpr = Math.min(devicePixelRatio || 1, 1.5);
     gl.uniform2f(U.uRes, W, Hh); gl.uniform2f(U.uC, o.x, o.y); gl.uniform2f(U.uSize, o.w, o.h);
     gl.uniform1f(U.uBow, o.bow); gl.uniform1f(U.uTilt, o.tilt); gl.uniform1f(U.uBulge, o.bulge); gl.uniform1f(U.uF, Math.max(W, Hh) * 1.4);
@@ -147,7 +172,7 @@
     gl.uniform1f(U.uZoom, o.zoom); gl.uniform1f(U.uBarrel, o.barrel); gl.uniform1f(U.uCA, 0);
     gl.uniform1f(U.uGlitch, o.glitch); gl.uniform1f(U.uTime, (now - t0) / 1000); gl.uniform1f(U.uBezel, o.bezel); gl.uniform1f(U.uRadius, o.rad);
     gl.uniform1f(U.uBlur, o.blur); gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uDim, o.dim);
-    var mk = !!markTex && !!s.it.querySelector('.ph-oeru-mark'), mw = mob ? .58 : Math.min(.3, 380 / W), mh = mw * W / Hh;
+    var mk = !s.cube && !!markTex && !!s.it.querySelector('.ph-oeru-mark'), mw = mob ? .58 : Math.min(.3, 380 / W), mh = mw * W / Hh;
     gl.uniform1f(U.uMarkOn, mk ? 1 : 0); gl.uniform1f(U.uMarkTurn, Math.cos(Math.sin((now - t0) / 1000 * Math.PI / 5) * 24 * Math.PI / 180));
     gl.uniform4f(U.uMarkR, mob ? .5 - mw / 2 : .5, 1 - (mob ? .12 : .09) - mh, mw, mh);
     gl.drawElements(gl.TRIANGLES, nIdx, gl.UNSIGNED_SHORT, 0);
@@ -194,8 +219,8 @@
     var its = [].slice.call(document.querySelectorAll('.ph-it')), n = its.length; if (!n) return;
     var rr = track.getBoundingClientRect(), span = track.offsetHeight - innerHeight, f = span > 0 ? Math.min(1, Math.max(0, -rr.top / span)) : 0;
     var total = n * H + (n - 1) * T, x = f * total;
-    if (SW !== '0') {
-      settle(now, x, n, rr.top + scrollY, span, total);
+    if (SW !== '0' || WD) {
+      if (SW !== '0') settle(now, x, n, rr.top + scrollY, span, total);
       /* wheel steps are smoothed out; a jump (End key, a link, coming back) lands at once */
       fx = fx === null || Math.abs(x - fx) > 1.2 ? x : Math.abs(x - fx) < .0005 ? x : lerp(fx, x, 1 - Math.exp(-Math.min(100, dt) / 80)); x = fx;
     }
@@ -209,18 +234,33 @@
     A.list.forEach(function (st) { vis[st.i] = st; });
     its.forEach(function (it, i) {
       source(i, it);
-      var near = !!vis[i]; it.classList.toggle('is-near', near);
-      var sv = it.querySelector('section-video'); if (near && sv) { sv.offstage = false; if (sv.play) sv.play(); }
+      var cube = srcs[i].cube, near = !!vis[i]; it.classList.toggle('is-near', near); it.classList.toggle('is-cube', cube);
+      var sv = it.querySelector('section-video'); if (near && sv && !cube) { sv.offstage = false; if (sv.play) sv.play(); }
       /* the words show while the project fills the screen */
       var bd = it.querySelector('.ph-body'), st = vis[i], op = 0;
       if (st && SW !== '0') op = st.role === 'hold' ? 1 : st.role === 'in' ? sm((st.q - .36) / .2) : 1 - sm((st.q - .08) / .26);
+      else if (st && WD) op = st.role === 'hold' ? 1 : st.role === 'in' ? sm((st.q - .93) / .07) : 1 - sm(st.q / .055);
       else if (st) op = st.role === 'hold' ? 1 : st.role === 'in' ? sm((st.q - .82) / .18) : 1 - sm(st.q / .14);
       var css = 'opacity: ' + op.toFixed(3) + '; visibility: ' + (op > .02 ? 'visible' : 'hidden') + (op < .5 ? '; pointer-events: none;' : ';');   /* unseen words must not take a click */
       if (bd && bd.__css !== css) { bd.__css = css; bd.style.cssText = css; }
       if (op > .5 && shown !== i) { shown = i; scramble(it.querySelector('.ph-t')); scramble(it.querySelector('.ph-s')); }
     });
     if (!A.list.some(function (s) { return s.i === shown; }) ) shown = -1;
-    A.list.forEach(function (st) { upload(st.i); draw(W, Hh, now, st, srcs[st.i]); });
+    var put = A.list.map(function (st) { return place(W, Hh, st); });
+    if (worlds) {
+      /* fetched early: the next world while its project is on, the first when the section is close */
+      worlds.want(A.k); if (A.k + 1 < n) worlds.want(A.k + 1);
+      if (A.list.length === 2) {
+        var q = A.list[0].q;
+        worlds.draw({ a: A.list[0].i, b: A.list[1].i, mix: Math.max(0, Math.min(1, (q - .385) / .23)), qa: Math.min(1, q / .6), qb: Math.max(0, 1 - (q - .4) / .6) * .8, live: q > .04 && q < .96, now: now, W: W, H: Hh, dpr: dpr, rect: sr,
+          cards: put.map(function (o) { return [o.x, o.y, o.w, o.h, o.gone ? 0 : Math.min(1, (1 - o.w / W) * 4)]; }) });
+      } else worlds.rest();
+      film(); gl.viewport(0, 0, cv.width, cv.height);
+    }
+    /* on the white oeru picture the marks of the page turn dark */
+    var light = A.list.some(function (st, i) { return st.i === 2 && (st.role === 'hold' || put[i].w > W * .9); });
+    light = !!(light && srcs[2] && srcs[2].cube); stage.classList.toggle('is-light', light); d.classList.toggle('ph-light', light && sr.top < 60 && sr.bottom > 60);
+    A.list.forEach(function (st, i) { if (put[i].gone) return; upload(st.i, W, Hh, now); draw(W, Hh, now, st, srcs[st.i], put[i]); });
   }
   requestAnimationFrame(frame);
 })();

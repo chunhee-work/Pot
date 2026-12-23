@@ -9,7 +9,7 @@ html[data-pc="0"] .ph{display:none}
 /* one hero */
 .ph-it{position:relative;overflow:hidden;background:#070707;isolation:isolate}
 .ph-vis{position:absolute;top:0;right:0;bottom:0;width:74%;z-index:0}
-.ph-vis-oeru{background:#0b2238}
+.ph-vis-oeru{background:#fff}
 .ph-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:
   linear-gradient(90deg,#070707 0%,#070707 26%,rgba(7,7,7,.86) 38%,rgba(7,7,7,.35) 56%,rgba(7,7,7,0) 72%),
   linear-gradient(0deg,rgba(7,7,7,.9) 0%,rgba(7,7,7,0) 30%),
@@ -191,3 +191,28 @@ html.crt-on[data-pt="d"] #skills.sk::before{top:calc(-1 * clamp(40px,7vh,84px));
 @media (max-width:767px){html.crt-on[data-pt="d"] #skills.sk::before{top:-44px;height:44px}}
 /* phone on its side or a short window: the stage is as tall as the screen, so the low words stay in view */
 html.crt-on[data-pt="d"] .ph-stage{min-height:0}
+
+/* the worlds behind the cards (Chun Hee 2026-12-23): the same move, with a longer way through each world */
+html[data-pc="c"][data-pt="d"][data-wd] .ph-track{height:calc(100vh + 7200px)}
+@media (max-width:767px){html[data-pc="c"][data-pt="d"][data-wd] .ph-track{height:calc(100vh + 5900px)}}
+/* oeru is white now (the cube of oeru.com): dark words, no dark fade behind them */
+html.crt-on[data-pt="d"] .ph-it.is-cube .ph-shade{background:none}
+html.crt-on[data-pt="d"] .ph-it.is-cube .ph-body{border-left-color:rgba(9,32,58,.75)}
+html.crt-on[data-pt="d"] .ph-it.is-cube .ph-t{color:#09203a;text-shadow:none}
+html.crt-on[data-pt="d"] .ph-it.is-cube .ph-s{color:#2c435c;text-shadow:none}
+html.crt-on[data-pt="d"] .ph-it.is-cube .ph-play,html.crt-on[data-pt="d"] .ph-it.is-cube .ph-play:hover{color:#09203a}
+html.crt-on[data-pt="d"] .ph-it.is-cube .ph-play:focus-visible{outline-color:#09203a}
+.ph-stage.is-light .ph-steps span{background:rgba(9,32,58,.22)}
+.ph-stage.is-light .ph-steps span.is-on{background:#09203a}
+/* no black band behind the menu while the white picture is under it */
+html.crt-on::before{transition:opacity .35s ease}
+html.ph-light::before{opacity:0}
+/* the still of the cube, for screens without the film (no WebGL) */
+.ph-oeru-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
+html:not(.crt-on) .ph-it:has(.ph-oeru-still) .ph-shade{background:none}
+html:not(.crt-on) .ph-it:has(.ph-oeru-still) .ph-t{color:#09203a;text-shadow:none}
+html:not(.crt-on) .ph-it:has(.ph-oeru-still) .ph-s{color:#2c435c;text-shadow:none}
+html:not(.crt-on) .ph-it:has(.ph-oeru-still) .ph-play{background:#09203a;color:#fff}
+html:not(.crt-on) .ph-stage:has(.is-on .ph-oeru-still) .ph-steps span{background:rgba(9,32,58,.22)}
+html:not(.crt-on) .ph-stage:has(.is-on .ph-oeru-still) .ph-steps span.is-on{background:#09203a}
+@media (max-width:767px){html:not(.crt-on) .ph-oeru-still{object-position:50% 100%;height:70%}}
