@@ -1,6 +1,7 @@
 // Nothing on the site is missing: every picture, style, script and link is there, and every page can be opened and found.
 // Run: node tests/serve.mjs, then node tests/files.mjs [baseUrl]   (default http://localhost:8080; also for a preview or the live site)
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { base, chromium } from './lib/page.mjs';
 const { rewrites } = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
 // every page a visitor can open, from the settings that make it one: a new page is tested without being added here
@@ -44,7 +45,7 @@ for (const name of names) { const r = await ask(name, { method: 'HEAD' }); if (!
 check(names.size > 100 && !missing.length, 'Every file and link named in the code is there', missing.length ? 'missing: ' + missing.join(', ') : `${names.size} names`);
 
 /* 3. A page needs more than its file: an address, a line for search engines, and the same menu as the others, with its scripts */
-const files = readdirSync(new URL('..', import.meta.url)).filter((f) => f.endsWith('.html') && f !== '404.html');
+const files = execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard', ':(glob)*.html'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }).split('\0').filter((f) => f && f !== '404.html'); // not what .gitignore names
 const noAddress = files.filter((f) => !rewrites.some((r) => decodeURIComponent(r.destination) === '/' + f));
 check(!noAddress.length, 'Every page file has its address in vercel.json', noAddress.join(', ') || `${files.length} files`);
 const map = await get('/sitemap.xml'), notListed = PAGES.filter((path) => !/<meta name="robots"[^>]*noindex/.test(text.get(path)) && !new RegExp(`<loc>https://[^/<]+${path}</loc>`).test(map));

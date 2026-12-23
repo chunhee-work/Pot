@@ -1,5 +1,6 @@
 // Checks scripts/pr.mjs against a pretend GitHub: at every stage of a pull request it must name the right next step, and the merge
 // command may only show up when Chun Hee said yes and the tests were green here for exactly its last commit. Run: node tests/pr.mjs
+import { execFileSync } from 'node:child_process';
 import { stand } from '../scripts/pr.mjs';
 let bad = 0;
 const check = (ok, name, text = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  — it said:\n' + text)); };
@@ -28,11 +29,17 @@ let r = await ask();
 check(r.ready && r.merge && r.preview && r.text.includes('node tests/files.mjs') && r.text.includes(`sha=${HEAD}`) && r.text.includes('决定卡，12-23 18:20') && !r.text.includes('"target"'), 'Tests green, Chun Hee said yes, nothing newer is live: shows the preview and how to merge exactly this commit', r.text);
 check(new RegExp(`commits/${LIVE}[^\\n]*= ${NEWEST} [^\\n]*&&[^\\n]*/merge `).test(r.text), 'The merge line first looks whether the live version is still the one it was tested with', r.text);
 check(/NEXT.*item 6.*looked at.*since that yes.*\/merge /s.test(r.text), 'Before the merge line it asks whether all is done that the rules want, and whether that yes was for this version', r.text);
-for (const yes of ['', ' ', '$`"']) {
+for (const yes of ['', ' ', []]) {
   r = await ask({ yes }); check(!r.ready && !r.merge && r.preview && /NEXT.*item 6.*looked at.*decision card/s.test(r.text), `Tests green, but no yes (${JSON.stringify(yes)}): no merge, the next step is to ask Chun Hee`, r.text);
 }
-r = await ask({ yes: 'chat "go" $(touch /tmp/x) `id` \\ 上线' });
-check(r.merge && r.text.includes('chat go (touch /tmp/x) id  上线. Tests green."'), 'Nothing in the words about the yes can do anything in the shell', r.text);
+for (const yes of ['<when and where they said it>', '--help', 'decision card']) {
+  r = await ask({ yes }); check(!r.ready && !r.merge && r.text.includes(`«${yes}» does not say when`), `Tests green, but the words about the yes name no day or time (${yes}): no merge`, r.text);
+}
+r = await ask({ yes: ['decision', 'card,', '12-23', '18:20'] }); check(r.merge && r.text.includes('decision card, 12-23 18:20'), 'The words about the yes came without quotes: all of them count', r.text);
+const words = `chat, it's "go" $(id) \`id\` \\ !! 上线 https://claude.ai/code/project/a?b=c&d=task_7, 12-23 18:20`;
+r = await ask({ yes: words.replace(', it', ',\n it') });
+const inShell = execFileSync('sh', ['-c', `printf %s ${/commit_message=(.*) \|\| echo/.exec(r.text)?.[1]}`], { encoding: 'utf8' });
+check(inShell === `Chun Hee said yes: ${words.replace("'", '’')}. Tests green.`, 'The words about the yes reach GitHub as they are, and do nothing in the shell', inShell);
 r = await ask({ pr: { draft: true } });
 check(!r.ready && !r.merge && r.preview && /NEXT.*ready_for_review/s.test(r.text), 'A draft: a preview is possible, the next step is to mark it ready, however green it is', r.text);
 r = await ask({ behind: 3, trial: [OLD, HEAD] });
@@ -47,6 +54,7 @@ for (const [what, tested] of [['Never tested here', ''], ['Green here, but for a
 }
 
 r = await ask({ pr: [{ mergeable: null }, { mergeable: null }, {}] }); check(r.ready && r.waits === 2, 'GitHub is still thinking about conflicts: waits for it', r.text);
+r = await ask({ pr: [{ mergeable: null }, { mergeable: false }] }); check(!r.ready && !r.merge && !r.preview && /conflicts.*NEXT.*git merge/s.test(r.text), 'GitHub thinks about conflicts first, then finds one: says that, not to come back later', r.text);
 r = await ask({ pr: { mergeable: null } }); check(!r.ready && !r.merge && !r.preview && /again/.test(r.text), 'GitHub never answers about conflicts: says so, promises nothing', r.text);
 r = await ask({ trial: [OLD, HEAD] }); check(r.waits > 2 && !r.ready && !r.merge && !r.preview && /again/.test(r.text), 'GitHub has not merged the last commit on trial yet: waits for it, then no preview', r.text);
 

@@ -26,7 +26,8 @@ const online = (ref, sha, target) => '  create_deployment ' + JSON.stringify({
 const look = (idOrUrl) => 'get_deployment ' + JSON.stringify({ slug: TEAM, idOrUrl })
 
 /** Looks at pull request n. `gh(path)` reads that path of the repository from GitHub; `wait` gives GitHub a few seconds; `tested` is
-    the commit that `node tests/all.mjs` found green on this machine; `yes` is when and where Chun Hee agreed to the merge. */
+    the commit that `node tests/all.mjs` found green on this machine; `yes` says when and where Chun Hee agreed to the merge (words,
+    or a list of them). */
 export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   const text = [], say = (...lines) => text.push(...lines)
   const end = (ready = false) => ({ ready, text: text.join('\n') })
@@ -57,11 +58,9 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   }
 
   const byHand = `${fetch} && git merge FETCH_HEAD, solve the conflicts, push`
+  const conflicts = () => { say('It conflicts with the live version, so there is no preview.', `NEXT: ${byHand}`); return end() }
   const { behind_by: behind } = await gh(`/compare/${live}...${pr.head.sha}`)
-  if (pr.mergeable === false) {
-    say('It conflicts with the live version, so there is no preview.', `NEXT: ${byHand}`)
-    return end()
-  }
+  if (pr.mergeable === false) return conflicts()
   if (behind) {
     say(`It lacks the newest of the live version (${behind} commits), so neither its tests nor a preview show what would go live.`,
       `NEXT: ${api}/pulls/${n}/update-branch -X PUT, wait ten seconds, git pull. If GitHub refuses: ${byHand}`)
@@ -80,6 +79,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     await wait()
     pr = await gh(`/pulls/${n}`)
   }
+  if (pr.mergeable === false) return conflicts()
   if (!trial) { say('GitHub has not looked at its last commit yet.', `NEXT: ${me} again in a minute`); return end() }
   say('A preview of the site as it will be after the merge (already made for this commit? Use that one, Vercel makes 100 a day for all threads together):', online(pr.head.ref, trial),
     `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: node tests/files.mjs https://<alias>, then open the changed pages.`)
@@ -95,18 +95,19 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   }
   say('The tests were green here for exactly this commit, and it has everything that is live.',
     'NEXT: is all done that item 6 of the project instructions asks for, and have you looked at this preview yourself? That first.')
-  const when = yes.replace(/[^\p{L}\p{N} .,:;()/#+，。：；（）「」、-]/gu, '').trim() // it goes into a line for the shell
-  if (!when) {
+  const when = [yes].flat().join(' ').replace(/\s+/g, ' ').trim().replaceAll("'", '’') // so it stays one word for the shell, between ' and '
+  if (!/\d/.test(when)) {
+    if (when) say(`«${when}» does not say when: the day and the time belong to it.`)
     say(`Then ask Chun Hee with a decision card, unless item 6 says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)
     return end()
   }
   say(`Did you change anything since that yes that needs a new one? Then ask again. Else merge with the next line, then ${me} again:`,
-    `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message="Chun Hee said yes: ${when}. Tests green." || echo "Not merged. ${me} says why"`)
+    `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message='Chun Hee said yes: ${when}. Tests green.' || echo "Not merged. ${me} says why"`)
   return end(true)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [n, yes] = process.argv.slice(2)
+  const [n, ...yes] = process.argv.slice(2)
   if (!/^\d+$/.test(n ?? '')) { console.error('node scripts/pr.mjs <number> ["when and where Chun Hee said yes"]'); process.exit(2) }
   let tested = '' // tests/all.mjs writes it down
   try { tested = readFileSync(execFileSync('git', ['-C', fileURLToPath(new URL('.', import.meta.url)), 'rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'], { encoding: 'utf8' }).trim(), 'utf8') } catch {}

@@ -35,12 +35,15 @@ const instructions = ({ name, mark }) => [
 /** A failure we may say in public. Anything else stays in the run's log, where GitHub hides our keys. */
 class Failed extends Error {}
 
+/** A line of a comment that starts with these words, also in bold or as a title. */
+const heading = (words) => new RegExp(`^[*# ]*${words}`, 'm')
 const minute = () => new Promise((done) => setTimeout(done, 60_000))
 
 /** Answers the comment in the event. True when every reviewer that was asked has answered. */
 export async function review({ issue, comment }, env, fetch, wait = minute) {
-  const ask = /^\/review(?: +(grok|dots))?\s*$/.exec(comment.body.split('\n')[0])
+  const ask = /^\/review(?:\s+(.*?))?\s*$/i.exec(comment.body.split('\n')[0])
   if (!ask || issue.pull_request || !TRUSTED.includes(comment.user.login)) return true
+  const whom = ask[1]?.toLowerCase()
 
   const api = async (path, body) => {
     const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}${path}`, {
@@ -63,13 +66,18 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   const n = issue.number
   const say = (body) => api(`/issues/${n}/comments`, { body })
 
-  const comments = await all(`/issues/${n}/comments`)
+  if (whom && !WHO[whom]) {
+    await say(`没有叫「${ask[1]}」的审查员。可以写：\`/review\`（两位都审）、\`/review grok\`、\`/review dots\`。`)
+    return true
+  }
+  const talk = () => all(`/issues/${n}/comments`)
+  const comments = await talk().catch(() => wait().then(talk)) // GitHub hiccuped: once more in a minute
   let fine = true, grok = '' // the review Grok owes us
-  for (const w of ask[1] ? [ask[1]] : ['grok', 'dots']) {
+  for (const w of whom ? [whom] : ['grok', 'dots']) {
     const { name, id: kind, by } = WHO[w]
-    const heading = new RegExp(`^${name} plan review ${kind}-${n}-\\d+`, 'm')
-    const mine = comments.filter((c) => by.includes(c.user?.login) && heading.test(c.body))
-    const round = new Set(mine.map((c) => heading.exec(c.body)[0])).size + 1
+    const title = heading(`${name} plan review ${kind}-${n}-(\\d+)`)
+    const mine = comments.filter((c) => by.includes(c.user?.login) && title.test(c.body))
+    const round = Math.max(0, ...mine.map((c) => title.exec(c.body)[1])) + 1 // not how many there are: one may have been deleted
     if (round > MAX_ROUNDS) {
       await say(`${name} 已经审过 ${MAX_ROUNDS} 轮，不再审。回答完它的意见，留言 Reviews resolved，就可以开工。`)
       continue
@@ -90,7 +98,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
       const now = new Date(), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
       const used = (await all(`/issues/comments?since=${month}`))
         .filter((c) => by.includes(c.user?.login) && c.created_at >= month)
-        .reduce((sum, c) => sum + Number(/<!-- plan-review:dots usd=([\d.]+) -->/.exec(c.body)?.[1] ?? 0), 0)
+        .reduce((sum, c) => sum + Number(/[^]*<!-- plan-review:dots usd=([\d.]+) -->/.exec(c.body)?.[1] ?? 0), 0) // the last one: ours
       if (used >= DOTS.monthUsd) {
         await say(`Dots 这个月已经用了 US$${used.toFixed(2)}，到了 US$${DOTS.monthUsd} 的上限，这次没有审。`)
         fine = false
@@ -121,8 +129,8 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   for (let i = 0; grok && i < GROK_MINUTES; i++) {
     await wait()
-    const now = await all(`/issues/${n}/comments`).catch(() => []) // GitHub hiccuped: look again in a minute
-    if (now.some((c) => WHO.grok.by.includes(c.user?.login) && new RegExp(`^${grok}`, 'm').test(c.body))) grok = ''
+    const now = await talk().catch(() => []) // the next look is in a minute
+    if (now.some((c) => WHO.grok.by.includes(c.user?.login) && heading(grok).test(c.body))) grok = ''
   }
   if (grok) {
     fine = false

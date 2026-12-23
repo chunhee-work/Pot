@@ -4,35 +4,36 @@
 // its first argument, prints a line that starts with FAIL for what is wrong, and ends with exit code 1 then. A long test may read PART
 // (2/6: the second sixth of it): then its shares run side by side.
 import { execFileSync, spawn } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SHARES = 6, LIMIT = 10; // minutes one of them may take
-const dir = path.dirname(fileURLToPath(import.meta.url)), file = (name) => path.join(dir, `${name}.mjs`);
+const dir = path.dirname(fileURLToPath(import.meta.url)), file = (name) => path.join(dir, `${name}.mjs`), began = Date.now();
+const odd = readdirSync(dir).filter((f) => /\.\w*[jt]sx?$/.test(f) && !/^[\w-]+\.mjs$/.test(f));
+if (odd.length) { console.error(`Only names like cv-menu.mjs are run here. Rename: ${odd.join(', ')}`); process.exit(2); }
 const all = readdirSync(dir).filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)).filter((t) => t !== 'all' && t !== 'serve');
 const asked = process.argv.slice(2), unknown = asked.filter((t) => !all.includes(t));
 if (unknown.length) { console.error(`No test is called ${unknown.join(' or ')}. There are: ${all.join(', ')}`); process.exit(2); }
 
 const git = (...words) => { try { return execFileSync('git', ['-C', dir, ...words], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
-const commit = () => git('status', '--porcelain') ? '' : git('rev-parse', 'HEAD'); // the one these files are, if none was changed since
-const before = commit();
-if (!before && !asked.length) { console.error(`Commit first: a run of all of them only counts for a commit, and this is not in one:\n${git('status', '--porcelain')}`); process.exit(2); }
+const loose = git('status', '--porcelain'), commit = git('rev-parse', 'HEAD');
+if (loose && !asked.length) { console.error(`Commit first: a run of all of them only counts for a commit, and this is not in one:\n${loose}`); process.exit(2); }
 
 const server = spawn(process.execPath, [file('serve'), '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
 process.on('exit', () => server.kill());
-const site = await new Promise((done) => { server.stdout.once('data', (d) => done(String(d).trim())); server.once('exit', () => process.exit(1)); });
+const site = await new Promise((done) => { server.stdout.once('data', (d) => done(String(d).trim())); server.once('exit', () => { console.error('The site on this computer (tests/serve.mjs) broke off, see above. That says nothing about the tests.'); process.exit(1); }); });
 
 const red = new Map(); // what is red, and its FAIL lines
 async function run(test, PART = '') {
   const name = `${test} ${PART}`.trim(), began = Date.now(); let out = '';
   const child = spawn(process.execPath, [file(test), site], { env: { ...process.env, PART }, timeout: LIMIT * 60e3, killSignal: 'SIGKILL' }); // Playwright catches the others
   for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (d) => { out += d; });
-  const code = await new Promise((done) => child.on('close', done));
+  const [code, signal] = await new Promise((done) => child.on('close', (...how) => done(how)).on('exit', (...how) => setTimeout(done, 2000, how))); // what it started may live on, and keep the line open
   const took = Math.round((Date.now() - began) / 1000), lines = out.trimEnd().split('\n'), bad = lines.filter((l) => l.startsWith('FAIL'));
   if (code === 0 && !bad.length) red.delete(name);
-  else red.set(name, code === null ? [...bad, `FAIL ${name} was cut off after ${took} s. This machine has too much to do: end the other work on it and run this again, nothing else`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-15)]);
+  else red.set(name, signal === 'SIGKILL' ? [...bad, `FAIL ${name} was cut off after ${took} s. This machine has too much to do: end the other work on it and run this again, nothing else`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-15)]);
   console.log(`== ${name}: ${red.has(name) ? 'RED' : 'green'}, ${took} s`);
 }
 const todo = (asked.length ? asked : all).map((t) => [t, readFileSync(file(t), 'utf8').includes('process.env.PART')]).sort((a, b) => b[1] - a[1]) // the long ones first
@@ -53,7 +54,8 @@ What now?
   said yes to it.
 Then first only these: node tests/all.mjs ${[...new Set(names.map(([test]) => test))].join(' ')}` : asked.length ? `\nGreen: ${asked.join(', ')}. Before the merge all of them have to be: node tests/all.mjs` : '\nAll green');
 if (!red.size && !asked.length) { // scripts/pr.mjs prints no merge without this
-  if (before === commit()) writeFileSync(git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'), before);
-  else console.log('But something here changed meanwhile, so it does not count for scripts/pr.mjs. Commit, then once more.');
+  const changed = git('status', '--porcelain') || git('ls-files', '-z', '--full-name', ':/').split('\0').filter((f) => f && lstatSync(path.join(dir, '..', f)).ctimeMs > began).join('\n') || (commit !== git('rev-parse', 'HEAD') && 'there is a newer commit');
+  if (!changed) writeFileSync(git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'), commit);
+  else console.log(`But something changed while it ran, so it does not count for scripts/pr.mjs. Commit, then once more:\n${changed}`);
 }
 process.exit(red.size ? 1 : 0);

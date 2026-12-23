@@ -31,7 +31,7 @@ function served(url) {
 const TYPES = { html: 'text/html; charset=utf-8', js: 'application/javascript', mjs: 'application/javascript', css: 'text/css', json: 'application/json', xml: 'text/xml', txt: 'text/plain', pdf: 'application/pdf',
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', mp4: 'video/mp4', webm: 'video/webm', woff2: 'font/woff2', glb: 'model/gltf-binary' };
 
-http.createServer(async (req, res) => {
+async function answer(req, res) {
   let url, rules;
   try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return res.writeHead(400).end(); }
   try { rules = settings(); } catch (e) { console.error(e.message); return res.writeHead(500).end(e.message); }
@@ -41,7 +41,7 @@ http.createServer(async (req, res) => {
   const api = /^\/api\/([\w-]+)$/.exec(url);
   if (api && existsSync(path.join(root, 'api', `${api[1]}.js`))) return require(path.join(root, 'api', `${api[1]}.js`))(req, res);
 
-  const file = served(url) ?? served(decodeURIComponent(rewrites.find(fits(url))?.destination ?? url)) ?? path.join(root, '404.html');
+  const page = rewrites.find(fits(url))?.destination, file = served(url) ?? (page && served(decodeURIComponent(page))) ?? path.join(root, '404.html');
   let status = file.endsWith('/404.html') ? 404 : 200;
   const { size } = statSync(file);
   const head = { 'content-type': TYPES[path.extname(file).slice(1)] || 'application/octet-stream', 'accept-ranges': 'bytes' };
@@ -49,14 +49,17 @@ http.createServer(async (req, res) => {
   let start = 0, end = size - 1;
   const range = status === 200 && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''); // videos are asked for in pieces
   if (range && (range[1] || range[2])) {
-    start = range[1] ? Number(range[1]) : size - Number(range[2]);
+    start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
     if (range[1] && range[2]) end = Math.min(Number(range[2]), end);
+    if (start > end) return res.writeHead(416, { 'content-range': `bytes */${size}` }).end();
     status = 206; head['content-range'] = `bytes ${start}-${end}/${size}`;
   }
   res.writeHead(status, { ...head, 'content-length': end - start + 1 });
-  if (req.method === 'HEAD') return res.end();
-  createReadStream(file, { start, end }).pipe(res);
-}).on('error', (e) => { // else the tests would quietly look at whatever else answers there, maybe this site from another folder
+  if (req.method === 'HEAD' || !size) return res.end();
+  createReadStream(file, { start, end }).on('error', () => res.destroy()).pipe(res);
+}
+// what goes wrong with one address must not take the others along
+http.createServer((req, res) => answer(req, res).catch((e) => { console.error(req.url, e); res.headersSent ? res.destroy() : res.writeHead(500).end(); })).on('error', (e) => { // else the tests would quietly look at whatever else answers there, maybe this site from another folder
   console.error(e.code === 'EADDRINUSE' ? `Port ${port} is taken. Stop what runs there, or give another port: node tests/serve.mjs ${port + 1}` : e);
   process.exit(1);
 }).listen(port, function () { console.log(`http://localhost:${this.address().port}`); });
