@@ -68,14 +68,22 @@
       var go = function () {
         self.style.background = 'transparent url(' + STILL + ') center / 100% 100% no-repeat';
         afterLoad(function () {
-          load(function () { try { self.build(); } catch (e) { console.warn('[landofhope-3d]', e); } });
+          /* and only where it can be seen: setting it up holds the page for a moment, and
+             a visitor who went straight on to the films would find the first one late */
+          self.near('15% 0px', function () {
+            load(function () { try { self.build(); } catch (e) { console.warn('[landofhope-3d]', e); } });
+          });
         });
       };
       /* not before it is close */
-      if (!('IntersectionObserver' in window)) return go();
+      this.near('900px 0px', go);
+    }
+
+    near(margin, fn) {
+      if (!('IntersectionObserver' in window)) return fn();
       new IntersectionObserver(function (es, io) {
-        if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); go(); }
-      }, { rootMargin: '900px 0px' }).observe(this);
+        if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); fn(); }
+      }, { rootMargin: margin }).observe(this);
     }
 
     disconnectedCallback() {
