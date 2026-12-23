@@ -132,6 +132,9 @@
       D.gl = probe.getParameter(probe.VERSION) + ' · ' +
         ((info && probe.getParameter(info.UNMASKED_RENDERER_WEBGL)) || probe.getParameter(probe.RENDERER));
     }
+    /* The still is the 3D's own first frame, same angle, same size, same spot,
+       so the two are swapped, never cross-faded: a fade between them showed as
+       a second mark ghosting in on every visit. */
     function showStill(on) {
       var s = host.querySelector('img[data-gstill]');
       if (s) s.style.opacity = on ? '1' : '0';
@@ -147,7 +150,7 @@
     });
     cv.addEventListener('webglcontextrestored', function () {
       D.restored = (D.restored || 0) + 1;
-      if (live) { showStill(false); kick(); }
+      if (live) { fresh = true; kick(); }
     });
     var W = window.__GACHA3__ || {};
     var T = W.THREE, GL = W.GLTFLoader, MD = W.MeshoptDecoder;
@@ -176,30 +179,29 @@
        mark kept its full height and ran straight off both sides — and since
        nothing recomputed on resize, it stayed cut off. Now the distance is
        whichever of the two fits: the height rule that set the size everyone
-       has already seen, or far enough back that the mark's widest moment in
+       has already seen, or small enough that the mark's widest moment in
        the turn still clears the sides. Recomputed every resize, so dragging
-       the window narrower shrinks the mark instead of cropping it. */
+       the window narrower shrinks the mark instead of cropping it. The camera
+       stays put and zooms: moving it back would change the perspective, and
+       the still would no longer match at that size. */
     function size() {
       var w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
       r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
       if (!box) return;
       var byHeight = Math.max(box.x, box.y) / (2 * HALF) * 2.15;
       var byWidth = Math.hypot(box.x, box.z) * 1.16 / (2 * HALF * cam.aspect);
-      cam.position.set(0, 0, Math.max(byHeight, byWidth));
-      cam.lookAt(0, 0, 0);
+      cam.position.set(0, 0, byHeight); cam.lookAt(0, 0, 0);
+      cam.zoom = Math.min(1, byHeight / byWidth); cam.updateProjectionMatrix();
     }
     addEventListener('resize', size);
-    var spin = 0.62, vel = 0, drag = false, px = 0, last = 0, live = false, seen = true, raf = 0;
+    var spin = 0.62, vel = 0, drag = false, px = 0, last = 0, live = false, seen = true, raf = 0, fresh = false;
     new GL().setMeshoptDecoder(MD).load(MODEL, function (g) {
       var m = g.scene, b = new T.Box3().setFromObject(m), s = b.getSize(new T.Vector3());
       m.position.sub(b.getCenter(new T.Vector3()));
       piv.add(m); piv.rotation.x = 0.09;
       box = s; size();
       host.setAttribute('data-live', '1');
-      var still = host.querySelector('img[data-gstill]');
-      if (still) still.style.transition = 'opacity .8s';
-      showStill(false);
-      live = true; D.step = 'live'; attempts = 0; kick();
+      fresh = true; live = true; D.step = 'live'; attempts = 0; kick();
     }, function (p) { if (p.total) D.model = Math.round(p.loaded / p.total * 100) + '%'; },
        function (e) { fail('model: ' + (e && e.message ? e.message : e)); });
     D.step = 'loading model';
@@ -280,6 +282,7 @@
         vel += (target - vel) * Math.min(1, dt * 1.6); spin += vel * dt; }
       piv.rotation.y = spin;
       r.render(sc, cam);
+      if (fresh) { fresh = false; showStill(false); }   // only once there is a frame to show
       raf = requestAnimationFrame(loop);
     }
   }
