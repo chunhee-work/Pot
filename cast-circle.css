@@ -1,7 +1,7 @@
 /* Land of Hope, the cast as a circle: cast-circle.js. ?cast=a|b|c picks the view, 0 = the twelve cards.
    html[data-castv] is set in the head, so the cards never flash before the circle is there. */
 @media not print{
-html[data-castv]:not([data-castv="0"]) [data-cast]{height:100vh;height:100svh;min-height:600px;max-height:1200px;padding:0!important}
+html[data-castv]:not([data-castv="0"]) [data-cast]{height:100vh;height:100svh;min-height:max(480px,min(600px,100svh));max-height:1200px;padding:0!important}
 html[data-castv]:not([data-castv="0"]) [data-cast] [data-voices],
 html[data-castv]:not([data-castv="0"]) [data-cast-head]>span{display:none!important}
 html[data-castv]:not([data-castv="0"]) [data-cast-head]{position:absolute!important;inset:0;max-width:none!important;margin:0!important;padding:0!important;pointer-events:none;z-index:4!important}
@@ -46,6 +46,7 @@ html[data-castv]:not([data-castv="0"]) [data-cast]:has(.cc.is-in) [data-cast-hea
 .cc-row{display:flex;align-items:center;gap:10px;margin-top:30px}
 .cc-row button{height:56px;padding:0;border:0;background:none;color:#f5f5f2;font:inherit;cursor:pointer;display:grid;place-items:center;border-radius:999px;transition:background .25s ease,color .25s ease}
 .cc-row button:focus-visible{outline:2px solid #f5f5f2;outline-offset:3px}
+.cc-row button{flex:none}
 .cc-play{position:relative;width:56px;background:#f5f5f2!important;color:#0a0a0a!important}
 .cc-play i{display:grid}
 .cc-ring{position:absolute;inset:-5px;width:66px;height:66px;rotate:-90deg;fill:none;stroke-width:2}
@@ -66,6 +67,7 @@ html[data-castv]:not([data-castv="0"]) [data-cast]:has(.cc.is-in) [data-cast-hea
 .is-tall .cc-name{font-size:clamp(46px,14.5vw,84px)}
 .is-tall .cc-line{margin-top:14px;font-size:17px;min-height:calc(1.5em*4);max-height:calc(1.5em*5)}
 .is-tall .cc-row{margin-top:16px}
+@media (max-width:379px){.cc-row{gap:4px}.cc-step,.cc-step+.cc-step{width:44px;margin-left:0}.cc-back{padding:0 4px!important;font-size:13.5px!important}}
 /* low, wide screens (a phone on its side) */
 @media (max-height:500px) and (min-aspect-ratio:1/1){html[data-castv]:not([data-castv="0"]) [data-cast]{min-height:340px}html[data-castv]:not([data-castv="0"]) [data-cast-head]>p{font-size:12.5px!important;line-height:1.45!important;bottom:12px}html[data-castv="c"] [data-cast-head] h2{top:22px;font-size:34px!important}.cc-role{font-size:17px}.cc-row{margin-top:10px!important}}
 @media (max-height:640px) and (min-aspect-ratio:1/1){.cc-name{font-size:clamp(44px,13vh,72px)}.cc-line{margin-top:14px;max-height:calc(1.5em*4);font-size:17px}.cc-row{margin-top:16px}}

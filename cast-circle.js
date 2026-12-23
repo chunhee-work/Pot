@@ -69,7 +69,8 @@
       e: '00edkwzw11014zzzytqlg246qpke4caa97773000000000009hamyh100003jqrrplifjihmronemnmla0400aqm9eurnjnsmifdaba92002cgd51002psf39a9beeca465330' }
   ];
   var N = CAST.length, TAU = Math.PI * 2, STEP = TAU / N;
-  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var calm = matchMedia('(prefers-reduced-motion: reduce)'), reduce = calm.matches;
+  if (calm.addEventListener) calm.addEventListener('change', function () { reduce = calm.matches; kick(); });
   /* camera: p where it stands, l what it looks at, f lens. w the whole circle, z zoomed in.
      R circle radius (E stretches it front to back, tilt lifts the far side and one flank), S size of the characters, at: where the chosen one floats
      (h share of the screen height, x/y -1..1 on screen) or c = the middle of the circle */
@@ -110,11 +111,13 @@
     new IntersectionObserver(function (es, io) {
       if (!es.some(function (e) { return e.isIntersecting; })) return;
       io.disconnect(); bundle();
+      /* a line too slow for the models: the cards are better than an empty stage */
+      setTimeout(function () { if (!ready || !live) give('the models took too long'); }, 15000);
     }, { rootMargin: '1400px 0px' }).observe(box);
   }
   /* back to the twelve cards */
   function give(why) {
-    if (dead) return; dead = true;
+    if (dead) return; dead = true; if (raf) cancelAnimationFrame(raf);
     if (why) console.warn('[cast-circle]', why);
     hush(); if (box) box.remove();
     root.setAttribute('data-castv', '0');
@@ -128,10 +131,10 @@
       var b = el('button', 'cc-hit'); b.type = 'button'; b.setAttribute('aria-label', o.n + ', ' + o.r.toLowerCase() + '. Play voice');
       b.appendChild(el('span', '', o.n)); b.style.setProperty('--c', o.c);
       b.addEventListener('click', function () { if (!moved) pick(i, true); });
-      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') over = i; });
-      b.addEventListener('pointerleave', function () { if (over === i) over = -1; });
-      b.addEventListener('focus', function () { if (b.matches(':focus-visible')) { keyed = i; } });
-      b.addEventListener('blur', function () { if (keyed === i) keyed = -1; });
+      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = i; kick(); } });
+      b.addEventListener('pointerleave', function () { if (over === i) { over = -1; kick(); } });
+      b.addEventListener('focus', function () { if (b.matches(':focus-visible')) { keyed = i; kick(); } });
+      b.addEventListener('blur', function () { if (keyed === i) { keyed = -1; kick(); } });
       hits.appendChild(b); o.b = b;
     });
     card = el('div', 'cc-card'); card.setAttribute('role', 'region'); card.inert = true;
@@ -142,7 +145,7 @@
     box.appendChild(card);
     ui.role = card.querySelector('.cc-role'); ui.name = card.querySelector('.cc-name'); ui.line = card.querySelector('.cc-line');
     ui.play = card.querySelector('.cc-play'); ui.ico = ui.play.querySelector('i'); ui.arc = card.querySelector('.cc-arc');
-    ui.play.addEventListener('click', function () { if (voice && !voice.paused) voice.pause(); else say(sel); });
+    ui.play.addEventListener('click', function () { if (voice && !voice.paused && !voice.error) voice.pause(); else say(sel); });
     card.querySelectorAll('.cc-step').forEach(function (b) { b.addEventListener('click', function () { pick((sel + +b.dataset.by + N) % N); }); });
     card.querySelector('.cc-back').addEventListener('click', function () { back(true); });
     addEventListener('keydown', function (e) {
@@ -154,11 +157,11 @@
   }
 
   /* ---------- choosing one ---------- */
-  var sel = -1, over = -1, keyed = -1, moved = false, voice = null, words = [], aim = false;
+  var sel = -1, over = -1, keyed = -1, moved = false, since = 0, voice = null, words = [], aim = false;
   function pick(i, byHit) {
     if (dead || !ready) return;
     if (sel === i) return;
-    var o = CAST[i]; sel = i; aim = true; over = -1; own = ownV = 0; spinV = 0;
+    var o = CAST[i]; if (sel < 0) since = performance.now(); sel = i; aim = true; over = -1; own = ownV = 0; spinV = 0;
     ui.role.textContent = o.r; ui.name.textContent = o.n; card.setAttribute('aria-label', o.n);
     ui.line.textContent = ''; words = [];
     o.l.split(' ').forEach(function (w, k) { var s = el('span'); s.textContent = w; if (k) ui.line.appendChild(document.createTextNode(' ')); ui.line.appendChild(s); words.push(s); });
@@ -191,14 +194,14 @@
       ui.line.addEventListener('scroll', fades, { passive: true });
     }
     var src = 'assets/voice-' + CAST[i].s + '.mp3';
-    if (voice.getAttribute('src') !== src) voice.src = src; else if (voice.ended) voice.currentTime = 0;
+    if (voice.getAttribute('src') !== src || voice.error) voice.src = src; else if (voice.ended) voice.currentTime = 0;
     var p = voice.play(); if (p && p.catch) p.catch(function () { button(); });
     button();
   }
   function hush() { if (voice) { voice.pause(); try { voice.currentTime = 0; } catch (e) {} } }
   function button() {
     if (sel < 0) return;
-    var on = voice && !voice.paused && !voice.ended;
+    var on = voice && !voice.paused && !voice.ended && !voice.error;
     ui.ico.innerHTML = svg(on ? ICON.pause : ICON.play);
     ui.play.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + CAST[sel].n + '\u2019s voice');
     kick();
@@ -229,14 +232,14 @@
       if (moved) setTimeout(function () { moved = false; }, 0);
     }
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    /* a click on the empty stage goes back to the circle */
-    box.addEventListener('click', function (e) { if (sel >= 0 && !moved && !card.contains(e.target) && !hits.contains(e.target)) back(false); });
+    /* a click on the empty stage goes back to the circle; the second half of a double click does not */
+    box.addEventListener('click', function (e) { if (sel >= 0 && !moved && cs.k > .8 && e.timeStamp - since > 600 && !card.contains(e.target) && !hits.contains(e.target)) back(false); });
   }
 
   /* ---------- 3D ---------- */
-  var ready = false, fine = {}, ld, T, G, r, sc, cam, S = [], title = null, seen = false, raf = 0, last = 0, clock = 0, camK = 0, camV = 0, born = 0, pose = null, ticks = 0;
+  var ready = false, live = false, fine = {}, ld, T, G, r, sc, cam, S = [], title = null, seen = false, raf = 0, last = 0, clock = 0, camK = 0, camV = 0, born = 0, told = 0, pose = null, ticks = 0;
   function bundle() {
-    var go = function () { try { build(window.__GACHA3__); } catch (e) { give(e); } };
+    var go = function () { if (dead || r) return; try { build(window.__GACHA3__); } catch (e) { give(e); } };
     if (window.__GACHA3__) return go();
     var s = document.querySelector('script[data-gacha3]');
     if (!s) { s = el('script'); s.src = BUNDLE; s.setAttribute('data-gacha3', ''); document.head.appendChild(s); }
@@ -257,6 +260,14 @@
     /* one warm key from the front left, two cool strips from behind for the outline */
     [[0xfff1de, 2.6, -4, 6, 7], [0xbfd0ff, 2.2, 5, 3.5, -6], [0xffffff, 1.3, -6, 3, -4]].forEach(function (a) { var q = new T.DirectionalLight(a[0], a[1]); q.position.set(a[2], a[3], a[4]); sc.add(q); });
     size(); new ResizeObserver(size).observe(box);
+    /* turning the phone moves the page under the visitor: keep the open introduction on screen */
+    var vw = root.clientWidth; addEventListener('resize', function () { if (root.clientWidth === vw) return; vw = root.clientWidth; if (sel >= 0 && !dead) scrollBy({ top: box.getBoundingClientRect().top, behavior: 'instant' }); });
+    /* the title does not wait for the characters */
+    if (look === 'c') live = true;
+    else {
+      var f = document.fonts, go = function () { if (dead || live) return; words3d(); live = true; kick(); };
+      if (f && f.load) Promise.all([f.load('200 100px Archivo'), f.load('800 100px Archivo')]).then(go, go); else go();
+    }
     var keys = {}; CAST.forEach(function (o) { keys[o.m] = 1; }); keys = Object.keys(keys);
     var left = keys.length, got = {}; ld = new G.GLTFLoader().setMeshoptDecoder(G.MeshoptDecoder);
     keys.forEach(function (k) {
@@ -320,11 +331,9 @@
       S.push(s);
     });
     ready = true; if (seen) born = 1;
-    if (look === 'c') return begin();
-    /* the title is part of the scene, in the page's own typeface */
-    var f = document.fonts, go = function () { words3d(); begin(); };
-    if (f && f.load) Promise.all([f.load('200 100px Archivo'), f.load('800 100px Archivo')]).then(go, go); else go();
+    begin();
   }
+  /* the title is part of the scene, in the page's own typeface */
   function words3d() {
     var c = document.createElement('canvas'), g = c.getContext('2d'), px = 300, two = [['200', 'Press play.'], ['800', 'Meet the cast.']];
     function font(w) { g.font = w + ' ' + px + 'px Archivo, Helvetica Neue, Arial, sans-serif'; if ('letterSpacing' in g) g.letterSpacing = (-.03 * px) + 'px'; }
@@ -346,7 +355,7 @@
     r.setPixelRatio(Math.min(devicePixelRatio || 1, w < 760 ? 2 : 1.75)); r.setSize(w, h, false);
     cam.aspect = w / h; kick();
   }
-  function kick() { if (!raf && ready && seen && !dead) { raf = requestAnimationFrame(loop); } }
+  function kick() { if (!raf && live && seen && !dead) { raf = requestAnimationFrame(loop); } }
   /* a spring without overshoot: starts gently, can be turned round half way */
   function ease(o, k, v, goal, w, dt) {
     if (reduce) { o[k] = goal; o[v] = 0; return; }
@@ -358,12 +367,12 @@
     raf = 0; if (dead || !seen) return; ticks++;
     var dt = Math.min(.06, (now - last) / 1000 || .016); last = now; clock += dt;
     if (!A) { A = new T.Vector3(); B = new T.Vector3(); Fw = new T.Vector3(); Rt = new T.Vector3(); Up = new T.Vector3(); tmp = new T.Vector3(); }
-    if (born) born += dt;
+    if (born) born += dt; told += dt;
     /* the turn: slow, slower while someone is pointing, and the hand always wins */
     ease(cs, 'k', 'v', sel >= 0 ? 1 : 0, 4.6, dt);
-    var K = cs.k, want = held || reduce ? 0 : keyed >= 0 ? 0 : over >= 0 ? .12 : 1; rate += (want - rate) * (1 - Math.exp(-dt * 5));
+    var K = cs.k, want = held || reduce ? 0 : keyed >= 0 ? 0 : over >= 0 ? .12 : 1; rate = reduce ? 0 : rate + (want - rate) * (1 - Math.exp(-dt * 5));
     spin += rate * dt * TAU / L.turn;
-    if (!held) { spin += spinV * dt; spinV *= Math.exp(-dt * 2.2); own += ownV * dt; ownV *= Math.exp(-dt * 2.4); own *= Math.exp(-dt * (Math.abs(ownV) > .2 ? 0 : .5)); }
+    if (reduce) spinV = ownV = 0; else if (!held) { spin += spinV * dt; spinV *= Math.exp(-dt * 2.2); own += ownV * dt; ownV *= Math.exp(-dt * 2.4); own *= Math.exp(-dt * (Math.abs(ownV) > .2 ? 0 : .5)); }
     /* bring the chosen one (or the one with the keyboard on it) round to the front */
     var to = sel >= 0 ? (aim ? sel : -1) : held ? -1 : keyed;
     if (to >= 0) { var d = -(spin + to * STEP); d = Math.atan2(Math.sin(d), Math.cos(d)); spin += d * (reduce ? 1 : 1 - Math.exp(-dt * (sel >= 0 ? 3.2 : 6))); if (Math.abs(d) < .03 && sel >= 0) aim = false; }
@@ -377,10 +386,11 @@
     /* how loud it is right now */
     var loud = 0;
     if (sel >= 0 && voice && !voice.paused) { var ct = voice.currentTime, e = CAST[sel].e; loud = parseInt(e.charAt(Math.floor(ct * 20)) || '0', 36) / 35 || 0; }
-    var W2 = box.clientWidth, H2 = box.clientHeight, th = Math.tan(cam.fov * Math.PI / 360);
+    /* with less motion there is no loop to finish a fade: everything takes its place in one frame */
+    var soft = reduce ? 1 : 1 - Math.exp(-dt * 9), W2 = box.clientWidth, H2 = box.clientHeight, th = Math.tan(cam.fov * Math.PI / 360);
     S.forEach(function (s) {
       var a = spin + s.i * STEP, me = s.i === sel; a = Math.atan2(Math.sin(a), Math.cos(a));
-      ease(s, 'k', 'v', me ? 1 : 0, 4.2, dt); s.h += ((sel < 0 && (over === s.i || keyed === s.i) ? 1 : 0) - s.h) * (1 - Math.exp(-dt * 9));
+      ease(s, 'k', 'v', me ? 1 : 0, 4.2, dt); s.h += ((sel < 0 && (over === s.i || keyed === s.i) ? 1 : 0) - s.h) * soft;
       s.loud = mix(s.loud || 0, me ? loud : 0, 1 - Math.exp(-dt * 16));
       var k = s.k, near = (Math.cos(a) + 1) / 2;
       /* arrival: they come up out of the dark one after another, round the circle */
@@ -433,10 +443,10 @@
     S.forEach(function (s) {
       var g = s.tag, w = s.o.n.length * 4.6, hid = g && S.some(function (o) { var h = o.tag; if (!h || o === s || h[6] >= g[6]) return false; var v = o.o.n.length * 4.6;
         return g[0] + w > h[2] && g[0] - w < h[3] && g[1] + 7 > h[4] && g[1] - 7 < h[5] || Math.abs(g[0] - h[0]) < w + v + 4 && Math.abs(g[1] - h[1]) < 15; });
-      if (g) { s.n = mix(s.n || 0, hid && s.h < .3 ? 0 : 1, 1 - Math.exp(-dt * 9)); s.o.b.firstChild.style.opacity = (s.to * s.n).toFixed(2); }
+      if (g) { s.n = mix(s.n || 0, hid && s.h < .3 ? 0 : 1, soft); s.o.b.firstChild.style.opacity = (s.to * s.n).toFixed(2); }
     });
     if (title) {
-      var a1 = Math.min(1, Math.max(0, (born - 1) / 1)), tall = C === L.p, tw = look === 'b' ? (tall ? 2.15 : 4.4) : (tall ? 3.3 : 4.3), t = title.userData.r;
+      var a1 = reduce ? 1 : Math.min(1, told), tall = C === L.p, tw = look === 'b' ? (tall ? 2.15 : 4.4) : (tall ? 3.3 : 4.3), t = title.userData.r;
       title.scale.setScalar(tw); title.material.opacity = a1 * Math.pow(1 - Math.min(1, K * 1.25), 2) * (look === 'b' ? .92 : 1); title.visible = title.material.opacity > .01;
       if (look === 'b') { title.rotation.x = -Math.PI / 2; title.position.set(0, .006, .1); } else title.position.set(0, (tall ? 1.54 : 1.24) + tw * t / 2, 0);
     }
