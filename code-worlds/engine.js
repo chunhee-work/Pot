@@ -253,6 +253,6 @@
     function un(m, x, y, z) { var w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w, (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, (m[2] * x + m[6] * y + m[10] * z + m[14]) / w]; }
     return { draw: draw, want: want, wave: hit, rest: function () { live = false; feed(soft ? 40 : 5); }, code: true,
       look: function () { return { scale: scale, on: W4.map(function (w) { return !!w.on; }), bad: W4.map(function (w) { return w.err || !!w.bad; }), flip: W4.map(function (w) { return w.flip; }), samples: SAMP }; },
-      peek: function () { gl.bindFramebuffer(gl.FRAMEBUFFER, trail.f); var a = new Float32Array(4 * 8), o = []; for (var y = 0; y < 5; y++) { gl.readPixels(80, 20 + y * 35, 8, 1, gl.RGBA, gl.FLOAT, a); o.push([].slice.call(a, 0, 4).map(function (v) { return +v.toFixed(3); }).join()); } return o.join(' | ') + ' e' + gl.getError(); }, test: function (s) { dbg = s.cam || dbg || [0, 0]; if (s.scale) scale = s.scale; if (s.samples !== undefined) { SAMP = s.samples; R.w = 0; } if (s.hand) { hand.x = s.hand[0]; hand.y = s.hand[1]; hand.t = 1e15; } if (s.flip) s.flip.forEach(function (f, i) { W4[i].flip = f; }); } };
+      test: function (s) { dbg = s.cam || dbg || [0, 0]; if (s.scale) scale = s.scale; if (s.samples !== undefined) { SAMP = s.samples; R.w = 0; } if (s.hand) { hand.x = s.hand[0]; hand.y = s.hand[1]; hand.t = 1e15; } if (s.flip) s.flip.forEach(function (f, i) { W4[i].flip = f; }); } };
   };
 })();

@@ -69,12 +69,14 @@
 
   var cv, gl, pr, buf, ib, loc, nIdx, U = {}, tex = [], markTex = null, srcs = [], vel = 0, lastY = scrollY, t0 = performance.now(), ok = false, shown = -1;
   function setup(stage) {
+    if (cv && gl && worlds && worlds.code) { var old = gl.getExtension('WEBGL_lose_context'); cv = null; if (old) old.loseContext(); }   /* the built worlds are large: give the old ones back first */
     cv = document.createElement('canvas'); cv.className = 'ph-crt'; cv.setAttribute('aria-hidden', 'true');
     stage.insertBefore(cv, stage.firstChild);
-    gl = cv.getContext('webgl', { premultipliedAlpha: true, antialias: true, alpha: false });
+    var how = { premultipliedAlpha: true, antialias: true, alpha: false };
+    gl = (WD && window.__worldsCode && cv.getContext('webgl2', how)) || cv.getContext('webgl', how);
     if (!gl) { plain(); d.setAttribute('data-pt', 'b'); return false; }
     /* the browser dropped the drawing surface (memory, sleep): fall back to the plain hand-over, never a black stage */
-    cv.addEventListener('webglcontextlost', function () { ok = false; this.remove(); plain(); d.setAttribute('data-pt', 'b'); });
+    cv.addEventListener('webglcontextlost', function () { if (this !== cv) return; ok = false; this.remove(); plain(); d.setAttribute('data-pt', 'b'); });
     function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
     try { pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); }
     catch (e) { console.warn('crt', e); plain(); d.setAttribute('data-pt', 'b'); cv.remove(); return false; }
@@ -219,7 +221,7 @@
     requestAnimationFrame(frame);
     var stage = document.querySelector('.ph-stage'), track = document.querySelector('[data-ph-track]');
     if (!on() || !stage || !track) { if (wasOn) { d.classList.remove('crt-on'); window.__crtK = undefined; lightOff(); } wasOn = false; return; }
-    if (!cv || !stage.contains(cv)) { if (!setup(stage)) return; srcs = []; tex = []; markTex = null; ok = true; }
+    if (!cv || !stage.contains(cv)) { if (WD && !window.__worldsReady()) return; if (!setup(stage)) return; srcs = []; tex = []; markTex = null; ok = true; }
     if (!ok) return;
     if (!wasOn) d.classList.add('crt-on'); wasOn = true;
     var y = scrollY, dt = Math.max(8, now - (frame.t || now - 16)); frame.t = now; vel = lerp(vel, (y - lastY) / dt * 16, .2); lastY = y;

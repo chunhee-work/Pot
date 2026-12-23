@@ -62,7 +62,7 @@
       build: [
         function () { /* floor and walls */
           S.fl = E.prog('void main(){vec3 p=vec3(aP.x,0.,aP.z-24.);vW=p;vN=vec3(0,1,0);gl_Position=put(p);}', LIGHT +
-            'void main(){gate();DEPTHONLY;float s=state(vW,.16);vec3 e=vW-uEye.xyz;float l=length(e);vec3 v=-e/l;float wr=fb(vW.xz*.55),w2=fb(vW.xz*2.3+7.),mk=smoothstep(.42,.72,wr);vec2 u=gl_FragCoord.xy/uRes.xy;vec2 bn=vec2(ns(vW.xz*3.1)-.5,ns(vW.xz*3.1+9.)-.5)*(.006+.010*mk);float bl=(.0016+.0075*mk)*(1.+3./(1.+l*.2));vec3 mr=vec3(0.);for(int i=0;i<9;i++){float k=float(i)-4.;mr+=texture(uMirror,u+bn+vec2(sin(k*2.4)*bl*.5,k*bl)).rgb;}mr/=9.;' +
+            'void main(){gate();DEPTHONLY;float s=state(vW,.16);vec3 e=vW-uEye.xyz;float l=length(e);vec3 v=-e/l;float wr=fb(vW.xz*.55),w2=fb(vW.xz*2.3+7.),mk=smoothstep(.42,.72,wr);vec2 u=gl_FragCoord.xy/uRes.xy;vec2 bn=vec2(ns(vW.xz*3.1)-.5,ns(vW.xz*3.1+9.)-.5)*(.006+.010*mk);float bl=(.0016+.0075*mk)*(1.+3./(1.+l*.2));vec3 mr=vec3(0.);for(int i=0;i<9;i++){float k=float(i)-4.5+h2(gl_FragCoord.xy+fract(T)*37.);mr+=texture(uMirror,u+bn+vec2(sin(k*2.4)*bl*.5,k*bl)).rgb;}mr/=9.;' +
             'float f=pow(1.-max(v.y,0.),3.);vec3 c=vec3(.0065,.0075,.009)*(.6+w2)+mr*mix(.30,.85,f)*(1.-.45*mk)*(.75+.5*w2);' +
             /* the dials under the cars */
             'float dial=0.,ic=0.;for(int i=0;i<' + n + ';i++){vec2 q=vW.xz-CA[i].xy;float d=length(q);if(d>4.4)continue;float fw=fwidth(d)*1.2,a=atan(q.y,q.x)+sin(T*.16+float(i)*1.7)*.17;float sh=exp(-sq(d*.52));vec3 b=ry(vec3(q.x,0.,q.y),-yaw(float(i),CA[i].z));float bd=length(max(abs(b.xz)-vec2(1.9,.55),0.));sh=exp(-bd*bd*4.5);c*=1.-.86*sh;' +
