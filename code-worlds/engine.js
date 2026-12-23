@@ -186,7 +186,8 @@
 
     var last = 0, R = {}, dbg = null;
     function sizes(o) {
-      var w = Math.max(2, Math.round(o.W * o.dpr * scale)), h = Math.max(2, Math.round(o.H * o.dpr * scale)); if (R.w === w && R.h === h) return;
+      /* measured on an Apple M4: 2.5 million points keep every world and every hand-over under 15 ms a frame */
+      var z = scale * (fq || dbg ? 1 : Math.min(1, Math.sqrt(2.5e6 / (o.W * o.dpr * o.H * o.dpr)))), w = Math.max(2, Math.round(o.W * o.dpr * z)), h = Math.max(2, Math.round(o.H * o.dpr * z)); if (R.w === w && R.h === h) return;
       [R.ms, R.main, R.mir, R.gate, R.ao, R.ao2, R.copy].concat(R.bl || []).forEach(drop); R = { w: w, h: h };
       R.main = target(w, h, HDR, true); R.ms = multi(w, h); R.mir = target(Math.max(2, w >> 1), Math.max(2, h >> 1), HDR, true); R.gate = target(Math.max(2, w >> 1), Math.max(2, h >> 1), H16);
       R.ao = target(Math.max(2, w >> 1), Math.max(2, h >> 1), [gl.R8, gl.RED, gl.UNSIGNED_BYTE]); R.ao2 = target(R.ao.w, R.ao.h, [gl.R8, gl.RED, gl.UNSIGNED_BYTE]);
@@ -210,7 +211,7 @@
       frame({ vp: ID, vp0: ID, ivp: ID, v: ID, eye: [0, 0, 0], T: TT, w: trail.w, h: trail.h, asp: asp, wave: [0, 0, 0, 0], flip: [0, 0, 0, 0], dt: dt / 1000, px: 1, build: 1, P: 0, apart: 0 });
       pass(Q.trail, { uT: { tex: trail.t, at: 0 }, uSeg: [hand.px, hand.py, hand.x, hand.y], uVel: [vx * 30, vy * 30], uPx: [1.2 / trail.w, 1.2 / trail.h], uAsp: asp, uRad: (small ? .085 : .115) * (1 + .5 * hand.v), uAmt: Math.min(1, (idle ? .1 : .42 + hand.v * .6) * dt / 16), uKeep: Math.exp(-dt / (idle ? 1500 : 950)), uKeep2: Math.exp(-dt / 1500), uSub: .0022 * dt / 16 }, trail2);
       var sw = trail; trail = trail2; trail2 = sw; hand.px = hand.x; hand.py = hand.y;
-      if (!fq && !dbg) { if (dt > 26) slow++; else slow = Math.max(0, slow - .4); if (slow > 12 && scale > .35) { scale = Math.max(.35, scale * .82); slow = 0; } }
+      if (!fq && !dbg) { if (dt > 26) slow += dt > 45 ? 2.5 : 1; else slow = Math.max(0, slow - .4); if (slow > 12 && scale > .35) { scale = Math.max(.35, scale * .82); slow = 0; } }
       var ra = wa.on, rb = wb.on, mix = o.mix; if (!ra && rb) mix = 1; if (!rb) mix = 0;
       if (!ra && !rb) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Math.round(o.W * o.dpr), Math.round(o.H * o.dpr)); return; }
       var wr = 0; if (wave) { wr = (now - wave.t) / 1700; if (wr >= 1) { land(); wr = 0; } }
@@ -224,7 +225,7 @@
       }
       if (list.length === 2 || mix > 0 && mix < 1) { frame({ vp: ID, vp0: ID, ivp: ID, v: ID, eye: [0, 0, 0], T: TT, w: R.gate.w, h: R.gate.h, asp: asp, wave: [0, 0, 0, 0], flip: [0, 0, 0, 0], dt: 0, px: 1, build: 1, P: 0, apart: 0 }); pass(Q.gate, { uMix: mix, uAsp: asp }, R.gate); }
       function go(x, ps, w, h) { var c = x.c, vp = x.vp, eye = c.eye, iv = x.ivp; if (ps === 1) { var y = x.w.w.mirror, mr = [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * y, 0, 1]; vp = mm(x.vp, mr); eye = [eye[0], 2 * y - eye[1], eye[2]]; iv = inv(vp); }
-        frame({ vp: vp, vp0: x.vp, ivp: iv, v: x.v, eye: eye, T: TT, w: w, h: h, asp: asp, wave: x.wave, flip: x.flip, clip: x.w.w.mirror || 0, pass: ps, dt: dt / 1000, px: o.dpr * scale, build: x.build, P: x.P, apart: x.apart }); }
+        frame({ vp: vp, vp0: x.vp, ivp: iv, v: x.v, eye: eye, T: TT, w: w, h: h, asp: asp, wave: x.wave, flip: x.flip, clip: x.w.w.mirror || 0, pass: ps, dt: dt / 1000, px: R.w / o.W, build: x.build, P: x.P, apart: x.apart }); }
       function sunOn(x) { var s = x.w.sun; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, s ? s.t : shadow0); E.sun = s ? s.m : ID; }
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       /* shadows of the sun, once per world */
