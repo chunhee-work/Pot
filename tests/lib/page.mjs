@@ -9,9 +9,10 @@
 //   check(there(await settles(() => p.url(), there)), 'Contact on the CV opens the contact page');
 //   await done();
 //
-// Without your change it is red, with it green: try both. The machine may draw one picture a second, so never count milliseconds, and
-// never judge after a fixed time: `until` waits for what should happen, `settles` also looks whether it stays so. One page at a time, and
-// only what a visitor can see. Playwright is there on Claude's cloud machines; no npm install here, the site has no package.json.
+// Without your change it is red, with it green: try both (node tests/all.mjs <its name> starts the site too). The machine may draw one
+// picture a second, so never count milliseconds, and never judge after a fixed time: `until` waits for what should happen, `settles` also
+// looks whether it stays so. Check only what a visitor can see. Playwright is there on Claude's cloud machines; no npm install here, the
+// site has no package.json.
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -38,9 +39,10 @@ export async function until(look, ok, ms = 30000) {
 export async function settles(look, ok) { await until(look, ok); await pause(800); return look(); }
 
 let browser, bad = 0;
-/** One page of the site, as wide as a phone (below 500) or a computer. */
+/** A page of the site, as wide as a phone (below 500) or a computer. It closes the one before: two at a time take three times as long. */
 export async function open(path, width = 1280, more = {}) {
   browser ??= patient(await chromium.launch());
+  for (const before of browser.contexts()) await before.close();
   const phone = width < 500, ctx = await browser.newContext({ viewport: { width, height: phone ? 844 : 800 }, isMobile: phone, hasTouch: phone, ...more });
   const p = await ctx.newPage(); await p.goto(base + path, { waitUntil: 'load' }); return p;
 }

@@ -1,4 +1,4 @@
-// Every test in tests/, in one go: node tests/all.mjs             it starts the site by itself and prints what is red
+// Every test in tests/, in one go: node tests/all.mjs             commit first; it starts the site by itself and prints what is red
 // Only some of them:               node tests/all.mjs files pr
 // A new file in this folder is run without being named anywhere (how to write one: lib/page.mjs). It gets the address of the site as
 // its first argument, prints a line that starts with FAIL for what is wrong, and ends with exit code 1 then. A long test may read PART
@@ -18,7 +18,7 @@ if (unknown.length) { console.error(`No test is called ${unknown.join(' or ')}. 
 const git = (...words) => { try { return execFileSync('git', ['-C', dir, ...words], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 const commit = () => git('status', '--porcelain') ? '' : git('rev-parse', 'HEAD'); // the one these files are, if none was changed since
 const before = commit();
-if (!before && !asked.length) console.log('Something here is not committed yet, so this run will not count for scripts/pr.mjs.\n');
+if (!before && !asked.length) { console.error(`Commit first: a run of all of them only counts for a commit, and this is not in one:\n${git('status', '--porcelain')}`); process.exit(2); }
 
 const server = spawn(process.execPath, [file('serve'), '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
 process.on('exit', () => server.kill());
@@ -27,13 +27,13 @@ const site = await new Promise((done) => { server.stdout.once('data', (d) => don
 const red = new Map(); // what is red, and its FAIL lines
 async function run(test, PART = '') {
   const name = `${test} ${PART}`.trim(), began = Date.now(); let out = '';
-  const child = spawn(process.execPath, [file(test), site], { env: { ...process.env, PART }, timeout: LIMIT * 60e3 });
+  const child = spawn(process.execPath, [file(test), site], { env: { ...process.env, PART }, timeout: LIMIT * 60e3, killSignal: 'SIGKILL' }); // Playwright catches the others
   for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (d) => { out += d; });
   const code = await new Promise((done) => child.on('close', done));
-  const lines = out.trimEnd().split('\n'), bad = lines.filter((l) => l.startsWith('FAIL'));
+  const took = Math.round((Date.now() - began) / 1000), lines = out.trimEnd().split('\n'), bad = lines.filter((l) => l.startsWith('FAIL'));
   if (code === 0 && !bad.length) red.delete(name);
-  else red.set(name, code === null ? [...bad, `FAIL ${name} did not end within ${LIMIT} minutes`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-15)]);
-  console.log(`== ${name}: ${red.has(name) ? 'RED' : 'green'}, ${Math.round((Date.now() - began) / 1000)} s`);
+  else red.set(name, code === null ? [...bad, `FAIL ${name} was cut off after ${took} s. This machine has too much to do: end the other work on it and run this again, nothing else`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-15)]);
+  console.log(`== ${name}: ${red.has(name) ? 'RED' : 'green'}, ${took} s`);
 }
 const todo = (asked.length ? asked : all).map((t) => [t, readFileSync(file(t), 'utf8').includes('process.env.PART')]).sort((a, b) => b[1] - a[1]) // the long ones first
   .flatMap(([t, long]) => long ? Array.from({ length: SHARES }, (_, i) => [t, `${i + 1}/${SHARES}`]) : [[t]]);
@@ -41,16 +41,19 @@ await Promise.all(Array.from({ length: availableParallelism() }, async () => { w
 
 /* All at once is hard on a small machine, and a check may then see too little. So a few red ones run once more, by themselves: red is what is red again. */
 if (red.size && red.size <= 3) { console.log(`\n${[...red.values()].flat().join('\n')}\nOnce more, by itself: ${[...red.keys()].join(', ')}`); for (const name of [...red.keys()]) await run(...name.split(' ')); }
+const names = [...red.keys()].map((name) => name.split(' ')), [first, part] = names[0] ?? [];
 console.log(red.size ? `\nRed: ${[...red.keys()].join(', ')}\n${[...red.values()].flat().join('\n')}
 
 What now?
 - The site is broken: repair the site.
+- Chun Hee asked for what the test forbids: change only that check (item 6 of the project instructions).
 - The site is fine, the test did not wait long enough: make it wait for what should happen (tests/lib/page.mjs). That does not loosen it.
-- The live site has it too (node tests/<name>.mjs https://chunhee-portfolio.vercel.app): that gets its own pull request first. Somebody has
-  one already? Wait until it is live, then bring the live version in. Not their branch: Chun Hee may not have said yes to it.
-Then first only these: node tests/all.mjs ${[...new Set([...red.keys()].map((name) => name.split(' ')[0]))].join(' ')}` : '\nAll green');
+- The live site has it too (${part ? `PART=${part} ` : ''}node tests/${first}.mjs https://chunhee-portfolio.vercel.app): that gets its own pull
+  request first. Somebody has one already? Wait until it is live, then bring the live version in. Not their branch: Chun Hee may not have
+  said yes to it.
+Then first only these: node tests/all.mjs ${[...new Set(names.map(([test]) => test))].join(' ')}` : asked.length ? `\nGreen: ${asked.join(', ')}. Before the merge all of them have to be: node tests/all.mjs` : '\nAll green');
 if (!red.size && !asked.length) { // scripts/pr.mjs prints no merge without this
-  if (before && before === commit()) writeFileSync(git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'), before);
-  else console.log('But this does not count for scripts/pr.mjs: something here is not committed yet, or changed meanwhile.');
+  if (before === commit()) writeFileSync(git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'), before);
+  else console.log('But something here changed meanwhile, so it does not count for scripts/pr.mjs. Commit, then once more.');
 }
 process.exit(red.size ? 1 : 0);

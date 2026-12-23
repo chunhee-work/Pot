@@ -27,8 +27,9 @@ async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], t
 let r = await ask();
 check(r.ready && r.merge && r.preview && r.text.includes('node tests/files.mjs') && r.text.includes(`sha=${HEAD}`) && r.text.includes('决定卡，12-23 18:20') && !r.text.includes('"target"'), 'Tests green, Chun Hee said yes, nothing newer is live: shows the preview and how to merge exactly this commit', r.text);
 check(new RegExp(`commits/${LIVE}[^\\n]*= ${NEWEST} [^\\n]*&&[^\\n]*/merge `).test(r.text), 'The merge line first looks whether the live version is still the one it was tested with', r.text);
+check(/NEXT.*item 6.*looked at.*since that yes.*\/merge /s.test(r.text), 'Before the merge line it asks whether all is done that the rules want, and whether that yes was for this version', r.text);
 for (const yes of ['', ' ', '$`"']) {
-  r = await ask({ yes }); check(!r.ready && !r.merge && r.preview && /NEXT.*decision card/s.test(r.text), `Tests green, but no yes (${JSON.stringify(yes)}): no merge, the next step is to ask Chun Hee`, r.text);
+  r = await ask({ yes }); check(!r.ready && !r.merge && r.preview && /NEXT.*item 6.*looked at.*decision card/s.test(r.text), `Tests green, but no yes (${JSON.stringify(yes)}): no merge, the next step is to ask Chun Hee`, r.text);
 }
 r = await ask({ yes: 'chat "go" $(touch /tmp/x) `id` \\ 上线' });
 check(r.merge && r.text.includes('chat go (touch /tmp/x) id  上线. Tests green."'), 'Nothing in the words about the yes can do anything in the shell', r.text);
@@ -53,6 +54,7 @@ const merged = { merged: true, state: 'closed', merge_commit_sha: OLD }, undo = 
 r = await ask({ pr: merged, others: [{ ...undo, title: '撤掉 #77' }, { ...undo, state: 'closed' }] });
 check(!r.merge && r.text.includes(`"ref":"${LIVE}","sha":"${NEWEST}"`) && r.text.includes('"target":"production"') && r.text.includes('"idOrUrl":"chunhee-portfolio.vercel.app"'), 'Merged: the newest commit of the live branch goes online, also when others were merged since', r.text);
 check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 9\b/.test(r.text), 'Merged: names the command that takes exactly this merge back', r.text);
+check(/rollback[^\n]*ask Chun Hee[^\n]*yes[^\n]*request_promote/.test(r.text), 'Somebody went back to an older version at Vercel: putting a newer one online again is for Chun Hee to say', r.text);
 for (const [what, more] of [['open', {}], ['merged', { state: 'closed', merged_at: '2026-01-01T00:00:00Z' }]]) {
   r = await ask({ pr: merged, others: [{ ...undo, ...more }] }); check(r.text.includes(`PR 9 (${what})`) && !r.text.includes('git revert'), `Merged, and a pull request that takes it back is ${what}: names that one instead`, r.text);
 }

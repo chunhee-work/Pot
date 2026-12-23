@@ -42,7 +42,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     const undo = (await gh('/pulls?state=all&per_page=100')).find((p) => (p.merged_at || p.state === 'open') && new RegExp(`撤掉 #${n}(?!\\d)`).test(p.title))
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
       `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`,
-      `A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again (still the old one? Somebody used Vercel's rollback: request_promote the new one once):`, online(live, newest, 'production'),
+      `A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again. Still the old one? Then somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once:`, online(live, newest, 'production'),
       `The same commit? node tests/files.mjs https://${SITE}.vercel.app, open the changed pages yourself, then send Chun Hee the links and pictures.`,
       undo ? `PR ${undo.number} (${undo.merged_at ? 'merged' : 'open'}) takes it back.`
         : `Broken (tell Chun Hee at once, with a decision card), or not wanted any more? What takes it back (not Vercel's rollback, which keeps later versions from going live): ${fetch} && git switch -c claude/undo-${n} FETCH_HEAD && git revert -m 1 ${pr.merge_commit_sha}, push, and a PR called «撤掉 #${n}»`)
@@ -90,17 +90,17 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   }
   if (tested !== pr.head.sha) {
     say(`The tests have not been green on this machine for its last commit, ${pr.head.sha.slice(0, 7)}.`,
-      `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when it is finished, git pull, node tests/all.mjs (about six minutes), and ${me} again`)
+      `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when the rest is done that item 6 of the project instructions asks for, git pull, node tests/all.mjs (about six minutes), and ${me} again`)
     return end()
   }
-  say('The tests were green here for exactly this commit, and it has everything that is live.')
+  say('The tests were green here for exactly this commit, and it has everything that is live.',
+    'NEXT: is all done that item 6 of the project instructions asks for, and have you looked at this preview yourself? That first.')
   const when = yes.replace(/[^\p{L}\p{N} .,:;()/#+，。：；（）「」、-]/gu, '').trim() // it goes into a line for the shell
   if (!when) {
-    say('NEXT: is anything missing that the table in the project instructions asks for? That first. Then look at the preview yourself, and ask Chun Hee with a decision card, unless item 6 of the project instructions says that an earlier yes still counts.',
-      `With their yes: ${me} "<when and where they said it>" shows how to merge`)
+    say(`Then ask Chun Hee with a decision card, unless item 6 says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)
     return end()
   }
-  say(`NEXT: merge with the next line, then ${me} again:`,
+  say(`Did you change anything since that yes that needs a new one? Then ask again. Else merge with the next line, then ${me} again:`,
     `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message="Chun Hee said yes: ${when}. Tests green." || echo "Not merged. ${me} says why"`)
   return end(true)
 }

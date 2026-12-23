@@ -6,8 +6,8 @@
  *   Dots  an OpenAI model. Its answer is posted from here with what it cost, and it stops at a monthly ceiling.
  * Every round leaves one comment per reviewer, headed «Grok plan review GPR-<issue>-<round>» (Dots: DPR), with numbered
  * findings and the last line «Verdict: ready to build» or «Verdict: fix the musts first». Every finding gets a reply in a
- * comment that starts with «Answers to»; a must changes the plan in the issue. Then building can start. «/review» again asks
- * for another round. Test: tests/plan-review.mjs.
+ * comment that starts with «Answers to»; a must changes the plan in the issue. Then comes «Reviews resolved», and building can
+ * start. «/review» again asks for another round. Test: tests/plan-review.mjs.
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -71,7 +71,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
     const mine = comments.filter((c) => by.includes(c.user?.login) && heading.test(c.body))
     const round = new Set(mine.map((c) => heading.exec(c.body)[0])).size + 1
     if (round > MAX_ROUNDS) {
-      await say(`${name} 已经审过 ${MAX_ROUNDS} 轮，不再审。回答完它的意见，就可以开工。`)
+      await say(`${name} 已经审过 ${MAX_ROUNDS} 轮，不再审。回答完它的意见，留言 Reviews resolved，就可以开工。`)
       continue
     }
     const id = `${kind}-${n}-${round}`
@@ -126,7 +126,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   if (grok) {
     fine = false
-    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答。可能是 Grok app 里那个 routine 停了。修好后用 \`/review grok\` 再问一次。`)
+    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答。可能是 Grok app 里那个 routine 停了。用 \`/review grok\` 再问一次。`)
   }
   return fine
 }
