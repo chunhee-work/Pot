@@ -162,18 +162,15 @@ gacha-screens .gs-windex button{padding:3px 0;font-size:clamp(12.5px,calc(var(--
 gacha-screens .gs-windex button{scroll-margin-top:-104px}
 gacha-screens .gs-windex button:hover{color:#f5f5f2}
 gacha-screens .gs-windex button[aria-current]{color:#f5f5f2;font-weight:600}
-.gs-wpin .gs-src{position:absolute;right:4%;bottom:4.5%;margin:0;max-width:30ch;text-align:right}
-@media (max-height:620px){.gs-wpin .gs-src{left:8%;right:auto;width:calc(42% - var(--cw)/2 - 40px);text-align:left;font-size:12px}}
-@media (max-height:430px){.gs-windex{line-height:1}gacha-screens .gs-windex button{display:block;margin-left:auto;padding:2px 0;font-size:12px;line-height:1.35}.gs-wpin .gs-src{transition:opacity .2s}.gs-turned .gs-src{opacity:0}}
+@media (max-height:430px){.gs-windex{line-height:1}gacha-screens .gs-windex button{display:block;margin-left:auto;padding:2px 0;font-size:12px;line-height:1.35}}
 @media (max-width:899px) and (orientation:portrait){
-.gs-wdrum{top:43%}
-.gs-wlabel{bottom:14%}
+.gs-wdrum{top:46%}
+.gs-wlabel{bottom:8%}
 .gs-wlabel h2{font-size:34px}
 .gs-wlabel h2 b{display:block}
-.gs-wsay{top:auto;bottom:0;left:0;width:auto;right:0;transform:none;padding:110px 22px 108px;background:linear-gradient(180deg,rgba(9,11,12,0),#090b0c 42%)}
+.gs-wsay{top:auto;bottom:0;left:0;width:auto;right:0;transform:none;padding:110px 22px 64px;background:linear-gradient(180deg,rgba(9,11,12,0),#090b0c 42%)}
 .gs-wname{font-size:28px;font-weight:700;letter-spacing:-.02em}
 .gs-windex{display:none}
-.gs-wpin .gs-src{left:22px;right:22px;bottom:26px;width:auto;max-width:none;text-align:left}
 .gs-front .gs-wview{opacity:1;transform:none}
 }
 

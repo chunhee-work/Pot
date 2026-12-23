@@ -4,44 +4,44 @@
 (function () {
   if (window.customElements && customElements.get('gacha-screens')) return;
   var BASE = 'assets/gameui/gs/';
-  var DATA = [{"g":"Arrive","s":[{"id":"film","t":"Opening film","r":"","n":"Eighteen seconds with the card before anything is asked. Skip is there from the first frame.","d":["film-d-0a0cfc0dee.webp",1200,750,"film-d-9577c25535.webm","film-d-16d68d0dcc.mp4"],"p":["film-p-b84005c9c1.webp",390,844,"film-p-689a684c2a.webm","film-p-5c9a9b47b2.mp4"]},
+  var DATA = [{"g":"Arrive","s":[{"id":"film","t":"Opening film","r":"","n":"Eighteen seconds with the card before anything is asked.","d":["film-d-0a0cfc0dee.webp",1200,750,"film-d-9577c25535.webm","film-d-16d68d0dcc.mp4"],"p":["film-p-b84005c9c1.webp",390,844,"film-p-689a684c2a.webm","film-p-5c9a9b47b2.mp4"]},
 {"id":"tour","t":"The tour","r":"","n":"Five slides, one idea on each: collect, battle, forge, trade, keep.","d":["tour-d-2337b821db.webp",1200,750,"tour-d-f34e6882f7.webm","tour-d-86a274405e.mp4"],"p":["tour-p-e58cc5c8cb.webp",390,844,"tour-p-b0b931b362.webm","tour-p-aca98cc922.mp4"]},
-{"id":"pack","t":"Demo pack","r":"","n":"Open a pack before you have an account. One card of every rarity, every time.","d":["pack-d-6c7c116a6a.webp",1200,750,"pack-d-5bfd03855b.webm","pack-d-4bee01c4a9.mp4"],"p":["pack-p-f78b3cc635.webp",390,844,"pack-p-2f148329f7.webm","pack-p-53a3978b13.mp4"]},
-{"id":"signin","t":"Create an account","r":"","n":"Email or Telegram, nothing else. The cards stay on the table behind the form.","d":["signin-d-dd034af414.webp",1320,825],"p":["signin-p-211d34e9dc.webp",390,844]},
-{"id":"home","t":"Home","r":"home","n":"One bright button for the next thing to do. Everything else sits a size down.","d":["home-d-6ef06645ac.webp",1320,1650],"p":["home-p-6a74cf1468.webp",546,2362]}]},
-{"g":"Collect","s":[{"id":"packs","t":"Packs","r":"","n":"The pack is the largest thing on the screen. What you own is one thin line above it.","d":["packs-d-a4c78f6a1b.webp",1320,825],"p":["packs-p-7ac527eb01.webp",546,1181]},
+{"id":"pack","t":"Demo pack","r":"","n":"Open a pack before you have an account.","d":["pack-d-6c7c116a6a.webp",1200,750,"pack-d-5bfd03855b.webm","pack-d-4bee01c4a9.mp4"],"p":["pack-p-f78b3cc635.webp",390,844,"pack-p-2f148329f7.webm","pack-p-53a3978b13.mp4"]},
+{"id":"signin","t":"Create an account","r":"","n":"Email or Telegram, nothing else.","d":["signin-d-dd034af414.webp",1320,825],"p":["signin-p-211d34e9dc.webp",390,844]},
+{"id":"home","t":"Home","r":"home","n":"One bright button for the next thing to do.","d":["home-d-6ef06645ac.webp",1320,1650],"p":["home-p-6a74cf1468.webp",546,2362]}]},
+{"g":"Collect","s":[{"id":"packs","t":"Packs","r":"","n":"The pack is the largest thing on the screen.","d":["packs-d-a4c78f6a1b.webp",1320,825],"p":["packs-p-7ac527eb01.webp",546,1181]},
 {"id":"refills","t":"Refill ring","r":"","n":"Ten refills circle the pack, so the count is something you tap, not something you read.","d":["refills-d-1e71e56f37.webp",1320,825],"p":["refills-p-f0f1441dd0.webp",546,1181]},
 {"id":"reveal","t":"What you pulled","r":"","n":"One card at a time: rarity on the border, three stats, one fact.","p":["reveal-p-dd259dc21b.webp",546,1181]},
-{"id":"vault","t":"The Vault","r":"treasury","n":"Every card you own. Rarity colours the border, so a full page still sorts itself by eye.","d":["vault-d-db3b143d57.webp",1320,1650],"p":["vault-p-08a2909688.webp",546,1181]},
+{"id":"vault","t":"The Vault","r":"treasury","n":"Every card you own.","d":["vault-d-db3b143d57.webp",1320,1650],"p":["vault-p-08a2909688.webp",546,1181]},
 {"id":"card","t":"Card details","r":"treasury","n":"Three stats, then three choices: defend, upgrade, release.","d":["card-d-e6ce391659.webp",1320,825],"p":["card-p-1af318ebd9.webp",546,1181]},
 {"id":"upgrade","t":"Upgrade","r":"treasury","n":"Each stat carries its own price on its own button.","d":["upgrade-d-d0ea37c6e3.webp",1320,825],"p":["upgrade-p-cbf3ad2aed.webp",546,1181]},
 {"id":"roster","t":"Defender’s Roster","r":"treasury","n":"The cards guarding your vault, and what they add up to together.","d":["roster-d-4ea85c34c4.webp",1320,825],"p":["roster-p-e58eef3829.webp",546,1181]},
-{"id":"forge","t":"The Forge","r":"forge","n":"Duplicates in, a rarer card out. The whole price list fits in one panel.","d":["forge-d-db50900329.webp",1320,825],"p":["forge-p-6d210f5fba.webp",546,1181]},
+{"id":"forge","t":"The Forge","r":"forge","n":"Duplicates in, a rarer card out.","d":["forge-d-db50900329.webp",1320,825],"p":["forge-p-6d210f5fba.webp",546,1181]},
 {"id":"marketplace","t":"Marketplace","r":"marketplace","n":"Filtered to the cards you still need for a forge.","d":["marketplace-d-e327cdef36.webp",1320,825],"p":["marketplace-p-df6291a46f.webp",546,1181]},
 {"id":"immortalised","t":"Immortalised Cards","r":"print","n":"Three steps to keep a card for good, and one button that takes you to the first.","d":["immortalised-d-0617ec00a7.webp",1320,825],"p":["immortalised-p-5131826616.webp",546,1181]}]},
 {"g":"Battle","s":[{"id":"battle","t":"Choose a battle","r":"battle","n":"Two modes, two moods: a clean arena in teal, a wanted poster in gold.","d":["battle-d-f9b75e73c0.webp",1320,906],"p":["battle-p-efa220063f.webp",546,1384]},
-{"id":"arena","t":"Pick your five","r":"battle","n":"Auto-pick for speed, filters for control. The team total updates as you choose.","d":["arena-d-73bd47537a.webp",1320,825],"p":["arena-p-b8572022f4.webp",546,1181]},
-{"id":"bounty","t":"Bounty Hunter","r":"bounty-board","n":"Wanted posters pinned slightly crooked. The reward is the biggest number on each.","d":["bounty-d-7af359762e.webp",1320,1650],"p":["bounty-p-25d506d77b.webp",546,2362]},
+{"id":"arena","t":"Pick your five","r":"battle","n":"Auto-pick for speed, filters for control.","d":["arena-d-73bd47537a.webp",1320,825],"p":["arena-p-b8572022f4.webp",546,1181]},
+{"id":"bounty","t":"Bounty Hunter","r":"bounty-board","n":"Wanted posters pinned slightly crooked.","d":["bounty-d-7af359762e.webp",1320,1650],"p":["bounty-p-25d506d77b.webp",546,2362]},
 {"id":"battles","t":"Past Battles","r":"battles","n":"Won, lost or drawn reads from the colour before you read a word.","d":["battles-d-6c9e3029d1.webp",1320,825],"p":["battles-p-9da748d8f9.webp",546,2362]},
 {"id":"report","t":"Battle report","r":"battles","n":"Your five above, theirs below, same columns, so you can see where it turned.","d":["report-d-cc887c1dba.webp",1320,825],"p":["report-p-af13c6d883.webp",546,1181]},
 {"id":"guild","t":"Guild Battles","r":"guild-battles","n":"Challenger left, defender right, and a clear word for whose move it is.","d":["guild-d-e1564087d7.webp",1320,825],"p":["guild-p-3ef627141b.webp",546,1181]},
 {"id":"leaderboard","t":"Leaderboard","r":"leaderboard","n":"Medals for the top three, tabular numbers for everyone chasing them.","d":["leaderboard-d-2e04a8b36f.webp",1320,1558],"p":["leaderboard-p-335267b5f6.webp",546,2660]}]},
 {"g":"Grow","s":[{"id":"skills","t":"Skill Trees","r":"skills","n":"Each skill says what you have now and what the next point buys.","d":["skills-d-5c87709821.webp",1320,1650],"p":["skills-p-c86019b947.webp",546,2362]},
 {"id":"builds","t":"Recommended Builds","r":"skills","n":"Ready-made ways to spend points, compared bar by bar.","d":["builds-d-ee616ee114.webp",1320,825],"p":["builds-p-ac9c9a1f81.webp",546,1181]},
-{"id":"quests","t":"The Steward’s Journey","r":"quests","n":"Five quests that teach the game in order. Each one unlocks something new.","d":["quests-d-b03e286f6d.webp",1320,1650],"p":["quests-p-45e71d358f.webp",546,2362]},
+{"id":"quests","t":"The Steward’s Journey","r":"quests","n":"Five quests that teach the game in order.","d":["quests-d-b03e286f6d.webp",1320,1650],"p":["quests-p-45e71d358f.webp",546,2362]},
 {"id":"badges","t":"Steward Badges","r":"badges","n":"The same path, kept short: done, done, next.","d":["badges-d-54b3885482.webp",1320,825],"p":["badges-p-5c5cb20fc0.webp",546,1181]}]},
 {"g":"World","s":[{"id":"pulse","t":"Real-World Pulse","r":"pulse","n":"A five-question quiz with the prize on top and only two answers to choose from.","d":["pulse-d-114460c590.webp",1320,825],"p":["pulse-p-ed8150c7dd.webp",546,2362]},
-{"id":"simulate","t":"Pulse Sunday","r":"pulse/simulate","n":"One countdown in four states. It heats up as the hour gets closer.","d":["simulate-d-f4527b5988.webp",1320,825],"p":["simulate-p-9effe0ffd4.webp",546,1181]},
+{"id":"simulate","t":"Pulse Sunday","r":"pulse/simulate","n":"One countdown in four states.","d":["simulate-d-f4527b5988.webp",1320,825],"p":["simulate-p-9effe0ffd4.webp",546,1181]},
 {"id":"how","t":"How stats work","r":"pulse/how-it-works","n":"Where attack, defence and health come from, in the order people ask.","d":["how-d-164d975857.webp",1320,2108],"p":["how-p-548900a3de.webp",546,3360]},
 {"id":"journey","t":"Journey of an @Name","r":"name-journey","n":"Nine stages from a name on a list to a card in a pack.","d":["journey-d-217fdb7aac.webp",1320,2383],"p":["journey-p-fd9f08a247.webp",546,3360]},
-{"id":"series","t":"Card Series","r":"series","n":"Everyone’s damage fills one bar. The locked series shows how far there is to go.","d":["series-d-e642792b7e.webp",1320,825],"p":["series-p-4429c42b33.webp",546,1249]},
+{"id":"series","t":"Card Series","r":"series","n":"Everyone’s damage fills one bar.","d":["series-d-e642792b7e.webp",1320,825],"p":["series-p-4429c42b33.webp",546,1249]},
 {"id":"transparency","t":"Transparency","r":"transparency","n":"The public ledger: how many cards exist, how many are claimed, by name.","d":["transparency-d-a7b2086a6b.webp",1320,1558],"p":["transparency-p-b3be02e281.webp",546,2660]},
 {"id":"guide","t":"The Gallery Guide","r":"guide","n":"The rulebook, with calculators you can type into instead of tables to decode.","d":["guide-d-d2d1ea84e4.webp",1320,2338],"p":["guide-p-c60f86ef66.webp",546,3500]},
 {"id":"loh","t":"Land of Hope","r":"land-of-hope","n":"An event page that explains itself before it asks for a wallet.","d":["loh-d-ef0dbe1d5e.webp",1320,1650],"p":["loh-p-8424417ce1.webp",546,2362]},
-{"id":"land","t":"Steward gallery","r":"land","n":"One field and one button. Look up any wallet’s collection.","d":["land-d-740c21dc7b.webp",1320,825],"p":["land-p-c7835b8e4e.webp",546,1181]}]},
+{"id":"land","t":"Steward gallery","r":"land","n":"One field and one button.","d":["land-d-740c21dc7b.webp",1320,825],"p":["land-p-c7835b8e4e.webp",546,1181]}]},
 {"g":"Account","s":[{"id":"more","t":"Menu","r":"more","n":"Everything that is not a daily action, each with a line saying what it is.","p":["more-p-c38387592b.webp",546,1181]},
 {"id":"referral","t":"Referral Program","r":"referral","n":"The link, the bonus and the earnings on one page, in that order.","d":["referral-d-b7e53ffb69.webp",1320,825],"p":["referral-p-b12e034139.webp",546,1181]},
-{"id":"settings","t":"Settings","r":"settings","n":"Account, sound, connections. Sign out is the only red on the page.","d":["settings-d-e9c84a5291.webp",1320,825],"p":["settings-p-0ece75b11a.webp",546,1181]}]}];
+{"id":"settings","t":"Settings","r":"settings","n":"Account, sound, connections.","d":["settings-d-e9c84a5291.webp",1320,825],"p":["settings-p-0ece75b11a.webp",546,1181]}]}];
   var m = /[?&]gs=([abcd0])/.exec(location.search), LOOK = m ? m[1] : 'd';
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var apple = /Apple/.test(navigator.vendor || '');
@@ -332,7 +332,7 @@
     var label = h('div', 'gs-wlabel', {}, [h('h2', '', { html: 'Gacha <b>screens</b>' }), h('p', '', { text: 'Scroll to turn it' })]);
     var name = h('h3', 'gs-wname'), note = h('p', 'gs-note'), count = h('span', 'gs-count'), say = h('div', 'gs-wsay', {}, [count, name, note]);
     var index = h('ol', 'gs-windex', { 'aria-label': 'Screens on the wheel' });
-    var pin = h('div', 'gs-wpin', {}, [stage, label, say, index, h('p', 'gs-src', { text: NOTE + ' Open one to step through all ' + ALL.length + '.' })]), tall = h('div', 'gs-tall', {}, [pin]);
+    var pin = h('div', 'gs-wpin', {}, [stage, label, say, index]), tall = h('div', 'gs-tall', {}, [pin]);
     var cards = list.map(function (s, i) {
       var face = h('span', 'gs-wf'), b = h('button', 'gs-wc', { type: 'button', tabindex: '-1', 'aria-label': 'Open ' + s.t }, [face]);
       b.addEventListener('click', function () { if (moved) return; if (i === active && target >= 1) open(s, ALL, b); else go(i + 1); });
@@ -397,7 +397,7 @@
       /* the keyboard stays with the screen in front; the ones turned away are out of its reach, the list still names all of them */
       var f = document.activeElement; if (at >= 0 && f !== cards[at].b && cards.some(function (c) { return c.b === f; })) { f = cards[at].b; f.tabIndex = 0; f.focus({ preventScroll: true }); }
       cards.forEach(function (c, i) { var on = i === at; c.b.setAttribute('aria-hidden', !on && c.b !== f); c.b.tabIndex = on ? 0 : -1; c.b.classList.toggle('gs-front', on); if (on) c.x.setAttribute('aria-current', 'true'); else c.x.removeAttribute('aria-current'); if (on && seen) run(c.m); else halt(c.m); });
-      active = at; pin.classList.toggle('gs-turned', at >= 0); if (at < 0) return;
+      active = at; if (at < 0) return;
       name.textContent = list[at].t; note.textContent = list[at].n; count.textContent = (at + 1) + ' / ' + N;
     }
     function kick() { if (!raf) raf = requestAnimationFrame(draw); }
