@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Plan review: before a new feature is built, two AI reviewers read its plan (an issue with the label `plan`).
+ * Plan review: before a new feature is built, two AI reviewers read its plan, an issue.
  * Comment «/review» on the issue, or «/review grok» / «/review dots» for one of them.
  *   Grok  a routine in the Grok app. This calls its webhook and waits: it reads the issue by itself and answers as chunhee00.
  *   Dots  an OpenAI model. Its answer is posted from here with what it cost, and it stops at a monthly ceiling.
@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const TRUSTED = ['chunhee-work', 'chunhee00'] // the repository is public: nobody else can ask, answer or stand in for Grok
+const TRUSTED = ['chunhee-work', 'chunhee00'] // nobody else can ask, answer or stand in for Grok, also while the repository is public
 const MAX_ROUNDS = 5
 const GROK_MINUTES = 10 // it took 47 seconds in November 2026
 // US$ per million tokens, from https://developers.openai.com/api/docs/pricing (2026-12-21)
@@ -62,10 +62,6 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   const n = issue.number
   const say = (body) => api(`/issues/${n}/comments`, { body })
-  if (!issue.labels.some((l) => l.name === 'plan')) {
-    await say('这张 issue 没有 `plan` 标签，所以没有送审。')
-    return true
-  }
 
   const comments = await all(`/issues/${n}/comments`)
   let fine = true, grok = '' // the review Grok owes us

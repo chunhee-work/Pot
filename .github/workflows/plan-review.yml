@@ -1,4 +1,4 @@
-# «/review» on an issue with the label `plan` sends the plan to Grok and Dots. See scripts/plan-review.mjs.
+# «/review» on an issue sends the plan in it to Grok and Dots. See scripts/plan-review.mjs.
 name: plan-review
 
 on:

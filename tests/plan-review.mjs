@@ -9,10 +9,10 @@ const said = (login, body, created_at = new Date().toISOString()) => ({ user: { 
 const answer = (text, extra = {}) => ({ status: 'completed', output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text }] }], usage: { input_tokens: 1000, output_tokens: 2000 }, ...extra });
 
 /** One «/review» on plan 7. Returns what went to Grok, to OpenAI and onto the issue. Grok answers in its second minute. */
-async function ask(body, { by = 'chunhee00', comments = [], labels = ['plan'], openai = [200, answer('D1 [could] x - y. Fix: z.\nVerdict: ready to build')], grok = 200, answers = (id) => said('chunhee00', `Grok plan review ${id}\nVerdict: ready to build`), world = env } = {}) {
+async function ask(body, { by = 'chunhee00', comments = [], openai = [200, answer('D1 [could] x - y. Fix: z.\nVerdict: ready to build')], grok = 200, answers = (id) => said('chunhee00', `Grok plan review ${id}\nVerdict: ready to build`), world = env } = {}) {
   const out = { grok: [], openai: [], posted: [], minutes: 0 };
   const reply = (status, data) => new Response(JSON.stringify(data), { status });
-  out.fine = await review({ issue: { number: 7, title: 'T', body: 'B', html_url: 'u', labels: labels.map((name) => ({ name })) }, comment: { body, user: { login: by } } }, world, async (url, o = {}) => {
+  out.fine = await review({ issue: { number: 7, title: 'T', body: 'B', html_url: 'u' }, comment: { body, user: { login: by } } }, world, async (url, o = {}) => {
     if (url === undefined) throw new TypeError('no address');
     if (url === env.GROK_WEBHOOK_URL) { out.grok.push({ key: o.headers.authorization, ...JSON.parse(o.body) }); return reply(grok, {}); }
     if (url.startsWith('https://api.openai.com/')) { out.openai.push(JSON.parse(o.body)); return reply(...openai); }
@@ -32,7 +32,6 @@ r = await ask('/review dots'); check(!r.grok.length && r.openai.length === 1, '/
 r = await ask('/review grok'); check(r.fine && r.grok.length === 1 && r.minutes === 2 && !r.openai.length && !r.posted.length, '/review grok asks only Grok, and waits for the answer', JSON.stringify(r));
 r = await ask('/reviewed it'); check(!r.grok.length && !r.openai.length && !r.posted.length, 'Another word that starts the same asks nobody');
 r = await ask('/review', { by: 'stranger' }); check(!r.grok.length && !r.openai.length && !r.posted.length, 'A stranger can ask for nothing');
-r = await ask('/review', { labels: [] }); check(!r.grok.length && !r.openai.length && r.posted.length === 1, 'Without the plan label nobody is asked, and the issue says so');
 
 r = await ask('/review dots', { comments: [dots(1), said('chunhee00', 'Answers to round 1: D1 done')] });
 check(r.posted[0]?.startsWith('Dots plan review DPR-7-2') && r.openai[0].input.includes('first finding') && r.openai[0].input.includes('D1 done'), 'Round 2 reads round 1 and the answers to it', JSON.stringify(r.openai[0]));
