@@ -36,10 +36,11 @@ jobs:
         run: |
           node tests/serve.mjs &
           timeout 20 sh -c 'until curl -sf http://localhost:8080/ >/dev/null; do sleep 0.2; done'
-      - name: the demo's spending brakes, and one work history on three pages
+      - name: the demo's spending brakes, the plan review, and one work history on three pages
         if: matrix.part == '1/6'
         run: |
           node tests/danial.mjs
+          node tests/plan-review.mjs
           node tests/experience.mjs
       - name: what a visitor does
         env:
