@@ -46,7 +46,7 @@ for (const path of pages) for (const [, link] of text.get(path).matchAll(/(?:hre
 for (const name of names) { const r = await ask(name, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${name}`); }
 check(names.size > 100 && !missing.length, 'Every file and link named in the code is there', missing.length ? 'missing: ' + missing.join(', ') : `${names.size} names`);
 
-/* 3. A page needs more than its file: an address, a line for search engines, and the same Projects menu as the others */
+/* 3. A page needs more than its file: an address, a line for search engines, and the same menu as the others, with its scripts */
 const files = readdirSync(new URL('..', import.meta.url)).filter((f) => f.endsWith('.html') && f !== '404.html');
 const noAddress = files.filter((f) => !rewrites.some((r) => decodeURIComponent(r.destination) === '/' + f));
 check(!noAddress.length, 'Every page file has its address in vercel.json', noAddress.join(', ') || `${files.length} files`);
@@ -55,4 +55,6 @@ check(!notListed.length, 'Every page that search engines may show is in sitemap.
 const menu = [...(text.get('/nav-metal.js') ?? '').matchAll(/\['(\/[\w-]+)', '/g)].map((m) => m[1]).filter((path) => path !== '/projects').join(' ');
 const other = pages.map((path) => [path, [...text.get(path).matchAll(/href="([^"]+)" data-nav-wide/g)].map((m) => m[1]).join(' ')]).filter(([, links]) => links && links !== menu);
 check(menu && !other.length, 'The Projects menu is the same on every page', other.map(([path, links]) => `${path} has ${links}`).join('; ') || `LINKS in nav-metal.js: ${menu}`);
+const withMenu = pages.filter((path) => /<nav[^>]*data-metal/.test(text.get(path))), dead = withMenu.filter((path) => !['nav-metal.js', 'mountMetalRim'].every((script) => text.get(path).includes(script)));
+check(withMenu.length > 5 && !dead.length, 'Every page with the menu has the scripts that open its list and draw its edge', dead.join(', ') || `${withMenu.length} pages`);
 process.exit(bad ? 1 : 0);
