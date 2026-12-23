@@ -124,7 +124,7 @@ html{scroll-padding-top:96px}
 section[tabindex="-1"]:focus{outline:none}
 /* the portrait is clipped by its rounded figure, so the figure carries the ring */
 figure>img[role="button"]:focus-visible{outline:none}
-#gateway :focus-visible,#gacha :focus-visible,#farm :focus-visible,#process :focus-visible,nav[data-metal] :focus-visible,[data-lightbox] :focus-visible{outline-color:#f5f5f2}
+#gateway :focus-visible,#gacha :focus-visible,#farm :focus-visible,nav[data-metal] :focus-visible,[data-lightbox] :focus-visible{outline-color:#f5f5f2}
 [data-skip]{position:fixed;left:16px;top:-80px;z-index:200;background:#111110;color:#f5f4f0;font-weight:700;font-size:14px;padding:12px 18px;border-radius:999px;transition:top .25s cubic-bezier(.32,.72,0,1)}
 [data-skip]:focus{top:16px;color:#f5f4f0}
 @keyframes letterUp{from{transform:translateY(112%)}to{transform:translateY(0)}}
@@ -273,7 +273,6 @@ landofhope-3d canvas{background:transparent}
 <script src="cylinder-carousel.js"></script>
 <script src="nav-metal.js"></script>
 <script src="experience.js" defer></script>
-<script src="process-sphere.js"></script>
 <script src="section-video.js?v=3"></script>
 <script src="project-hero.js" defer></script>
 <script src="hero-3d.js" defer></script>
@@ -409,6 +408,8 @@ nav[data-metal]{transition:opacity .45s ease,visibility .45s}
 .nx-go span{background:#f5f5f2!important;color:#0a0a0a!important}
 #contact.ct{--ct-top:#0a0a0a!important;min-height:100svh;box-sizing:border-box;padding-top:clamp(6.5rem,15svh,10rem)!important;padding-bottom:clamp(120px,14vw,260px)!important}#contact.ct::after,#contact .ct-fg{bottom:calc(-1 * clamp(90px,15vw,260px))!important}
 .rg-lb::before{display:none!important}
+/* Land of Hope: the cast is the last thing before "Next project", so its backdrop fades into the page */
+#farm>div:last-child{background:linear-gradient(#000 calc(100% - 260px),#0a0a0a)!important}#farm img[src*="voices-bg"]{-webkit-mask-image:linear-gradient(#000 calc(100% - 260px),transparent);mask-image:linear-gradient(#000 calc(100% - 260px),transparent)}
 /* next project: one simple row */
 .nx{padding:clamp(3rem,6vw,5rem) 0 clamp(2rem,4vw,3rem)!important}
 .nx-card{align-items:center!important;gap:0!important;border:0!important;border-top:1px solid rgba(245,245,242,.2)!important;border-bottom:1px solid rgba(245,245,242,.2)!important;border-radius:0!important;background:transparent!important;padding:clamp(22px,3vw,34px) 6px!important}
@@ -566,11 +567,11 @@ html:not([data-apc]) .rg-bg-apc [data-apcv="4"],html[data-apc="4"] .rg-bg-apc [d
 @keyframes sfSpin{to{transform:rotate(360deg)}}
 .sf-svg:has(.sf-beams) .sf-lines{opacity:.38}.sf-svg:has(.sf-beams) .sf-dot{display:none}
 @media (max-width:860px){.sf-wrap{grid-template-columns:minmax(0,1fr)}.sf-copy{position:static}.sf-logos{grid-template-columns:repeat(8,minmax(0,44px));gap:8px}.sf-svg{max-width:460px;margin:0 auto}.sf-logos img{width:44px;height:44px;border-radius:11px}}
-html[data-view="home"] #gateway,html[data-view="home"] #series,html[data-view="home"] #farm,html[data-view="home"] #process,html[data-view="home"] #gacha,html[data-view="home"] #films,html[data-view="home"] #danial,html[data-view="home"] #ship{display:none!important}
+html[data-view="home"] #gateway,html[data-view="home"] #series,html[data-view="home"] #farm,html[data-view="home"] #gacha,html[data-view="home"] #films,html[data-view="home"] #danial,html[data-view="home"] #ship{display:none!important}
 html[data-view="loh"] #hero,html[data-view="loh"] #glance,html[data-view="loh"] #wheel,html[data-view="loh"] #gacha,html[data-view="loh"] #danial,html[data-view="loh"] #ship,html[data-view="loh"] #about,html[data-view="loh"] #range{display:none!important}
-html[data-view="tcg"] #hero,html[data-view="tcg"] #glance,html[data-view="tcg"] #wheel,html[data-view="tcg"] #gateway,html[data-view="tcg"] #series,html[data-view="tcg"] #farm,html[data-view="tcg"] #process,html[data-view="tcg"] #danial,html[data-view="tcg"] #ship,html[data-view="tcg"] #about,html[data-view="tcg"] #range{display:none!important}
-html[data-view="oeru"] #hero,html[data-view="oeru"] #glance,html[data-view="oeru"] #wheel,html[data-view="oeru"] #gateway,html[data-view="oeru"] #series,html[data-view="oeru"] #farm,html[data-view="oeru"] #process,html[data-view="oeru"] #gacha,html[data-view="oeru"] #films,html[data-view="oeru"] #about,html[data-view="oeru"] #range{display:none!important}
-html[data-view="about"] #hero,html[data-view="about"] #glance,html[data-view="about"] #wheel,html[data-view="about"] #gateway,html[data-view="about"] #series,html[data-view="about"] #farm,html[data-view="about"] #process,html[data-view="about"] #gacha,html[data-view="about"] #films,html[data-view="about"] #danial,html[data-view="about"] #ship,html[data-view="about"] #range{display:none!important}
+html[data-view="tcg"] #hero,html[data-view="tcg"] #glance,html[data-view="tcg"] #wheel,html[data-view="tcg"] #gateway,html[data-view="tcg"] #series,html[data-view="tcg"] #farm,html[data-view="tcg"] #danial,html[data-view="tcg"] #ship,html[data-view="tcg"] #about,html[data-view="tcg"] #range{display:none!important}
+html[data-view="oeru"] #hero,html[data-view="oeru"] #glance,html[data-view="oeru"] #wheel,html[data-view="oeru"] #gateway,html[data-view="oeru"] #series,html[data-view="oeru"] #farm,html[data-view="oeru"] #gacha,html[data-view="oeru"] #films,html[data-view="oeru"] #about,html[data-view="oeru"] #range{display:none!important}
+html[data-view="about"] #hero,html[data-view="about"] #glance,html[data-view="about"] #wheel,html[data-view="about"] #gateway,html[data-view="about"] #series,html[data-view="about"] #farm,html[data-view="about"] #gacha,html[data-view="about"] #films,html[data-view="about"] #danial,html[data-view="about"] #ship,html[data-view="about"] #range{display:none!important}
 html[data-view="home"] [data-skip]{display:none}
 /* Structure: skills on the landing page, next-project chain on project pages */
 #skills,#next,#tbhome,#oeru-more{display:none}
@@ -1499,25 +1500,6 @@ if(k==='ArrowDown'||k==='ArrowRight')j=(i+1)%items.length;else if(k==='ArrowUp'|
 </svg>
   </div>
 </section>
-<section id="process" data-screen-label="Process" style="position:relative;padding:0 0 clamp(150px,20vw,280px);background:#0a0a09;overflow:hidden;min-height:100svh;display:flex;flex-direction:column;justify-content:center">
-  <process-stars style="display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none"><canvas aria-hidden="true" style="width:100%;height:100%;display:block"></canvas></process-stars>
-  <div style="position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0a0a09 0%,rgba(10,10,9,0) 16%),radial-gradient(120% 90% at 50% 8%,rgba(10,10,9,.10),rgba(10,10,9,.55) 82%)"></div>
-
-  <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(26px,4svh,44px);padding:20px">
-    <h2 data-reveal="" style="margin:0;font-weight:200;font-size:clamp(34px,5.4vw,64px);letter-spacing:-.025em;line-height:1.02;text-align:center;color:#f5f4f0">How it’s <b style="font-weight:800">made.</b></h2>
-    <p data-reveal="" data-d="1" style="margin:calc(-1 * clamp(10px,2svh,24px)) 0 0;max-width:560px;text-align:center;color:#a6a49b;font-size:15.5px;font-weight:300;line-height:1.6;text-wrap:balance">Story bible&nbsp;→ 23 timed shots&nbsp;→ storyboard&nbsp;→ characters&nbsp;→ world&nbsp;→ the cut. <b style="color:#f5f4f0;font-weight:700">Directed by hand.</b></p>
-    <input type="checkbox" switch="" data-haptic="" aria-hidden="true" tabindex="-1"
-      style="position:absolute;bottom:0;left:0;width:1px;height:1px;opacity:0;margin:0;border:0;padding:0;pointer-events:none">
-    <a href="/process" data-sphere-portal="" aria-label="Open the production line" style="display:flex;flex-direction:column;align-items:center;gap:clamp(26px,4svh,44px);text-decoration:none;color:inherit">
-      <process-sphere style="display:block;position:relative;cursor:pointer;width:min(52svh,420px);aspect-ratio:1"><canvas aria-hidden="true" style="width:100%;height:100%;display:block"></canvas></process-sphere>
-      <span data-hpair="" data-hin="color:#f5f4f0" data-hout="color:#8f8e86" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#8f8e86;transition:color .4s">Open the production line · sound on ♪</span>
-    </a>
-  </div>
-
-  <div style="position:absolute;left:0;right:0;bottom:0;z-index:1;pointer-events:none;height:clamp(230px,30vw,400px);background:linear-gradient(180deg,rgba(10,10,9,0) 0%,#0a0a09 34%,#0a0a0a 100%)"></div>
-</section>
-
-
 <section id="about" data-screen-label="About" style="position:relative;padding:clamp(5rem,9vw,8.5rem) 0">
   <div style="position:absolute;left:0;right:0;top:0;height:22vh;pointer-events:none;z-index:1;background:linear-gradient(180deg,#0a0a0a 0%,transparent 100%)"></div>
   <div style="max-width:1200px;margin:0 auto;padding:0 clamp(22px,4vw,56px);position:relative;z-index:2">
