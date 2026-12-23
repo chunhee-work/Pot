@@ -1,6 +1,6 @@
 /* /oeru layout A, "one job, both sides".
    film(box)   a pinned stage: the globe pulls back into a website window, one phone, a second phone, the job that is on both,
-               two desktop windows, then the camera pulls back over all 201 screens. Scroll position is the only clock.
+               two desktop windows, then the camera pulls back over all screens. Scroll position is the only clock.
    still(box)  the same story as still pictures, for prefers-reduced-motion
    shelves(box) every screen as normal page content, laid out like the last frame: people left, Workers right */
 (function(){

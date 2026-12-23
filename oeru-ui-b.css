@@ -12,6 +12,7 @@
 .oub .ou-shot.is-card{background:#30302e}
 .oub .ou-shot.is-in{z-index:1}
 .oub .ou-shot img{height:100%;object-fit:cover;object-position:top;opacity:0;transition:opacity .5s,transform .7s var(--ou-ease)}
+.oub .ou-shot.is-phone img{height:97.46%}
 .oub .ou-shot.is-ok img{opacity:1}
 .oub:not(.is-flat) .ou-shot{will-change:transform}
 .oub .ou-shot:focus-visible{outline-offset:3px;z-index:3}
