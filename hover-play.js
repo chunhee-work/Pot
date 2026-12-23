@@ -11,8 +11,10 @@
    again, twice, when the mouse arrives.)
    A finger never triggers it, nor does a visitor who asked for less motion, and
    neither fetches anything. A clip that cannot play leaves the still in place.
-   The card also gives off a soft light in the film's own colours: the still,
-   blurred, behind the card, with a little white so that dark ones show too. */
+   The card under the mouse is lit and the rest of the page goes dark: a bright edge
+   round the film, a wide light in the film's own colours behind the card (the
+   still, blurred, with a little white so that dark ones show too), and a shadow
+   from the card out over everything else. */
 (function () {
   if (window.__hp) return; window.__hp = 1; // the page runtime runs this file twice: one copy is enough
   var less = matchMedia('(prefers-reduced-motion: reduce)');
@@ -28,10 +30,18 @@
     '[data-lb-yt]>span::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1.5px solid transparent;border-top-color:#f5f5f2;opacity:0;transition:opacity .2s}' +
     '.hp-wait>span::after{opacity:1;transition-delay:.15s;animation:hp-turn .8s linear infinite}' +
     '@keyframes hp-turn{to{transform:rotate(1turn)}}' +
+    /* the light: an edge round the film, its colours behind the card */
+    '[data-lb-yt]{transition:box-shadow .4s cubic-bezier(.32,.72,0,1)}' +
+    '.hp-lit>[data-lb-yt]{box-shadow:0 0 0 1.5px rgba(245,245,242,.7),0 0 44px 2px rgba(245,245,242,.3)}' +
     ':has(>[data-lb-yt]){position:relative;isolation:isolate}' +
-    ':has(>[data-lb-yt])::before{content:"";position:absolute;z-index:-1;inset:7px 7px auto;aspect-ratio:16/9;border-radius:16px;pointer-events:none;' +
-    'background:linear-gradient(rgba(245,245,242,.15) 0 0),var(--hp-still) center/cover;filter:blur(28px) saturate(1.7) brightness(1.6);opacity:0;transition:opacity .4s cubic-bezier(.32,.72,0,1)}' +
-    '.hp-lit::before{opacity:.8;transition-duration:.6s}';
+    ':has(>[data-lb-yt])::before,:has(>[data-lb-yt])::after{content:"";position:absolute;pointer-events:none;opacity:0;transition:opacity .4s cubic-bezier(.32,.72,0,1)}' +
+    ':has(>[data-lb-yt])::before{z-index:-1;inset:-18px -18px auto;aspect-ratio:16/8.1;border-radius:44px;' +
+    'background:linear-gradient(rgba(245,245,242,.2) 0 0),var(--hp-still) center/cover;filter:blur(32px) saturate(1.8) brightness(1.9)}' + // a wider blur holds up the film's first picture
+    /* the dark: over the whole page but the card */
+    ':has(>[data-lb-yt])::after{z-index:-2;inset:0;border-radius:inherit;box-shadow:0 0 0 100vmax rgba(4,4,5,.8)}' +
+    '.hp-lit::before,.hp-lit::after{opacity:1}' +
+    '.hp-top{z-index:81!important}.hp-was{z-index:80!important}' + // above the page, below the menu, which dims by itself
+    'nav[data-metal]{transition:filter .4s cubic-bezier(.32,.72,0,1)}:root:has(.hp-lit) nav[data-metal]{filter:brightness(.4)}';
   document.head.appendChild(css);
 
   /* one film in the card, over the still: from memory if it was fetched ahead, else straight off the line */
@@ -117,12 +127,25 @@
     [card._hpA, card._hp].forEach(function (v) { if (v) v.pause(); });
   }
 
+  /* light a card, or let it go. Its dark has to lie over the rest of the page, so the card and
+     whatever holds it come to the front, and stay there until the dark has faded */
+  function light(box, on) {
+    box.classList.toggle('hp-lit', on);
+    for (var el = box; el && el !== document.body; el = el.parentElement) if (el === box || getComputedStyle(el).zIndex !== 'auto') front(el, on);
+  }
+  function front(el, on) {
+    clearTimeout(el._hpWas);
+    el.classList.toggle('hp-top', on);
+    el.classList.toggle('hp-was', !on);
+    if (!on) el._hpWas = setTimeout(function () { el.classList.remove('hp-was'); }, 450);
+  }
+
   document.addEventListener('pointerover', function (e) {
     if (e.pointerType !== 'mouse') return;
     var card = e.target.closest && e.target.closest('[data-lb-yt]');
     if (!card || card === cur || card.contains(e.relatedTarget)) return;
     card.parentNode.style.setProperty('--hp-still', 'url("' + new URL(card.getAttribute('data-lb'), document.baseURI) + '")');
-    card.parentNode.classList.add('hp-lit');
+    light(card.parentNode, true);
     if (less.matches || !card.hasAttribute('data-lb-clip')) return;
     stop();
     cur = card;
@@ -139,7 +162,7 @@
     if (e.pointerType !== 'mouse') return;
     var card = e.target.closest && e.target.closest('[data-lb-yt]');
     if (!card || card.contains(e.relatedTarget)) return;
-    card.parentNode.classList.remove('hp-lit');
+    light(card.parentNode, false);
     stop(); go();
   });
   document.addEventListener('click', function () { stop(); go(); }, true); // the big player takes over

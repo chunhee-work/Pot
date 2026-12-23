@@ -308,6 +308,7 @@ const filmPage = async (path, opts = {}) => {
     net.now.delete(file);
     return r.continue().catch(() => {});
   });
+  if (opts.still) await ctx.route('**/assets/gameui/three-*.js', (r) => r.abort()); // no 3D: without a graphics card it holds the pictures up for seconds
   const p = await ctx.newPage();
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(800);
   return { ctx, p, net };
@@ -498,6 +499,53 @@ for (const [name, opts, glows] of [['Every film card glows under the mouse, one 
     if (!opts.touch) { await p.mouse.move(4, 400); await p.waitForTimeout(900); const r = await lit(p); if (r.length) bad.push(`after leaving: ${r.join()} lit`); }
     log(!bad.length, name, bad.join('; ') || 'as expected');
   } catch (e) { log(false, name, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+/* a spotlight: the card stays lit, the rest of what is on screen goes dark, and all of it comes back; the menu stays in front */
+for (const [path, which] of [['/land-of-hope', [0, 3, 6]], ['/the-chill-gallery', [0]]]) {
+  const { ctx, p } = await filmPage(path, { blocked: true, still: true }), name = `The page goes dark round the film being pointed at on ${path}`;
+  try {
+    const ids = await filmCards(p), bad = [], seen = [];
+    const light = async (box) => p.evaluate(async ([png, b]) => { // mean light of the card's words, and of everything further than 150 px from the card
+      const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode();
+      const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); const d = c.getImageData(0, 0, i.width, i.height).data;
+      let words = 0, w = 0, rest = 0, n = 0;
+      for (let y = 0; y < i.height; y += 2) for (let x = 0; x < i.width; x += 2) {
+        const k = 4 * (y * i.width + x), l = (d[k] + d[k + 1] + d[k + 2]) / 3;
+        if (x > b.x + 20 && x < b.x + b.width - 20 && y > b.y + b.width * .6 && y < b.y + b.height - 10) { words += l; w++; }
+        else if (y > 4 && (x < b.x - 150 || x > b.x + b.width + 150 || y < b.y - 150 || y > b.y + b.height + 150)) { rest += Math.max(0, l - 12); n++; }
+      }
+      return [words / w, rest / n];
+    }, [(await p.screenshot()).toString('base64'), box]);
+    for (const id of which.map((k) => ids[k])) {
+      const card = p.locator(`[data-lb-yt="${id}"]`), box = () => card.evaluate((c) => { const { x, y, width, height } = c.parentNode.getBoundingClientRect(); return { x, y, width, height }; });
+      await p.mouse.move(4, 400); await card.evaluate((c) => c.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(2000); // the page's own fade-in comes first
+      const off = await light(await box()); await pointAt(p, id); await p.waitForTimeout(900);
+      const on = await light(await box()); await p.mouse.move(4, 400); await p.waitForTimeout(1300); const back = await light(await box()), left = await p.evaluate(() => document.querySelectorAll('.hp-lit, .hp-top, .hp-was').length);
+      seen.push(`${off[1].toFixed(1)} to ${on[1].toFixed(1)}`);
+      if (on[1] > off[1] * .3 || on[0] < off[0] * .95 || back[1] < off[1] * .7 || left) bad.push(`${id}: words ${off[0].toFixed(1)} to ${on[0].toFixed(1)}, rest ${off[1].toFixed(1)} to ${on[1].toFixed(1)}, afterwards ${back[1].toFixed(1)}, ${left} left in front`);
+    }
+    log(!bad.length, name, bad.join('; ') || `light elsewhere ${seen.join(', ')}`);
+    if (path === '/land-of-hope') { // a lit card slides under the menu, never over it
+      const card = p.locator(`[data-lb-yt="${ids[2]}"]`);
+      await card.evaluate((c) => scrollTo({ top: scrollY + c.getBoundingClientRect().top + 120, behavior: 'instant' })); await p.waitForTimeout(300);
+      await card.evaluate(() => scrollBy({ top: -110, behavior: 'instant' })); await p.waitForTimeout(900);
+      const q = await card.boundingBox(); await p.mouse.move(q.x + 60, q.y + 200, { steps: 4 }); await p.waitForTimeout(500);
+      const r = await p.evaluate(() => { const n = document.querySelector('nav[data-metal]').getBoundingClientRect(), x = n.left + 40, y = n.top + n.height / 2, c = document.querySelector('.hp-lit').getBoundingClientRect(); return { over: x > c.left && x < c.right && y > c.top && y < c.bottom, menu: !!document.elementFromPoint(x, y).closest('nav[data-metal]') }; });
+      log(r.over && r.menu, 'The menu stays in front of a lit card', JSON.stringify(r));
+    }
+  } catch (e) { log(false, name, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+{ // the page's 3D title takes a moment to set up: not while the visitor is already down at the films
+  const { ctx, p } = await filmPage('/land-of-hope', { blocked: true });
+  try {
+    const ids = await filmCards(p), up = () => p.evaluate(() => !!document.querySelector('landofhope-3d canvas'));
+    await pointAt(p, ids[6]); await p.waitForTimeout(3500); const away = await up();
+    await p.evaluate(() => { document.querySelector('landofhope-3d').scrollIntoView({ block: 'center', behavior: 'instant' }); });
+    const there = await p.waitForFunction(() => !!document.querySelector('landofhope-3d canvas'), null, { timeout: 8000 }).then(() => true, () => false);
+    log(!away && there, 'The 3D title is set up where it is seen, not while a film is starting', `down at the films: ${away ? 'set up' : 'not yet'}, back at the title: ${there ? 'set up' : 'missing'}`);
+  } catch (e) { log(false, 'The 3D title is set up where it is seen, not while a film is starting', e.message.split('\n')[0]); }
   await ctx.close();
 }
 for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who asked for less motion', { reduced: true }], ['A film that cannot be fetched', { blocked: true }]]) {
