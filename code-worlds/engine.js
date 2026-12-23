@@ -62,7 +62,8 @@
   /* uEye xyz, time · uRes w,h,aspect,small · uWave origin, radius · uFlip wave on, resting state, which side of the hand-over (-1,0,1), hand-over 0..1
      uPtr screen xy, speed, dt · uClip mirror height, pass (0 picture, 1 mirror, 2 shadow), pixel ratio, build 0..1 · uAt where in the visit (-1..1), coming apart 0..1, exposure, _ */
   var COMMON = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;\n' + FRAME +
-    'uniform sampler2D uTrail,uGate,uMirror;\n#define T uEye.w\n#define PI 3.14159265\n' +
+    /* a graphics card gives "not a number" for a power of something just below zero, which happens at the smoothed edge of a shape: one such dot turns into a black hole with a glow */
+    'uniform sampler2D uTrail,uGate,uMirror;\n#define T uEye.w\n#define PI 3.14159265\n#define pow(a,b) pow(max(a,0.),b)\n' +
     'float sat(float x){return clamp(x,0.,1.);}float sq(float x){return x*x;}' +
     'float h1(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}' +
     'float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}' +
@@ -132,7 +133,7 @@
         'vec2 k=vec2(uAsp,1.),p=(vUv-uSeg.xy)*k,q=(uSeg.zw-uSeg.xy)*k;float h=clamp(dot(p,q)/max(dot(q,q),1e-6),0.,1.),d=length(p-q*h),s=exp(-d*d/(uRad*uRad))*uAmt,w=exp(-d*d/(uRad*uRad*2.6))*uAmt;float r=max(0.,t.r*uKeep-uSub);r=min(1.,r+s*(1.-r*.4));float a=max(0.,t.a*uKeep2-uSub*.4);a=min(1.,a+w*(1.-a)*.8);oC=vec4(r,mix(t.gb*.94,clamp(uVel,-1.,1.),sat(s)*.8),a);}', true);
       /* the edge between two worlds: a signed number, negative the old one, positive the new one */
       Q.gate = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform float uMix,uAsp;void main(){vec2 k=vec2(uAsp,1.),d=(vUv-.5)*k;float n=ns(vUv*k*3.+T*.12)*.55+ns(vUv*k*9.-T*.1)*.3+ns(vUv*k*27.)*.15;float key=length(d)/(1.+uAsp*.62)*.75+n*.42;oC=vec4(uMix*1.42-.15-key,0.,0.,1.);}', true);
-      Q.down = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uT;uniform vec2 uPx;uniform float uCut;void main(){vec3 c=texture(uT,vUv).rgb*4.;c+=texture(uT,vUv+uPx).rgb+texture(uT,vUv-uPx).rgb+texture(uT,vUv+vec2(uPx.x,-uPx.y)).rgb+texture(uT,vUv-vec2(uPx.x,-uPx.y)).rgb;c/=8.;c=min(c,vec3(24.));if(uCut>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(uCut*.6,uCut*1.8,l);}oC=vec4(c,1.);}', true);
+      Q.down = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uT;uniform vec2 uPx;uniform float uCut;void main(){vec3 c=texture(uT,vUv).rgb*4.;c+=texture(uT,vUv+uPx).rgb+texture(uT,vUv-uPx).rgb+texture(uT,vUv+vec2(uPx.x,-uPx.y)).rgb+texture(uT,vUv-vec2(uPx.x,-uPx.y)).rgb;c/=8.;c=clamp(c,0.,24.);if(uCut>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(uCut*.6,uCut*1.8,l);}oC=vec4(c,1.);}', true);
       Q.up = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uT;uniform vec2 uPx;uniform float uK;void main(){vec3 c=(texture(uT,vUv+vec2(uPx.x*2.,0)).rgb+texture(uT,vUv-vec2(uPx.x*2.,0)).rgb+texture(uT,vUv+vec2(0,uPx.y*2.)).rgb+texture(uT,vUv-vec2(0,uPx.y*2.)).rgb)+2.*(texture(uT,vUv+uPx).rgb+texture(uT,vUv-uPx).rgb+texture(uT,vUv+vec2(uPx.x,-uPx.y)).rgb+texture(uT,vUv-vec2(uPx.x,-uPx.y)).rgb);oC=vec4(c/12.*uK,1.);}', true);
       /* soft contact shadow from the depth of the picture */
       Q.ao = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uD;uniform vec2 uNF,uTan;uniform float uR;float z(vec2 u){float d=textureLod(uD,u,0.).r*2.-1.;return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-d*(uNF.y-uNF.x));}vec3 P(vec2 u){float d=z(u);return vec3((u*2.-1.)*uTan*d,d);}' +
@@ -146,7 +147,7 @@
         'void main(){vec2 uv=vUv,k=vec2(uRes.z,1.);vec4 t=texture(uTrail,uv);uv-=t.gb*.022*smoothstep(0.,.5,t.r);' +
         'vec2 wd=(uv-uW.xy)*k;float wl=length(wd);if(uW.w>.5)uv-=wd/max(wl,1e-3)/k*exp(-sq((wl-uW.z)*11.))*.03*smoothstep(0.,.1,uW.z);' +
         'float g=0.,m=0.,e=0.;if(uFlip.z>.5){g=texture(uGate,uv).r;vec2 dd=(uv-.5)*k;e=exp(-sq(g*16.));uv+=dd/max(length(dd),1e-3)/k*e*.045;g=texture(uGate,uv).r;m=smoothstep(-.006,.006,g);}' +
-        'vec2 cd=vUv-.5;float ca=dot(cd,cd)*.0036;vec3 c=vec3(texture(uS,uv+cd*ca).r,texture(uS,uv).g,texture(uS,uv-cd*ca).b);' +
+        'vec2 cd=vUv-.5;float ca=dot(cd,cd)*.0036;vec3 c=vec3(texture(uS,uv+cd*ca).r,texture(uS,uv).g,texture(uS,uv-cd*ca).b);c=clamp(c,0.,60.);' +
         'vec4 L=mix(uLkA,uLkB,m);if(uHas>.5){float o=texture(uO,uv).r;o=mix(1.,o,L.w);float l=max(c.r,max(c.g,c.b));c*=mix(o,1.,smoothstep(.7,2.4,l));}' +
         'c+=texture(uB,uv).rgb*L.y;' +
         'vec3 ac=mix(uAccA,uAccB,m);if(uFlip.z>.5){c+=ac*(exp(-sq(g*52.))*2.2+e*.28)*(.35+dot(c,vec3(.33)));c+=(ac*.5+.5)*exp(-sq(g*170.))*3.;}' +
