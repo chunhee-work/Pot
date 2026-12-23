@@ -768,7 +768,7 @@ for (const w of WIDTHS) {
 }
 for (const w of WIDTHS) { // everyone is shown in front of their own place, phones get the small picture, and it leaves with them
   const got = new Set(); const { ctx, p, errs } = await castPage(w, { init: (c) => c.on('request', (r) => /\/env-/.test(r.url()) && got.add(r.url().split('/').pop())) });
-  const up = () => p.waitForFunction(() => { const i = document.querySelectorAll('.cc-env img.on'); return i.length === 1 && i[0].complete && i[0].naturalWidth > 0 && i[0]; }, null, { timeout: 12000 }).then((h) => h.evaluate((e) => e.getAttribute('src').split('/').pop()));
+  const up = () => p.waitForFunction(() => { const i = document.querySelectorAll('.cc-env img.on'); return i.length === 1 && i[0].complete && i[0].naturalWidth > 0 && +getComputedStyle(i[0]).opacity > .9 && i[0]; }, null, { timeout: 12000 }).then((h) => h.evaluate((e) => e.getAttribute('src').split('/').pop()));
   try {
     await castReady(p); await p.waitForTimeout(1500); const before = got.size, seen = [];
     await p.$eval('.cc-hit:nth-child(1)', (e) => e.click());
@@ -786,7 +786,7 @@ for (const w of WIDTHS) { // everyone is shown in front of their own place, phon
   let n = 0; const { ctx, p, errs } = await castPage(1280, { init: (c) => c.route(/env-fot-/, (r) => (n++ ? r.continue() : r.abort())) });
   try {
     await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForTimeout(1500); const a = await castState(p), dark = await p.$$eval('.cc-env img.on', (e) => e.length);
-    await p.keyboard.press('Escape'); await p.waitForTimeout(900); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); const ok = await p.waitForSelector('.cc-env img.on[src*="env-fot-"]', { timeout: 8000 }).then(() => true, () => false);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(900); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); const ok = await p.waitForFunction(() => { const i = document.querySelector('.cc-env img.on[src*="env-fot-"]'); return i && +getComputedStyle(i).opacity > .9; }, null, { timeout: 8000 }).then(() => true, () => false);
     log(a.open && a.on && !dark && ok && !errs.length, 'An introduction still works when the picture of the place failed', `${a.name}, voice ${a.on}, picture the second time ${ok}${errs.length ? ', ' + errs[0] : ''}`);
   } catch (e) { log(false, 'An introduction still works when the picture of the place failed', e.message.split('\n')[0]); }
   await ctx.close();

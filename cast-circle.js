@@ -185,7 +185,7 @@
   function place(i) {
     var up = C === L.p ? 1 : 0, o = CAST[i], id = o.s + up, e = places[id];
     if (!e) {
-      e = places[id] = el('img'); e.alt = ''; e.decoding = 'async'; if (!up && o.p[2]) e.style.objectPosition = o.p[2] + ' 70%';
+      e = places[id] = el('img'); e.k = id; e.alt = ''; e.decoding = 'async'; if (!up && o.p[2]) e.style.objectPosition = o.p[2] + ' 70%';
       e.ok = new Promise(function (ok, no) { e.onload = ok; e.onerror = function () { delete places[id]; e.remove(); no(); }; });
       e.src = 'assets/cast/env-' + o.s + '-' + o.p[up] + '.webp';
       e.ok = e.ok.then(function () { return e.decode ? e.decode().catch(function () {}) : 0; }); e.ok.catch(function () {});
@@ -198,7 +198,7 @@
   }
   function show(e) {
     [].forEach.call(env.children, function (q) { if (q !== e) q.classList.remove('on'); });
-    if (!e) return; env.appendChild(e); while (env.children.length > 2) env.firstChild.remove(); void e.offsetWidth; e.classList.add('on');
+    if (!e) return; env.appendChild(e); while (env.children.length > 2) { var q = env.firstChild; q.remove(); if (places[q.k] === q) delete places[q.k]; } void e.offsetWidth; e.classList.add('on');
   }
   /* the control may still be hidden for a few frames; stop trying once the visitor is somewhere else */
   function focusOn(e, n) {
