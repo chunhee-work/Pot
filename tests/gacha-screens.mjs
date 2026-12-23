@@ -11,6 +11,10 @@ const log = (ok, name, detail) => { rows.push(ok); console.log((ok ? 'PASS ' : '
 async function open(w, h, look = '', more = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 500, hasTouch: w < 500, ...more });
   const p = await ctx.newPage(); p.bad = [];
+  /* A busy machine draws only a few pictures a second. So a wait that lets something finish also waits for two more pictures,
+     and in A, whose own clock counts a tenth of a second per picture at most, a clip counts as 4 s instead of up to 18 s. */
+  const wait = p.waitForTimeout.bind(p); p.waitForTimeout = async (ms) => { await wait(ms); if (ms >= 200) await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); };
+  if (look === 'a') await ctx.addInitScript(() => Object.defineProperty(HTMLMediaElement.prototype, 'duration', { get: () => 4 }));
   p.on('response', (r) => { if (r.status() >= 400 && /gameui\/gs|gacha-screens/.test(r.url())) p.bad.push(r.status() + ' ' + r.url().split('/').pop()); });
   p.on('pageerror', (e) => p.bad.push(e.message));
   await p.goto(base + '/the-chill-gallery' + (look ? '?gs=' + look : ''), { waitUntil: 'load' });
@@ -25,12 +29,12 @@ for (const [w, h] of [[1440, 900], [1280, 720], [390, 844]]) jobs.push(async () 
   const { ctx, p } = await open(w, h, 'a');
   try {
     await p.waitForSelector('gacha-screens .gs-view'); await p.waitForTimeout(600); await top(p); await p.waitForTimeout(500);
-    const first = await at(p); await p.waitForFunction((f) => document.querySelector('.gs-count').textContent !== f, first, { timeout: 25000 });
+    const first = await at(p); await p.waitForFunction((f) => document.querySelector('.gs-count').textContent !== f, first, { timeout: 120000 });
     log(true, `It moves to the next screen by itself @${w}`);
     const seen = [];
     for (let i = 0; i < 38; i++) {
       await p.click('[aria-label="Next screen"]');
-      await p.waitForFunction(() => [...document.querySelectorAll('.gs-m:not(.gs-old)')].every((m) => getComputedStyle(m).opacity > .9 && (m.tagName === 'VIDEO' || (m.complete && m.naturalWidth))), null, { timeout: 4000 }).catch(() => {});
+      await p.waitForFunction(() => [...document.querySelectorAll('.gs-m:not(.gs-old)')].every((m) => getComputedStyle(m).opacity > .9 && (m.tagName === 'VIDEO' || (m.complete && m.naturalWidth))), null, { timeout: 20000 }).catch(() => {});
       await p.waitForTimeout(120);
       seen.push(await p.evaluate(() => {
         const wrap = document.querySelector('.gs-stage').getBoundingClientRect(), shown = [...document.querySelectorAll('.gs-f')].filter((f) => f.getClientRects().length && !(f.closest('.gs-win') && document.querySelector('.gs-only-p')));
@@ -58,9 +62,9 @@ for (const [w, h] of [[1440, 900], [1280, 720], [390, 844]]) jobs.push(async () 
 jobs.push(async () => {
   const { ctx, p } = await open(1440, 900, 'a');
   await p.waitForSelector('gacha-screens .gs-view'); await p.waitForTimeout(500); await top(p);
-  await p.evaluate(() => [...document.querySelectorAll('.gs-i')].find((b) => b.textContent === 'The Gallery Guide').click()); await p.waitForTimeout(900);
+  await p.evaluate(() => [...document.querySelectorAll('.gs-i')].find((b) => b.textContent === 'The Gallery Guide').click()); await p.waitForTimeout(900); await p.waitForFunction(() => !document.querySelector('.gs-win .gs-old'), null, { timeout: 20000 });
   const box = await p.locator('.gs-win .gs-sc').boundingBox(); await p.mouse.move(box.x + 200, box.y + 200); const y0 = await p.evaluate(() => scrollY);
-  await p.mouse.wheel(0, 400); await p.waitForTimeout(500);
+  await p.mouse.wheel(0, 400); await p.waitForFunction(() => document.querySelector('.gs-win .gs-sc').scrollTop > 200, null, { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500);
   const r = await p.evaluate(() => [document.querySelector('.gs-win .gs-sc').scrollTop, scrollY]);
   log(r[0] > 200 && Math.abs(r[1] - y0) < 3, 'A long page scrolls inside its window', `${Math.round(r[0])}px inside, page moved ${Math.round(r[1] - y0)}px`);
   await p.focus('.gs-win .gs-sc'); log(await p.evaluate(() => document.activeElement.matches('.gs-win .gs-sc')), 'The window can be scrolled from the keyboard'); await p.evaluate(() => { const s = document.activeElement; s.scrollTop = s.scrollHeight; });
@@ -84,7 +88,9 @@ for (const w of [1440, 390]) jobs.push(async () => {
   await p.waitForSelector('.gs-card'); await p.waitForTimeout(500); await top(p, '.gs-chips'); await p.locator('.gs-chip').nth(3).click(); await p.waitForTimeout(500);
   const n = await p.evaluate(() => [...document.querySelectorAll('.gs-grid li')].filter((l) => !l.hidden).length);
   const bg = () => p.evaluate(() => getComputedStyle(document.querySelector('gacha-screens')).backgroundColor), b0 = await bg();
-  await p.locator('.gs-card:visible').first().hover(); log(b0 === await bg(), `Collection: the page keeps its colour under the mouse @${w}`); const y0 = await p.evaluate(() => scrollY); await p.locator('.gs-card:visible').first().click(); await p.waitForTimeout(700);
+  await p.locator('.gs-card:visible').first().hover(); log(b0 === await bg(), `Collection: the page keeps its colour under the mouse @${w}`);
+  await p.evaluate(() => addEventListener('click', () => { window.y0 = scrollY; }, { capture: true, once: true }));  /* read at the click itself: .click() may first scroll the card into view */
+  await p.locator('.gs-card:visible').first().click(); await p.waitForTimeout(700); const y0 = await p.evaluate(() => window.y0);
   const o = await p.evaluate(() => { const d = document.querySelector('.gs-dlg'), r = d.getBoundingClientRect(); return { open: d.open, t: d.querySelector('.gs-cap').textContent, fits: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && (r.bottom <= innerHeight + 1) }; });
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   const c = await p.evaluate(() => !document.querySelector('.gs-dlg').open && document.activeElement.classList.contains('gs-card') && !document.body.style.overflow), y1 = await p.evaluate(() => scrollY);
