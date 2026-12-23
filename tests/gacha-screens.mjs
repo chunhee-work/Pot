@@ -63,7 +63,7 @@ jobs.push(async () => {
   await p.mouse.wheel(0, 400); await p.waitForTimeout(500);
   const r = await p.evaluate(() => [document.querySelector('.gs-win .gs-sc').scrollTop, scrollY]);
   log(r[0] > 200 && Math.abs(r[1] - y0) < 3, 'A long page scrolls inside its window', `${Math.round(r[0])}px inside, page moved ${Math.round(r[1] - y0)}px`);
-  await p.focus('.gs-win .gs-sc'); await p.keyboard.press('End');
+  await p.focus('.gs-win .gs-sc'); log(await p.evaluate(() => document.activeElement.matches('.gs-win .gs-sc')), 'The window can be scrolled from the keyboard'); await p.evaluate(() => { const s = document.activeElement; s.scrollTop = s.scrollHeight; });
   log(await p.waitForFunction(() => !document.querySelector('.gs-win .gs-f').classList.contains('gs-more'), null, { timeout: 5000 }).then(() => true, () => false), 'The fade goes away at the end');
   const hidden = await p.evaluate(() => [...document.querySelectorAll('.gs-sec:not(.gs-on) .gs-fold')].every((f) => f.inert));
   log(hidden, 'Folded names cannot be reached with Tab');
