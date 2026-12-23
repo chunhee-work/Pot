@@ -37,7 +37,9 @@ window.OERU_UI&&OERU_UI.ready&&OERU_UI.ready(function(box){
   var can=!still&&!(navigator.connection&&(navigator.connection.saveData||/2g/.test(navigator.connection.effectiveType)));
   var top=box.querySelector('.ouc-top'),pin=box.querySelector('.ouc-pin'),HERO=box.querySelectorAll('.ouc-hero'),SC=[].map.call(box.querySelectorAll('.ouc-sc'),function(e,n){
     var L=LAYERS[n],s={n:n,k:L.k,L:L,i:0,dev:e.querySelector('.ouc-dev'),scr:e.querySelector('.ouc-scr'),dim:e.querySelector('.ouc-dim'),say:e.querySelector('.ouc-say')},t=e.querySelector('.ouc-try');
-    [s.dev,t].forEach(function(b){b.addEventListener('click',function(){play(s.k,L.at,t)})});return s});
+    t.addEventListener('click',function(){play(s.k,L.at,t)});
+    /* a press on the opening is a drop in the water; from there on, a press opens the running copy. Closing it leads back to where the page was */
+    s.dev.addEventListener('click',function(){if(!n&&!flat&&p<.4)return;var h=flat?-1:Math.abs(p)<.3?0:Math.abs(p-7.08)<.3?1:-1;play(s.k,L.at,h<0?t:HERO[h].querySelector('a'))});return s});
   var W,H,tall,flat,G,p=-1,want0=0,raf=0,front=-1,rest=0,on=false,booted=!can;
   function clamp(v,a,b){return Math.max(a,Math.min(b,v))}function mix(a,b,t){return a+(b-a)*t}function ease(a,b){var t=clamp((p-a)/(b-a),0,1);return t*t*(3-2*t)}
   function ids(s){return s.L.net?tall?s.L.tall:s.L.pics:P[s.k].go.map(function(v){return P[s.k].phone+v})}
@@ -75,7 +77,7 @@ window.OERU_UI&&OERU_UI.ready&&OERU_UI.ready(function(box){
   function paint(){
     var g=G,a=ease(.06,.94),b=ease(4.4,5.2),z=tall?0:ease(1.6,2.05)*(1-b),r=ease(6.2,6.95),d=ease(7.25,8.05),c=ease(9.12,9.85),s=SC[0],v;
     /* act one. oeru.com: its running opening is the whole window; it steps back beside its words, comes wide for its story, and moves on up with the app one screen below it. One device at a time: a phone never stands on a website */
-    OPEN.out=clamp((p-.03)/.66,0,1);
+    OPEN.out=clamp((p-.03)/.66,0,1);SC[0].dev.style.cursor=p<.4?'default':'';
     if(tall)put(s,g.px,mix(g.yh,g.py,a)-b*H,mix(g.kh,1,a));
     else put(s,mix(W/2,mix(g.x1,W/2,z),a),mix(g.yh,mix(g.y1,g.y2,z),a)-b*H,mix(g.kh,mix(g.ks,1,z),a));
     frame(s,a);s.dev.style.visibility=b<1?'':'hidden';
@@ -98,7 +100,7 @@ window.OERU_UI&&OERU_UI.ready&&OERU_UI.ready(function(box){
   function tick(){raf=0;if(flat)return;var d=want0-p;p=p<0||Math.abs(d)<.0006||Math.abs(d)>1.6?want0:p+d*.2;paint();if(p!==want0)raf=requestAnimationFrame(tick);else{clearTimeout(rest);rest=setTimeout(wake,140)}}
   addEventListener('scroll',move,{passive:true});new ResizeObserver(layout).observe(pin);
   /* the opening is water: the mouse, or a finger, presses it where it passes, harder the faster it goes */
-  function wet(e){var i=OPEN.out<.4&&SC[0].f&&SC[0].f.querySelector('iframe'),q=OPEN.ptr,down=e.type==='pointerdown';if(!i)return;
+  function wet(e){var i=OPEN.out<.4&&SC[0].on&&SC[0].f.querySelector('iframe'),q=OPEN.ptr,down=e.type==='pointerdown';if(!i){q.on=0;return}
     var r=i.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=1-(e.clientY-r.top)/r.height;if(!q.on||down&&e.pointerType!=='mouse'){q.on=1;q.x=q.px=x;q.y=q.py=y}
     q.f=Math.min(.6,q.f+Math.hypot((x-q.x)*r.width,(y-q.y)*r.height)*.01);if(down)q.f=Math.min(1.6,q.f+1.1);q.x=x;q.y=y}
   top.addEventListener('pointermove',wet,{passive:true});top.addEventListener('pointerdown',wet,{passive:true});top.addEventListener('pointerleave',function(){OPEN.ptr.on=0});
@@ -121,7 +123,7 @@ window.OERU_UI&&OERU_UI.ready&&OERU_UI.ready(function(box){
   function first(){booted=true;if(window.OERU_OPEN&&!flat&&!SC[0].f&&p<1.4&&!document.hidden)run(SC[0]);else wake()}
   function off(s,soft){var f=s.f;if(!f)return;s.f=s.w=null;if(s.on&&s.L.net)show(s,still0(s));s.on=false;if(!soft)return f.remove();f.classList.remove('is-on');setTimeout(function(){f.remove()},420)}
   function run(s){var L=s.L,go=P[s.k].go,phone=s.dev.classList.contains('is-phone'),f=el('div','ouc-live',phone&&L.net?CLOCK:''),i=el('iframe');
-    i.name=phone?L.net?'oeru-ios-web':'oeru-ios':'oeru-stage';i.tabIndex=-1;i.inert=true;i.title=L.say[0];if(!s.n&&window.OERU_OPEN)i.oeruOpen=function(A){var draw=OERU_OPEN(OPEN)(A),n=0;return function(t,g,y){draw(t,g,y);if(++n===2)setTimeout(up)}};i.src=P[s.k].url+(L.net?L.at:go[s.i]);
+    i.name=phone?L.net?'oeru-ios-web':'oeru-ios':'oeru-stage';i.tabIndex=-1;i.inert=true;i.title=L.say[0];if(!s.n&&window.OERU_OPEN)i.oeruOpen=function(A){var draw=OERU_OPEN(OPEN)(A),n=0;/* while the graphics card is away, the picture under it shows */A.canvas.addEventListener('webglcontextlost',function(){f.classList.remove('is-on')});A.canvas.addEventListener('webglcontextrestored',function(){if(s.on&&s.f===f)f.classList.add('is-on')});return function(t,g,y){draw(t,g,y);if(++n===2)setTimeout(up)}};i.src=P[s.k].url+(L.net?L.at:go[s.i]);
     f.appendChild(i);s.f=f;s.y=-1;fitCopy(s);s.scr.after(f);
     function ready(){if(s.w)return;s.w=i.contentWindow;fitCopy(s);bare(i.contentDocument);s.w.document.documentElement.style.setProperty('--ouc-ui',(s.ui||0).toFixed(3));drive(s)}
     function up(){if(s.f!==f||s.on)return;if(L.net)ready();f.classList.add('is-on');s.on=true;setTimeout(wake,1200)}
@@ -145,7 +147,7 @@ window.OERU_UI&&OERU_UI.ready&&OERU_UI.ready(function(box){
   document.addEventListener('visibilitychange',wake);
   if(!still)setInterval(function(){var s=SC[front];if(!on||document.hidden||flat||!s||s.L.net||(dlg&&dlg.open))return;var n=(s.i+1)%P[s.k].go.length;if(s.on){s.i=n;try{s.w.oeruAt(P[s.k].go[n])}catch(_){}}else show(s,n)},2300);
   layout();
-  if(can){var sc=el('script');sc.src='/oeru-ui-open.js?v=9';sc.onload=sc.onerror=first;document.head.appendChild(sc)}
+  if(can){var sc=el('script');sc.src='/oeru-ui-open.js?v=9';sc.onload=first;sc.onerror=function(){/* no opening: the pictures stay */SC[0].dead=true;first()};document.head.appendChild(sc)}
 
   /* every screen */
   var two=box.querySelectorAll('.ouc-two'),parts=box.querySelector('.ouc-parts'),panel=box.querySelector('.ouc-scroll'),pane=box.querySelector('.ouc-pane');

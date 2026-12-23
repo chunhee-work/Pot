@@ -1,7 +1,7 @@
 /* /oeru: the product family on one stage, each device opens as the real thing; below, every screen by part */
 .ouc{overflow:clip}
 /* the stage stays while the page scrolls past it: oeru.com first, then For Workers over it */
-.ouc-top{height:1120vh;height:1120svh}
+.ouc-top{height:1120vh;height:1120svh;touch-action:pan-y pinch-zoom}/* a finger may stroke the water sideways */
 .ouc-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:radial-gradient(120% 90% at 68% 104%,#0e3354 0,#061a2c 42%,#01050a 78%,#000 100%)}
 .ouc-sc{display:contents}
 .ouc-dev{appearance:none;position:absolute;left:0;top:0;z-index:1;display:block;padding:0;border:0;background:none;color:#fff;font:inherit;cursor:pointer;will-change:transform;-webkit-tap-highlight-color:transparent}

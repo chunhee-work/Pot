@@ -239,11 +239,13 @@ vec4 one(vec3 P){vec3 ro=vE,rd=normalize(P-ro);float t=length(P-ro),t1=t+9.,near
     var V={uPrev:{value:null},uTexel:{value:{x:0,y:0}},uSeg:{value:{x:0,y:0,z:0,w:0}},uForce:{value:0},uRad:{value:.022},uAspect:{value:1}},sim=pass(SIM,V);
     var N={uSim:U.uSim,uRes:U.uRes,uTime:{value:12},uWater:{value:[.82,.915,.985]},uDeep:{value:[.52,.76,.95]},uNet:{value:1.15},uAmp:{value:.3},uGlint:{value:1},uK:{value:.25},uLine:{value:.5},uSun:{value:.74},uShow:{value:1}},floor=pass(FLOOR,N,1);
     floor.renderOrder=4;floor.visible=false;A.group.add(floor);shell.onBeforeRender=function(r){gl2=r};
+    /* settled water is let go, so an old wave never comes back */
+    function dry(){sheet.forEach(function(s){s.dispose()});sheet=[];U.uSim.value=null;wet=acc=0}
     function water(dt,k){var c=A.canvas,q=320/Math.max(c.width,c.height),w=Math.round(c.width*q),h=Math.round(c.height*q),f=ptr.f;U.uRes.value={x:c.width,y:c.height};
-      if(!gl2||k>.4){ptr.f=0;wet=0}else{if(f>0)wet=6;
-        if(wet>0){if(!sheet[0]||sheet[0].height!==h||sheet[0].width!==w){sheet.forEach(function(s){s.dispose()});sheet=[0,1].map(function(){return new T.nWS(w,h,{type:f16+1,format:1023,minFilter:1006,magFilter:1006,depthBuffer:false})});V.uTexel.value={x:1/w,y:1/h};V.uAspect.value=c.width/c.height}
+      if(!gl2||k>.4){ptr.f=0;if(sheet[0])dry()}else{if(f>0)wet=6;
+        if(wet>0){if(!sheet[0]||sheet[0].height!==h||sheet[0].width!==w){f=wet;dry();wet=f;sheet=[0,1].map(function(){return new T.nWS(w,h,{type:f16+1,format:1023,minFilter:1006,magFilter:1006,depthBuffer:false})});V.uTexel.value={x:1/w,y:1/h};V.uAspect.value=c.width/c.height}
           var old=gl2.getRenderTarget(),n;acc=Math.min(4,acc+dt*120);for(n=Math.floor(acc),acc-=n;n>0;n--){V.uPrev.value=sheet[flip].texture;V.uForce.value=ptr.f;V.uSeg.value={x:ptr.px,y:ptr.py,z:ptr.x,w:ptr.y};gl2.setRenderTarget(sheet[flip=1-flip]);gl2.render(sim,cam);ptr.f=0;ptr.px=ptr.x;ptr.py=ptr.y}
-          gl2.setRenderTarget(old);U.uSim.value=sheet[flip].texture;wet-=dt}}
+          gl2.setRenderTarget(old);U.uSim.value=sheet[flip].texture;if((wet-=dt)<=0)dry()}}
       U.WET.value=wet>0?1-io(seg(k,.04,.4)):0;floor.visible=wet>0;N.uShow.value=U.WET.value;N.uTime.value+=dt}
     var t0=null,slow=0,tired=0;
     return function(t,g){var k=state.out,tall=cam.aspect<.8,az=Math.atan2(cam.position.x,cam.position.z),el=Math.atan2(cam.position.y-cube.position.y,Math.hypot(cam.position.x,cam.position.z)),e;
