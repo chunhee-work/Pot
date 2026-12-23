@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="gacha-screens.css">
 <script>/* the 3D mark's first picture: early on its own page, never on the others */if(/^\/the-chill-gallery\/?$/.test(location.pathname))(window.__gstill=new Image()).src='assets/gameui/mark-still-c688ae8a3d.webp'</script>
 <script>/* home hero in 3D: ?h3=a|b|c, 0 = flat name */(function(d){var q=/[?&]h3=([abc0])/.exec(location.search),l=q?q[1]:'b';if(l!=='0'&&location.pathname==='/'){d.setAttribute('data-h3',l);d.classList.add('h3-wait')}})(document.documentElement)</script>
+<script>/* Land of Hope cast: ?cast=a|b|c, 0 = the twelve cards */(function(d){var q=/[?&]cast=([abc0])/.exec(location.search);d.setAttribute('data-castv',q?q[1]:'a')})(document.documentElement)</script>
 <script>(function(){var m=location.search.match(/[?&]apc=([1234])/);if(m)document.documentElement.setAttribute("data-apc",m[1])})()</script>
 <script>(function(){var m={'/land-of-hope':'loh','/the-chill-gallery':'tcg','/oeru':'oeru','/about':'about','/contact':'contact'},p=location.pathname.replace(/\/+$/,'')||'/',q=/[?&]v=([a-z]+)/.exec(location.search),v=q?q[1]:(m[p]||'home');if(location.hash==='#contact'&&!q){v='contact';try{history.replaceState(null,'','/contact')}catch(e){}}document.documentElement.setAttribute('data-view',v);if(v==='home'&&!location.hash)document.documentElement.classList.add('hx-on');var dv=/[?&]dn=([abc])/.exec(location.search);document.documentElement.setAttribute('data-dv',dv?dv[1]:'b');var hl=/[?&]hl=([abc])/.exec(location.search);document.documentElement.setAttribute('data-hl',hl?hl[1]:'b');var oc=/[?&]oc=([123])/.exec(location.search);document.documentElement.setAttribute('data-oc',oc?oc[1]:'2');var sv=/[?&]sv=([123])/.exec(location.search);document.documentElement.setAttribute('data-sv',sv?sv[1]:'3');var tl=/[?&]tl=([123])/.exec(location.search);document.documentElement.setAttribute('data-tl',tl?tl[1]:'3');function go(live){if(q||!location.hash)return;var id=location.hash.slice(1),al={gameui:'gacha',toolbox:'about'}[id],R={hero:'/',glance:'/',wheel:'/',skills:'/',gateway:'/land-of-hope',series:'/land-of-hope',farm:'/land-of-hope',process:'/process',gacha:'/the-chill-gallery',danial:'/oeru',ship:'/oeru','oeru-more':'/oeru',about:'/about',toolbox:'/about',range:'/projects',films:(v==='loh'||v==='tcg')?p:'/land-of-hope'},k=al||id,t=R[k];if(t&&t!==p){if(live)location.assign(t+'#'+k);else location.replace(t+'#'+k);}else if(al){history.replaceState(null,'','#'+al);if(live)setTimeout(function(){dispatchEvent(new HashChangeEvent('hashchange'));},0);}}go(false);addEventListener('hashchange',function(){go(true);});})();</script>
 <script>/* each route keeps its own tab title, even after the page runtime rewrites <title> */(function(){var d=document.documentElement,H='Chun Hee Lim — Product & Creative Lead · Original IP, film & product UI · Kuala Lumpur',t={loh:'Land of Hope',tcg:'The Chill Gallery',oeru:'oeru',about:'About',contact:'Contact'};function fix(){var v=d.getAttribute('data-view'),w=t[v]?t[v]+' · Chun Hee Lim':H;if(document.title!==w)document.title=w}fix();new MutationObserver(fix).observe(document.head,{subtree:true,childList:true,characterData:true});new MutationObserver(fix).observe(d,{attributes:true,attributeFilter:['data-view']})})();</script>
@@ -286,6 +287,8 @@ landofhope-3d canvas{background:transparent}
 <link rel="stylesheet" href="scroll-rise.css">
 <script src="scroll-rise.js" defer></script>
 <script src="hover-play.js" defer></script>
+<link rel="stylesheet" href="cast-circle.css">
+<script src="cast-circle.js" defer onerror="document.documentElement.setAttribute('data-castv','0')"></script>
 <style>
 /* ---- Home: clean hero, "at a glance" card, work wheel (all three live in this file) ---- */
 html.hx-on nav[data-metal]{opacity:0;visibility:hidden}
@@ -1414,9 +1417,9 @@ if(k==='ArrowDown'||k==='ArrowRight')j=(i+1)%items.length;else if(k==='ArrowUp'|
     </div>
   </div>
 
-  <div style="position:relative;padding:6rem 0 2rem;background:#000;overflow:hidden">
+  <div data-cast="" style="position:relative;padding:6rem 0 2rem;background:#000;overflow:hidden">
     <div style="position:absolute;inset:0;overflow:hidden"><img loading="lazy" decoding="async" src="assets/voices-bg-b4ae426957.webp" alt="" aria-hidden="true" style="width:100%;height:100%;object-fit:cover;opacity:.08;filter:grayscale(1)"></div>
-    <div style="max-width:1200px;margin:0 auto;padding:0 clamp(22px,4vw,56px);position:relative;z-index:3">
+    <div data-cast-head="" style="max-width:1200px;margin:0 auto;padding:0 clamp(22px,4vw,56px);position:relative;z-index:3">
       <span data-reveal="" style="display:inline-flex;align-items:center;gap:10px;border:1px solid rgba(245,245,242,.24);border-radius:999px;padding:5px 14px;font-size:10.5px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#a3a39c"><span style="width:6px;height:6px;border-radius:50%;background:#f5f5f2;flex:0 0 6px"></span>ElevenLabs — Cast Voices</span>
       <h2 data-reveal="" style="font-weight:200;font-size:clamp(42px,6.2vw,84px);letter-spacing:-.02em;line-height:1;margin:22px 0 0;color:#f5f5f2">Press play. <b style="font-weight:800">Meet the cast.</b></h2>
       <p data-reveal="" data-d="1" style="max-width:640px;margin-top:24px;color:#a3a39c;font-size:16.5px;font-weight:300;text-wrap:pretty">Twelve voices — ten collectible characters plus two story NPCs — each cast and directed by me in <b style="color:#f5f5f2;font-weight:700">ElevenLabs</b>, matched to their design and role in the world.</p>
