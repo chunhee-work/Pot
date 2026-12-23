@@ -4,7 +4,7 @@
 // its first argument, prints a line that starts with FAIL for what is wrong, and ends with exit code 1 then. A long test may read PART
 // (2/6: the second sixth of it): then its shares run side by side.
 import { execFileSync, spawn } from 'node:child_process';
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,8 @@ if (unknown.length) { console.error(`No test is called ${unknown.join(' or ')}. 
 const git = (...words) => { try { return execFileSync('git', ['-C', dir, ...words], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 const loose = git('status', '--porcelain'), commit = git('rev-parse', 'HEAD');
 if (loose && !asked.length) { console.error(`Commit first: a run of all of them only counts for a commit, and this is not in one:\n${loose}`); process.exit(2); }
+const mark = git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'); // scripts/pr.mjs prints no merge without it
+if (!asked.length) rmSync(mark, { force: true });
 
 const server = spawn(process.execPath, [file('serve'), '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
 process.on('exit', () => server.kill());
@@ -33,7 +35,7 @@ async function run(test, PART = '') {
   const [code, signal] = await new Promise((done) => child.on('close', (...how) => done(how)).on('exit', (...how) => setTimeout(done, 2000, how))); // what it started may live on, and keep the line open
   const took = Math.round((Date.now() - began) / 1000), lines = out.trimEnd().split('\n'), bad = lines.filter((l) => l.startsWith('FAIL'));
   if (code === 0 && !bad.length) red.delete(name);
-  else red.set(name, signal === 'SIGKILL' ? [...bad, `FAIL ${name} was cut off after ${took} s. This machine has too much to do: end the other work on it and run this again, nothing else`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-15)]);
+  else red.set(name, signal === 'SIGKILL' ? [...bad, `FAIL ${name} was cut off after ${took} s. This machine has too much to do: end the other work on it and run this again, nothing else`] : bad.length ? bad : [`FAIL ${name} broke off:`, ...lines.slice(-25)]);
   console.log(`== ${name}: ${red.has(name) ? 'RED' : 'green'}, ${took} s`);
 }
 const todo = (asked.length ? asked : all).map((t) => [t, readFileSync(file(t), 'utf8').includes('process.env.PART')]).sort((a, b) => b[1] - a[1]) // the long ones first
@@ -53,9 +55,9 @@ What now?
   request first. Somebody has one already? Wait until it is live, then bring the live version in. Not their branch: Chun Hee may not have
   said yes to it.
 Then first only these: node tests/all.mjs ${[...new Set(names.map(([test]) => test))].join(' ')}` : asked.length ? `\nGreen: ${asked.join(', ')}. Before the merge all of them have to be: node tests/all.mjs` : '\nAll green');
-if (!red.size && !asked.length) { // scripts/pr.mjs prints no merge without this
+if (!red.size && !asked.length) {
   const changed = git('status', '--porcelain') || git('ls-files', '-z', '--full-name', ':/').split('\0').filter((f) => f && lstatSync(path.join(dir, '..', f)).ctimeMs > began).join('\n') || (commit !== git('rev-parse', 'HEAD') && 'there is a newer commit');
-  if (!changed) writeFileSync(git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'), commit);
+  if (!changed) writeFileSync(mark, commit);
   else console.log(`But something changed while it ran, so it does not count for scripts/pr.mjs. Commit, then once more:\n${changed}`);
 }
 process.exit(red.size ? 1 : 0);

@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url'
 const TRUSTED = ['chunhee-work', 'chunhee00'] // nobody else can ask, answer or stand in for Grok, also while the repository is public
 const MAX_ROUNDS = 5
 const GROK_MINUTES = 10 // it took 47 seconds in November 2026
-// US$ per million tokens, from https://developers.openai.com/api/docs/pricing (2026-12-21)
-const DOTS = { model: 'gpt-6.2-sol', inUsd: 2, outUsd: 10, monthUsd: 20, maxTokens: 16000 }
+// US$ per million tokens, from https://developers.openai.com/api/docs/pricing (2026-12-23; what goes in costs 2, or 2.50 when it is kept for later)
+const DOTS = { model: 'gpt-6.2-sol', inUsd: 2.5, outUsd: 10, monthUsd: 20, maxTokens: 16000 }
 const WHO = {
   grok: { name: 'Grok', id: 'GPR', mark: 'G', by: TRUSTED },
   dots: { name: 'Dots', id: 'DPR', mark: 'D', by: ['github-actions[bot]'] },
@@ -45,12 +45,13 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   if (!ask || issue.pull_request || !TRUSTED.includes(comment.user.login)) return true
   const whom = ask[1]?.toLowerCase()
 
-  const api = async (path, body) => {
+  const api = async (path, body, again) => { // when GitHub hiccups, once more in a minute
     const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}${path}`, {
       method: body ? 'POST' : 'GET',
       headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json' },
       body: body && JSON.stringify(body),
     })
+    if (r.status >= 500 && !again) { await wait(); return api(path, body, true) }
     if (!r.ok) throw new Error(`GitHub ${path}: ${r.status}`)
     return r.json()
   }
@@ -70,8 +71,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
     await say(`没有叫「${ask[1]}」的审查员。可以写：\`/review\`（两位都审）、\`/review grok\`、\`/review dots\`。`)
     return true
   }
-  const talk = () => all(`/issues/${n}/comments`)
-  const comments = await talk().catch(() => wait().then(talk)) // GitHub hiccuped: once more in a minute
+  const comments = await all(`/issues/${n}/comments`)
   let fine = true, grok = '' // the review Grok owes us
   for (const w of whom ? [whom] : ['grok', 'dots']) {
     const { name, id: kind, by } = WHO[w]
@@ -98,7 +98,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
       const now = new Date(), month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString()
       const used = (await all(`/issues/comments?since=${month}`))
         .filter((c) => by.includes(c.user?.login) && c.created_at >= month)
-        .reduce((sum, c) => sum + Number(/[^]*<!-- plan-review:dots usd=([\d.]+) -->/.exec(c.body)?.[1] ?? 0), 0) // the last one: ours
+        .reduce((sum, c) => sum + Number(/<!-- plan-review:dots usd=(\d+\.\d+) -->\s*$/.exec(c.body)?.[1] ?? 0), 0) // the last line: ours
       if (used >= DOTS.monthUsd) {
         await say(`Dots 这个月已经用了 US$${used.toFixed(2)}，到了 US$${DOTS.monthUsd} 的上限，这次没有审。`)
         fine = false
@@ -106,6 +106,8 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
       }
       // what was said before: its own reviews and our answers, oldest first
       const said = comments.filter((c) => mine.includes(c) || (TRUSTED.includes(c.user?.login) && /^\s*Answers to/i.test(c.body))).map((c) => c.body).join('\n\n---\n\n')
+      const book = ({ input_tokens = 10000, output_tokens = DOTS.maxTokens } = {}) => { spent = `\n\n<!-- plan-review:dots usd=${((input_tokens * DOTS.inUsd + output_tokens * DOTS.outUsd) / 1e6).toFixed(4)} -->` }
+      book() // the most it can cost, until we know: no answer does not mean no bill
       const r = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
@@ -115,9 +117,8 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
         }),
       })
       const data = await r.json().catch(() => ({}))
-      if (!r.ok) { console.log(data.error?.message ?? ''); throw new Failed(`OpenAI 回了 ${r.status}`) }
-      const usd = (data.usage.input_tokens * DOTS.inUsd + data.usage.output_tokens * DOTS.outUsd) / 1e6
-      spent = `\n\n<!-- plan-review:dots usd=${usd.toFixed(4)} -->`
+      if (!r.ok) { spent = ''; console.log(data.error?.message ?? ''); throw new Failed(`OpenAI 回了 ${r.status}`) }
+      book(data.usage)
       const text = data.output.filter((o) => o.type === 'message').flatMap((o) => o.content).map((c) => c.text ?? '').join('').trim()
       if (data.status !== 'completed' || !text) throw new Failed(`回答不完整：${data.incomplete_details?.reason ?? data.status}`)
       await say(`Dots plan review ${id}\n\n${text}${spent}`)
@@ -129,8 +130,8 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   for (let i = 0; grok && i < GROK_MINUTES; i++) {
     await wait()
-    const now = await talk().catch(() => []) // the next look is in a minute
-    if (now.some((c) => WHO.grok.by.includes(c.user?.login) && heading(grok).test(c.body))) grok = ''
+    const now = await all(`/issues/${n}/comments`).catch(() => []) // the next look is in a minute
+    if (now.some((c) => WHO.grok.by.includes(c.user?.login) && heading(grok).test(c.body) && c.body.includes('Verdict:'))) grok = ''
   }
   if (grok) {
     fine = false

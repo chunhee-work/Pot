@@ -21,12 +21,16 @@ function settings() {
 settings();
 const fits = (url) => (r) => new RegExp(`^${r.source}$`).test(url);
 // git reads .vercelignore with the same pattern rules as .gitignore, so ask git which files it hides
-const hidden = new Set(['vercel.json', '.vercelignore', '.gitignore', ...(existsSync(path.join(root, '.vercelignore'))
-  ? execFileSync('git', ['ls-files', '-z', '-c', '-o', '-i', '--exclude-from=.vercelignore'], { cwd: root }).toString().split('\0').filter(Boolean) : [])]);
+const list = (...how) => execFileSync('git', ['ls-files', '-z', '-i', ...how], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean);
+const hidden = new Set(['vercel.json', '.vercelignore', '.gitignore', ...(existsSync(path.join(root, '.vercelignore')) ? list('-c', '-o', '--exclude-from=.vercelignore') : [])]);
+const ignored = new Set(list('-o', '--exclude-standard')); // in no commit, so Vercel never gets them
+for (const name of ignored) hidden.add(name);
 /** The file behind an address, or undefined: outside the site, hidden, or not there. A folder stands for its index.html. */
 function served(url) {
   const name = path.normalize(url).replace(/^\/+|\/+$/g, '');
-  return [name, path.join(name, 'index.html')].filter((n) => !/^\.(\.|git(\/|$))/.test(n) && !hidden.has(n)).map((n) => path.join(root, n)).find((file) => existsSync(file) && statSync(file).isFile());
+  const names = [name, path.join(name, 'index.html')], lost = names.find((n) => ignored.delete(n)); // so it is said once
+  if (lost) console.error(`${lost} is only on this computer: .gitignore names it, so it is in no commit and will not be on the site`);
+  return names.filter((n) => !/^\.(\.|git(\/|$))/.test(n) && !hidden.has(n)).map((n) => path.join(root, n)).find((file) => existsSync(file) && statSync(file).isFile());
 }
 const TYPES = { html: 'text/html; charset=utf-8', js: 'application/javascript', mjs: 'application/javascript', css: 'text/css', json: 'application/json', xml: 'text/xml', txt: 'text/plain', pdf: 'application/pdf',
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', mp4: 'video/mp4', webm: 'video/webm', woff2: 'font/woff2', glb: 'model/gltf-binary' };

@@ -16,7 +16,8 @@
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node-tools/node_modules/playwright'); }
+let pw; for (const from of ['playwright', '/opt/node-tools/node_modules/playwright']) try { pw ??= require(from); } catch { /* the next one */ }
+if (!pw) { console.log('FAIL nothing was tested: Playwright is not on this machine. Run it on one of Claude\'s cloud machines, they have it'); process.exit(1); }
 export const { chromium } = pw;
 /** The address of the site: the first argument of the test. */
 export const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');

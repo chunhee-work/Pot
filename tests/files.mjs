@@ -18,7 +18,7 @@ async function visit(path, w) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
   ctx.setDefaultTimeout(60000); // for a slow machine
   const p = await ctx.newPage(), asked = new Set(), missing = new Set();
-  p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; asked.add(u.pathname); if (r.status() >= 400) missing.add(`${r.status()} ${u.pathname}`); });
+  p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; asked.add(u.pathname); if (r.status() >= 400 || (/\.(?!html)\w+$/.test(u.pathname) && /text\/html/.test(r.headers()['content-type']))) missing.add(`${r.status()} ${u.pathname}`); }); // Vercel gives a missing film the 404 page, but says 206
   try {
     await p.goto(base + path, { waitUntil: 'load' });
     for (let y = 0; y < await p.evaluate(() => document.documentElement.scrollHeight); y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120); }

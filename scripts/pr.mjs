@@ -37,16 +37,23 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   let pr = await gh(`/pulls/${n}`)
   const fetch = `(git fetch --unshallow origin ${live} || git fetch origin ${live})` // the first one is for a copy without its history
 
+  // a branch that took in the branch of another pull request brings that one along (92 did, with 94, on 2026-12-23)
+  const others = (await gh('/pulls?state=all&per_page=100')).filter((p) => p.number !== Number(n) && p.base.ref === live && p.head.repo?.full_name === REPO)
+  const commits = await gh(`/pulls/${n}/commits?per_page=100`)
+  const inIt = others.filter((p) => commits.some((c) => c.sha === p.head.sha)), list = (prs) => prs.map((p) => `PR ${p.number} (${p.merged_at ? 'merged' : p.state}), ${p.title}`).join('; ')
+
   say(`PR ${n}, ${pr.title}: ${pr.head.ref} into ${pr.base.ref}`)
   if (pr.merged) {
     if (pr.base.ref !== live) { say(`It is merged into ${pr.base.ref}, not into the live branch. Nothing to do.`); return end() }
-    const undo = (await gh('/pulls?state=all&per_page=100')).find((p) => (p.merged_at || p.state === 'open') && new RegExp(`撤掉 #${n}(?!\\d)`).test(p.title))
+    const undo = others.find((p) => (p.merged_at || p.state === 'open') && new RegExp(`撤掉 #${n}(?!\\d)`).test(p.title))
+    const whole = (await gh(`/commits/${pr.merge_commit_sha}`)).commit.message.startsWith(`Merge pull request #${n} `) // else it came in with another one, and no single commit holds it
+    const what = whole ? `-m 1 ${pr.merge_commit_sha}` : commits.filter((c) => c.parents.length === 1).map((c) => c.sha).reverse().join(' ')
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
       `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`,
       `A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again. Still the old one? Then somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once:`, online(live, newest, 'production'),
       `The same commit? node tests/files.mjs https://${SITE}.vercel.app, open the changed pages yourself, then send Chun Hee the links and pictures.`,
       undo ? `PR ${undo.number} (${undo.merged_at ? 'merged' : 'open'}) takes it back.`
-        : `Broken (tell Chun Hee at once, with a decision card), or not wanted any more? What takes it back (not Vercel's rollback, which keeps later versions from going live): ${fetch} && git switch -c claude/undo-${n} FETCH_HEAD && git revert -m 1 ${pr.merge_commit_sha}, push, and a PR called «撤掉 #${n}»`)
+        : `Broken (tell Chun Hee at once, with a decision card), or not wanted any more? What takes it back (not Vercel's rollback, which keeps later versions from going live): ${fetch} && git switch -c claude/undo-${n} FETCH_HEAD && git revert ${what}, push, and a PR called «撤掉 #${n}»${inIt.length ? `. That takes back too what came in with it: ${list(inIt)}` : ''}`)
     return end()
   }
   if (pr.state !== 'open') { say('It is closed without a merge. Nothing to do.'); return end() }
@@ -57,6 +64,8 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     return end()
   }
 
+  const more = list(inIt.filter((p) => !p.merged_at))
+  if (more) say(`It carries ${more}. That goes live with it, so Chun Hee's yes has to be for that too.`)
   const byHand = `${fetch} && git merge FETCH_HEAD, solve the conflicts, push`
   const conflicts = () => { say('It conflicts with the live version, so there is no preview.', `NEXT: ${byHand}`); return end() }
   const { behind_by: behind } = await gh(`/compare/${live}...${pr.head.sha}`)
