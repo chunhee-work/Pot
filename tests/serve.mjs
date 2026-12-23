@@ -11,9 +11,14 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const port = Number(process.argv[2] || 8080);
-const { rewrites = [], redirects = [], headers = [] } = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
-// only plain paths and (.*) are used in vercel.json; say so instead of quietly serving something else than Vercel would
-for (const r of [...rewrites, ...redirects, ...headers]) if (/:\w/.test(r.source) || r.has || r.missing) throw new Error(`tests/serve.mjs cannot follow this vercel.json rule: ${JSON.stringify(r)}`);
+/** vercel.json as it is at this moment: a page that was added while this runs opens at once. */
+function settings() {
+  const { rewrites = [], redirects = [], headers = [] } = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  // only plain paths and (.*) are used in vercel.json; say so instead of quietly serving something else than Vercel would
+  for (const r of [...rewrites, ...redirects, ...headers]) if (/:\w/.test(r.source) || r.has || r.missing) throw new Error(`tests/serve.mjs cannot follow this vercel.json rule: ${JSON.stringify(r)}`);
+  return { rewrites, redirects, headers };
+}
+settings();
 const fits = (url) => (r) => new RegExp(`^${r.source}$`).test(url);
 // git reads .vercelignore with the same pattern rules as .gitignore, so ask git which files it hides
 const hidden = new Set(['vercel.json', '.vercelignore', '.gitignore', ...(existsSync(path.join(root, '.vercelignore'))
@@ -27,8 +32,10 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'application/javascript', 
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', mp4: 'video/mp4', webm: 'video/webm', woff2: 'font/woff2', glb: 'model/gltf-binary' };
 
 http.createServer(async (req, res) => {
-  let url;
+  let url, rules;
   try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return res.writeHead(400).end(); }
+  try { rules = settings(); } catch (e) { console.error(e.message); return res.writeHead(500).end(e.message); }
+  const { rewrites, redirects, headers } = rules;
   const to = redirects.find(fits(url));
   if (to) return res.writeHead(to.permanent ? 308 : 307, { location: to.destination }).end();
   const api = /^\/api\/([\w-]+)$/.exec(url);
@@ -49,4 +56,7 @@ http.createServer(async (req, res) => {
   res.writeHead(status, { ...head, 'content-length': end - start + 1 });
   if (req.method === 'HEAD') return res.end();
   createReadStream(file, { start, end }).pipe(res);
+}).on('error', (e) => { // else the tests would quietly look at whatever else answers there, maybe this site from another folder
+  console.error(e.code === 'EADDRINUSE' ? `Port ${port} is taken. Stop what runs there, or give another port: node tests/serve.mjs ${port + 1}` : e);
+  process.exit(1);
 }).listen(port, () => console.log(`http://localhost:${port}`));
