@@ -4,6 +4,8 @@
 <script>(function(){var m=/[?&]pc=([0abc])/.exec(location.search);document.documentElement.setAttribute("data-pc",m?m[1]:"c");var n=/[?&]pcs=([012])/.exec(location.search);document.documentElement.setAttribute("data-pcs",n?n[1]:"2");var t=/[?&]pt=([0abcd])/.exec(location.search);document.documentElement.setAttribute("data-pt",t?t[1]:"d")})()</script>
 <link rel="stylesheet" href="project-hero.css">
 <link rel="stylesheet" href="hero-3d.css">
+<link rel="stylesheet" href="gacha-screens.css">
+<script>/* the 3D mark's first picture: early on its own page, never on the others */if(/^\/the-chill-gallery\/?$/.test(location.pathname))(window.__gstill=new Image()).src='assets/gameui/mark-still-c688ae8a3d.webp'</script>
 <script>/* home hero in 3D: ?h3=a|b|c, 0 = flat name */(function(d){var q=/[?&]h3=([abc0])/.exec(location.search),l=q?q[1]:'b';if(l!=='0'&&location.pathname==='/'){d.setAttribute('data-h3',l);d.classList.add('h3-wait')}})(document.documentElement)</script>
 <script>(function(){var m=location.search.match(/[?&]apc=([1234])/);if(m)document.documentElement.setAttribute("data-apc",m[1])})()</script>
 <script>(function(){var m={'/land-of-hope':'loh','/the-chill-gallery':'tcg','/oeru':'oeru','/about':'about','/contact':'contact'},p=location.pathname.replace(/\/+$/,'')||'/',q=/[?&]v=([a-z]+)/.exec(location.search),v=q?q[1]:(m[p]||'home');if(location.hash==='#contact'&&!q){v='contact';try{history.replaceState(null,'','/contact')}catch(e){}}document.documentElement.setAttribute('data-view',v);if(v==='home'&&!location.hash)document.documentElement.classList.add('hx-on');var dv=/[?&]dn=([abc])/.exec(location.search);document.documentElement.setAttribute('data-dv',dv?dv[1]:'b');var hl=/[?&]hl=([abc])/.exec(location.search);document.documentElement.setAttribute('data-hl',hl?hl[1]:'b');var oc=/[?&]oc=([123])/.exec(location.search);document.documentElement.setAttribute('data-oc',oc?oc[1]:'2');var sv=/[?&]sv=([123])/.exec(location.search);document.documentElement.setAttribute('data-sv',sv?sv[1]:'3');var tl=/[?&]tl=([123])/.exec(location.search);document.documentElement.setAttribute('data-tl',tl?tl[1]:'3');function go(live){if(q||!location.hash)return;var id=location.hash.slice(1),al={gameui:'gacha',toolbox:'about'}[id],R={hero:'/',glance:'/',wheel:'/',skills:'/',gateway:'/land-of-hope',series:'/land-of-hope',farm:'/land-of-hope',process:'/land-of-hope',gacha:'/the-chill-gallery',danial:'/oeru',ship:'/oeru','oeru-more':'/oeru','oeru-ui':'/oeru',about:'/about',toolbox:'/about',range:'/projects',films:(v==='loh'||v==='tcg')?p:'/land-of-hope'},k=al||id,t=R[k];if(t&&t!==p){if(live)location.assign(t+'#'+k);else location.replace(t+'#'+k);}else if(al){history.replaceState(null,'','#'+al);if(live)setTimeout(function(){dispatchEvent(new HashChangeEvent('hashchange'));},0);}}go(false);addEventListener('hashchange',function(){go(true);});})();</script>
@@ -185,8 +187,8 @@ gacha-hero[data-touched] .gu-drag{opacity:0}
    invisible and the text hard to read. */
 gacha-hero canvas[data-gmark]{width:100% !important;right:0 !important;
   top:5% !important;height:50% !important}
-gacha-hero img[data-gstill]{width:100% !important;right:0 !important;
-  top:18.08% !important;height:23.84% !important}
+gacha-hero img[data-gstill]{width:80% !important;right:10% !important;
+  top:10% !important;height:40% !important}
 gacha-hero>div{left:7vw !important;right:7vw !important;max-width:none !important;
   top:auto !important;bottom:7vh !important;transform:none !important}
 gacha-hero>span{right:50% !important;top:30% !important;width:86vw !important;height:86vw !important;
@@ -279,6 +281,7 @@ landofhope-3d canvas{background:transparent}
 <script src="project-crt.js" defer></script>
 <script src="gacha-hero.js"></script>
 <script src="gacha-clips.js"></script>
+<script src="gacha-screens.js" defer></script>
 <script src="ship-beam.js" defer></script>
 <link rel="stylesheet" href="scroll-rise.css">
 <script src="scroll-rise.js" defer></script>
@@ -1303,8 +1306,8 @@ if(k==='ArrowDown'||k==='ArrowRight')j=(i+1)%items.length;else if(k==='ArrowUp'|
   
   <gacha-hero data-live="" style="position:relative;z-index:1;display:block;height:100svh;min-height:560px;touch-action:pan-y">
     
-    <span aria-hidden="true" style="position:absolute;right:18%;top:50%;width:44vw;height:44vw;transform:translateY(-50%);border-radius:50%;z-index:1;pointer-events:none;background:radial-gradient(circle,rgba(78,205,196,.18),rgba(78,205,196,0) 70%)"></span>
-    <img loading="lazy" decoding="async" data-gstill="" src="assets/gameui/mark-8a779647f0.webp" width="895" height="1244" alt="The Gacha pack mark in three dimensions, polished steel." style="position:absolute;right:19.95%;top:26.17%;width:26.1%;height:47.67%;z-index:2;display:block;object-fit:contain;pointer-events:none"><canvas data-gmark="" aria-hidden="true" style="position:absolute;right:15%;top:0;width:36%;height:100%;z-index:3;display:block;opacity:0;transition:opacity .8s cubic-bezier(.16,1,.3,1)"></canvas>
+    <span aria-hidden="true" style="position:absolute;right:13%;top:50%;width:44vw;height:44vw;transform:translateY(-50%);border-radius:50%;z-index:1;pointer-events:none;background:radial-gradient(circle,rgba(78,205,196,.18),rgba(78,205,196,0) 70%)"></span>
+    <img loading="lazy" decoding="sync" data-gstill="" src="assets/gameui/mark-still-c688ae8a3d.webp" width="996" height="2160" alt="The Gacha pack mark in three dimensions, polished steel." style="position:absolute;right:13.6%;top:10%;width:28.8%;height:80%;z-index:2;display:block;object-fit:contain;pointer-events:none"><canvas data-gmark="" aria-hidden="true" style="position:absolute;right:10%;top:0;width:36%;height:100%;z-index:3;display:block;opacity:0"></canvas>
     <div style="position:absolute;z-index:3;left:15vw;top:50%;transform:translateY(-50%);max-width:38%">
       <p style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;font-weight:700;letter-spacing:.26em;text-transform:uppercase;color:#4ECDC4;margin:0">The Product — UI/UX I Designed</p>
       <h2 style="font-weight:200;font-size:clamp(38px,5.4vw,76px);letter-spacing:-.025em;line-height:.98;margin:18px 0 0;color:#f5f5f2">Gacha, screen <b style="font-weight:800">by screen.</b></h2>
@@ -1312,6 +1315,7 @@ if(k==='ArrowDown'||k==='ArrowRight')j=(i+1)%items.length;else if(k==='ArrowUp'|
       <p style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#6f8f8a;margin:20px 0 0">Screens &amp; flows: mine · Mark, pack &amp; card art: the brand’s</p>
     </div>
   </gacha-hero>
+  <gacha-screens></gacha-screens>
   <div class="gu-wrap" style="position:relative;z-index:1">
     <h2 class="gu-h">The pack screen, <b>redrawn.</b></h2>
     <p class="gu-lede">The screen the whole product turns on — if opening a pack does not feel like an event here, nothing later can rescue it. This is what it was, and what it became.</p>
