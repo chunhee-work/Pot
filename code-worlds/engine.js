@@ -63,12 +63,13 @@
      uPtr screen xy, speed, dt · uClip mirror height, pass (0 picture, 1 mirror, 2 shadow), pixel ratio, build 0..1 · uAt where in the visit (-1..1), coming apart 0..1, exposure, _ */
   var COMMON = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;\n' + FRAME +
     /* a graphics card gives "not a number" for a power of something just below zero, which happens at the smoothed edge of a shape: one such dot turns into a black hole with a glow */
-    'uniform sampler2D uTrail,uGate,uMirror;\n#define T uEye.w\n#define PI 3.14159265\n#define pow(a,b) pow(max(a,0.),b)\n' +
+    'uniform sampler2D uTrail,uGate,uMirror,uN2;uniform highp sampler3D uN3;\n#define T uEye.w\n#define PI 3.14159265\n#define pow(a,b) pow(max(a,0.),b)\n' +
     'float sat(float x){return clamp(x,0.,1.);}float sq(float x){return x*x;}' +
     'float h1(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}' +
     'float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}' +
-    'float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}' +
-    'float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}' +
+    /* soft noise, read from two small pictures filled once: a fraction of the work of adding it up at every point, so the picture can be drawn at the full sharpness of the screen */
+    'float ns(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uN2,(mod(i,256.)+f+.5)/256.,0.).r;}' +
+    'float n3(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uN3,(mod(i,32.)+f+.5)/32.,0.).r;}' +
     'float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}float fb3(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+vec3(3.1,1.7,5.3);a*=.5;}return s;}' +
     'vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}' +
     'vec2 scr(vec3 w){vec4 p=uVP0*vec4(w,1.);return p.xy/max(p.w,1e-3)*.5+.5;}' +
@@ -84,9 +85,13 @@
     'void gate(){if(uClip.y<1.5){if(uFlip.z!=0.){float m=texture(uGate,gl_FragCoord.xy/uRes.xy).r;if(m*uFlip.z>0.)discard;}if(uClip.y>.5&&vW.y<uClip.x)discard;}}\n#define DEPTHONLY if(uClip.y>1.5){oC=vec4(0.);return;}\n' +
     'float sun(vec3 w,vec3 n){vec4 p=uSun*vec4(w+n*.12,1.);vec3 q=p.xyz*.5+.5;if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 1.;float s=0.;vec2 px=1.6/vec2(textureSize(uShadow,0));float r=h2(gl_FragCoord.xy)*6.28;for(int i=0;i<6;i++){float a=r+float(i)*2.4;s+=texture(uShadow,vec3(q.xy+vec2(cos(a),sin(a))*sqrt(float(i)+.5)*px,q.z-.0012));}return s/6.;}' +
     'float ggx(vec3 n,vec3 v,vec3 l,float r){vec3 h=normalize(v+l);float a=r*r,d=sq(max(dot(n,h),0.))*(a*a-1.)+1.;float D=a*a/(PI*d*d);float k=sq(r+1.)/8.,nl=max(dot(n,l),0.),nv=max(dot(n,v),1e-3);return D*nl/(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k));}' +
+    /* fine grain that fades by itself where it would be smaller than a point of the screen */
+    'float grit(vec3 p){vec3 e=fwidth(p);return mix(n3(p),.5,smoothstep(.35,1.1,max(e.x,max(e.y,e.z))));}float fine(vec3 p){return grit(p*9.)*.45+grit(p*23.+4.)*.33+grit(p*61.+9.)*.22;}' +
+    /* the same for relief: only what is several points wide, because a slope is measured over two points and anything finer turns into dots */
+    'float soft(float v,float e){return mix(v,.5,smoothstep(.10,.34,e));}float fineH(vec3 p){vec3 e=fwidth(p);float m=max(e.x,max(e.y,e.z));return soft(n3(p*9.),m*9.)*.62+soft(n3(p*23.+4.),m*23.)*.38;}' +
     'float fres(vec3 n,vec3 v,float f0){return f0+(1.-f0)*pow(1.-sat(dot(n,v)),5.);}' +
     /* bend a surface with a height given by a function of the world, without any picture */
-    'vec3 bump(vec3 n,vec3 w,float h,float k){vec3 a=dFdx(w),b=dFdy(w);float x=dFdx(h),y=dFdy(h);vec3 r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(x*r1+y*r2);return normalize(abs(d)*n-g*k);}\n';
+    'vec3 bump(vec3 n,vec3 w,float h,float k){vec3 a=dFdx(w),b=dFdy(w);float x=dFdx(h),y=dFdy(h);vec3 r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(x*r1+y*r2)*k;float m=length(g),t=1.3*abs(d);if(m>t)g*=t/m;return normalize(abs(d)*n-g);}\n';
   C.COMMON = COMMON;
   var QV = COMMON + 'layout(location=0)in vec3 aP;out vec2 vUv;void main(){vUv=aP.xy*.5+.5;gl_Position=vec4(aP.xy,0.,1.);}';
 
@@ -96,14 +101,14 @@
     gl.getExtension('OES_texture_float_linear');
     var small = innerWidth < 768 || innerHeight > innerWidth * 1.15, par = gl.getExtension('KHR_parallel_shader_compile');
     var soft = false; try { var ex = gl.getExtension('WEBGL_debug_renderer_info'); soft = /swiftshader|llvmpipe|software/i.test(gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) {}
-    var fq = /[?&]wq=([\d.]+)/.exec(location.search), scale = fq ? +fq[1] : soft ? .3 : small ? .85 : 1, slow = 0, SAMP = Math.min(soft && !fq ? 0 : small ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
+    var fq = /[?&]wq=([\d.]+)/.exec(location.search), scale = fq ? +fq[1] : soft ? .3 : small ? .85 : 1, SAMP = Math.min(soft && !fq ? 0 : small ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
     var HDR = fl ? [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT] : [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], H16 = [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT];
 
     /* ---------- graphics card helpers ---------- */
     function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }
     var all = [];
     function prog(v, f, raw) { var p = gl.createProgram(), a = sh(gl.VERTEX_SHADER, raw ? v : VSH + v), b = sh(gl.FRAGMENT_SHADER, raw ? f : FSH + f); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); var o = { p: p, u: {}, ok: false, a: a, b: b }; all.push(o); return o; }
-    function ready(o) { if (o.ok) return true; if (par && !gl.getProgramParameter(o.p, par.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(o.p, gl.LINK_STATUS)) throw new Error('code world: ' + (gl.getShaderInfoLog(o.a) || '') + (gl.getShaderInfoLog(o.b) || '') + gl.getProgramInfoLog(o.p)); var i = gl.getUniformBlockIndex(o.p, 'Frame'); if (i < 1e6) gl.uniformBlockBinding(o.p, i, 0); gl.useProgram(o.p); [['uTrail', 7], ['uGate', 6], ['uMirror', 5], ['uShadow', 4]].forEach(function (n) { var l = gl.getUniformLocation(o.p, n[0]); if (l) gl.uniform1i(l, n[1]); }); return o.ok = true; }
+    function ready(o) { if (o.ok) return true; if (par && !gl.getProgramParameter(o.p, par.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(o.p, gl.LINK_STATUS)) throw new Error('code world: ' + (gl.getShaderInfoLog(o.a) || '') + (gl.getShaderInfoLog(o.b) || '') + gl.getProgramInfoLog(o.p)); var i = gl.getUniformBlockIndex(o.p, 'Frame'); if (i < 1e6) gl.uniformBlockBinding(o.p, i, 0); gl.useProgram(o.p); [['uTrail', 7], ['uGate', 6], ['uMirror', 5], ['uShadow', 4], ['uN2', 8], ['uN3', 9]].forEach(function (n) { var l = gl.getUniformLocation(o.p, n[0]); if (l) gl.uniform1i(l, n[1]); }); return o.ok = true; }
     function U(o, n) { return n in o.u ? o.u[n] : (o.u[n] = gl.getUniformLocation(o.p, n)); }
     function set(o, vals) { for (var k in vals) { var v = vals[k], l = U(o, k); if (!l) continue; if (typeof v === 'number') gl.uniform1f(l, v); else if (v.tex !== undefined) { gl.activeTexture(gl.TEXTURE0 + v.at); gl.bindTexture(gl.TEXTURE_2D, v.tex); gl.uniform1i(l, v.at); } else if (v.length === 2) gl.uniform2fv(l, v); else if (v.length === 3) gl.uniform3fv(l, v); else if (v.length === 4) gl.uniform4fv(l, v); else if (v.length === 16) gl.uniformMatrix4fv(l, false, v); } }
     function vbo(d) { var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d instanceof Float32Array ? d : new Float32Array(d), gl.STATIC_DRAW); return b; }
@@ -124,6 +129,15 @@
     function target(w, h, f, depth) { var t = tx(w, h, f), b = gl.createFramebuffer(), o = { t: t, f: b, w: w, h: h }; gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); if (depth) { o.d = tx(w, h, [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT], true); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, o.d, 0); } return o; }
     function multi(w, h) { if (!SAMP) return null; var o = { f: gl.createFramebuffer(), c: gl.createRenderbuffer(), d: gl.createRenderbuffer() }; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.bindRenderbuffer(gl.RENDERBUFFER, o.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, SAMP, HDR[0], w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, o.c); gl.bindRenderbuffer(gl.RENDERBUFFER, o.d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, SAMP, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.d); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { SAMP = 0; return null; } return o; }
     function drop(o) { if (!o) return; gl.deleteFramebuffer(o.f); if (o.t) gl.deleteTexture(o.t); if (o.d && o.t) gl.deleteTexture(o.d); if (o.c) { gl.deleteRenderbuffer(o.c); gl.deleteRenderbuffer(o.d); } }
+
+    /* the two noise pictures */
+    var N2, N3; (function () {
+      var g = C.rng(91), a = new Float32Array(65536), b = new Float32Array(32768), i; for (i = 0; i < 65536; i++) a[i] = g(); for (i = 0; i < 32768; i++) b[i] = g();
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); N2 = gl.createTexture(); N3 = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, N2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 256, 256, 0, gl.RED, gl.FLOAT, a); gl.bindTexture(gl.TEXTURE_3D, N3); gl.texImage3D(gl.TEXTURE_3D, 0, gl.R16F, 32, 32, 32, 0, gl.RED, gl.FLOAT, b);
+      [gl.TEXTURE_2D, gl.TEXTURE_3D].forEach(function (t) { gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(t, gl.TEXTURE_MAG_FILTER, gl.LINEAR); }); gl.bindTexture(gl.TEXTURE_3D, null);
+    })();
+    function noise() { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, N2); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_3D, N3); gl.activeTexture(gl.TEXTURE0); }
 
     /* ---------- the passes after the picture ---------- */
     var Q = {}, quad, ubo, trail, trail2;
@@ -147,7 +161,9 @@
         'void main(){vec2 uv=vUv,k=vec2(uRes.z,1.);vec4 t=texture(uTrail,uv);uv-=t.gb*.022*smoothstep(0.,.5,t.r);' +
         'vec2 wd=(uv-uW.xy)*k;float wl=length(wd);if(uW.w>.5)uv-=wd/max(wl,1e-3)/k*exp(-sq((wl-uW.z)*11.))*.03*smoothstep(0.,.1,uW.z);' +
         'float g=0.,m=0.,e=0.;if(uFlip.z>.5){g=texture(uGate,uv).r;vec2 dd=(uv-.5)*k;e=exp(-sq(g*16.));uv+=dd/max(length(dd),1e-3)/k*e*.045;g=texture(uGate,uv).r;m=smoothstep(-.006,.006,g);}' +
-        'vec2 cd=vUv-.5;float ca=dot(cd,cd)*.0036;vec3 c=vec3(texture(uS,uv+cd*ca).r,texture(uS,uv).g,texture(uS,uv-cd*ca).b);c=clamp(c,0.,60.);' +
+        'vec2 cd=vUv-.5;float ca=dot(cd,cd)*.0009;vec3 c=vec3(texture(uS,uv+cd*ca).r,texture(uS,uv).g,texture(uS,uv-cd*ca).b);c=clamp(c,0.,60.);' +
+        /* crisp edges, never brighter or darker than what is next to them */
+        '{vec2 e=1./vec2(textureSize(uS,0));vec3 a1=texture(uS,uv+vec2(e.x,0.)).rgb,a2=texture(uS,uv-vec2(e.x,0.)).rgb,a3=texture(uS,uv+vec2(0.,e.y)).rgb,a4=texture(uS,uv-vec2(0.,e.y)).rgb;vec3 lo=min(c,min(min(a1,a2),min(a3,a4))),hi=max(c,max(max(a1,a2),max(a3,a4)));c=clamp(c+(c-(a1+a2+a3+a4)*.25)*.75,lo,min(hi,60.));}' +
         'vec4 L=mix(uLkA,uLkB,m);if(uHas>.5){float o=texture(uO,uv).r;o=mix(1.,o,L.w);float l=max(c.r,max(c.g,c.b));c*=mix(o,1.,smoothstep(.7,2.4,l));}' +
         'c+=texture(uB,uv).rgb*L.y;' +
         'vec3 ac=mix(uAccA,uAccB,m);if(uFlip.z>.5){c+=ac*(exp(-sq(g*52.))*2.2+e*.28)*(.35+dot(c,vec3(.33)));c+=(ac*.5+.5)*exp(-sq(g*170.))*3.;}' +
@@ -187,12 +203,20 @@
 
     var last = 0, R = {}, dbg = null;
     function sizes(o) {
-      /* measured on an Apple M4: 2.5 million points keep every world and every hand-over under 15 ms a frame */
-      var z = scale * (fq || dbg ? 1 : Math.min(1, Math.sqrt(2.5e6 / (o.W * o.dpr * o.H * o.dpr)))), w = Math.max(2, Math.round(o.W * o.dpr * z)), h = Math.max(2, Math.round(o.H * o.dpr * z)); if (R.w === w && R.h === h) return;
+      /* every point of a Retina laptop screen (2880 x 1800); only a bigger screen gets fewer than one each */
+      var z = scale * (fq || dbg ? 1 : Math.min(1, Math.sqrt((small ? 2.6e6 : 5.3e6) / (o.W * o.dpr * o.H * o.dpr)))), w = Math.max(2, Math.round(o.W * o.dpr * z)), h = Math.max(2, Math.round(o.H * o.dpr * z)); if (R.w === w && R.h === h) return;
       [R.ms, R.main, R.mir, R.gate, R.ao, R.ao2, R.copy].concat(R.bl || []).forEach(drop); R = { w: w, h: h };
       R.main = target(w, h, HDR, true); R.ms = multi(w, h); R.mir = target(Math.max(2, w >> 1), Math.max(2, h >> 1), HDR, true); R.gate = target(Math.max(2, w >> 1), Math.max(2, h >> 1), H16);
       R.ao = target(Math.max(2, w >> 1), Math.max(2, h >> 1), [gl.R8, gl.RED, gl.UNSIGNED_BYTE]); R.ao2 = target(R.ao.w, R.ao.h, [gl.R8, gl.RED, gl.UNSIGNED_BYTE]);
       R.bl = []; var bw = w, bh = h; for (var i = 0; i < 6 && Math.min(bw, bh) > 8; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); R.bl.push(target(bw, bh, HDR)); }
+    }
+    /* sharpness follows what the card can do: down one step when a whole second runs slow, and back up again when it runs well. One hitch, or a world still being built, does not count. */
+    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = 0, ps = { n: 0, s: 0, good: 0, ban: 0, hold: 0 }; if (!fq) scale = STEP[0];
+    function pace(now, raw) {
+      if (fq || dbg || soft) return; if (raw > 120 || raw <= 0 || W4.some(function (w) { return w.w && !w.on && !w.bad; })) { ps.n = ps.s = 0; ps.hold = now + 500; return; } if (now < ps.hold) return;
+      ps.n++; ps.s += raw; if (ps.s < 900) return; var ms = ps.s / ps.n; ps.n = ps.s = 0;
+      if (ms > 25 && lvl < STEP.length - 1) { lvl++; ps.ban = now + 15000; ps.good = 0; } else if (ms < 18.5 && lvl > 0) { if (++ps.good >= 3 && now > ps.ban) { lvl--; ps.good = 0; } else return; } else { ps.good = 0; return; }
+      scale = STEP[lvl]; ps.hold = now + 400;
     }
     function frame(o) { /* the shared numbers of one pass */
       FB.set(o.vp, 0); FB.set(o.vp0, 16); FB.set(o.ivp, 32); FB.set(o.v, 48); FB.set(o.eye, 64); FB[67] = o.T; FB.set([o.w, o.h, o.asp, small ? 1 : 0], 68); FB.set(o.wave, 72); FB.set(o.flip, 76); FB.set([hand.sx, hand.sy, hand.v, o.dt], 80); FB.set([o.clip || 0, o.pass || 0, o.px, o.build], 84); FB.set([o.P, o.apart, 1, 0], 88); FB.set([0, 0, 0, 0], 92);
@@ -201,18 +225,18 @@
 
     /* o: a, b which projects; mix how far a has become b; qa, qb how far through each; cards [x,y,w,h,shade]; W, H, dpr, rect */
     function draw(o) {
-      var now = o.now, dt = Math.min(60, now - last); if (last === 0 || now - last > 400 || dt <= 0) { dt = 16; hand.px = hand.x; hand.py = hand.y; } last = now; box = o.rect; live = o.live; want(o.a); want(o.b); feed(soft ? 40 : 7);
+      var now = o.now, raw = now - last, dt = Math.min(60, raw); if (last === 0 || now - last > 400 || dt <= 0) { dt = 16; hand.px = hand.x; hand.py = hand.y; } last = now; box = o.rect; live = o.live; want(o.a); want(o.b); feed(soft ? 40 : 7);
       var wa = W4[o.a], wb = W4[o.b], asp = o.W / o.H, k = 1 - Math.exp(-dt / 40), TT = now / 1000 % 3600; W4.forEach(function (w) { w.seen = w === wa || w === wb; });
       var idle = now - hand.t > 1600; if (idle) { var g = TT * .55; hand.x += (.5 + .36 * Math.sin(g * 1.3) * Math.cos(g * .37) - hand.x) * .035 * dt / 16; hand.y += (.5 + .33 * Math.sin(g * .9 + 1.2) - hand.y) * .035 * dt / 16; }
       hand.sx += (hand.x - hand.sx) * k; hand.sy += (hand.y - hand.sy) * k;
       var vx = (hand.x - hand.px) / dt * 16, vy = (hand.y - hand.py) / dt * 16, sp = Math.hypot(vx * asp, vy); hand.v += (Math.min(1, sp * 26) - hand.v) * .35;
       var kc = 1 - Math.exp(-dt / 95), tx0 = pan !== null ? pan : tilt && small ? tilt[0] : small && idle ? Math.sin(TT * .25) * .7 : (hand.sx - .5) * 2, ty0 = tilt && small ? tilt[1] : (hand.sy - .5) * 2; cam[0] += (tx0 - cam[0]) * kc; cam[1] += (ty0 - cam[1]) * kc; if (dbg) cam = dbg.slice();
-      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true); sizes(o);
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true); sizes(o); noise();
       /* the painted light */
       frame({ vp: ID, vp0: ID, ivp: ID, v: ID, eye: [0, 0, 0], T: TT, w: trail.w, h: trail.h, asp: asp, wave: [0, 0, 0, 0], flip: [0, 0, 0, 0], dt: dt / 1000, px: 1, build: 1, P: 0, apart: 0 });
       pass(Q.trail, { uT: { tex: trail.t, at: 0 }, uSeg: [hand.px, hand.py, hand.x, hand.y], uVel: [vx * 30, vy * 30], uPx: [1.2 / trail.w, 1.2 / trail.h], uAsp: asp, uRad: (small ? .085 : .115) * (1 + .5 * hand.v), uAmt: Math.min(1, (idle ? .1 : .42 + hand.v * .6) * dt / 16), uKeep: Math.exp(-dt / (idle ? 1500 : 950)), uKeep2: Math.exp(-dt / 1500), uSub: .0022 * dt / 16 }, trail2);
       var sw = trail; trail = trail2; trail2 = sw; hand.px = hand.x; hand.py = hand.y;
-      if (!fq && !dbg) { if (dt > 26) slow += dt > 45 ? 2.5 : 1; else slow = Math.max(0, slow - .4); if (slow > 12 && scale > .35) { scale = Math.max(.35, scale * .82); slow = 0; } }
+      pace(now, raw);
       var ra = wa.on, rb = wb.on, mix = o.mix; if (!ra && rb) mix = 1; if (!rb) mix = 0;
       if (!ra && !rb) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Math.round(o.W * o.dpr), Math.round(o.H * o.dpr)); return; }
       var wr = 0; if (wave) { wr = (now - wave.t) / 1700; if (wr >= 1) { land(); wr = 0; } }
@@ -230,7 +254,7 @@
       function sunOn(x) { var s = x.w.sun; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, s ? s.t : shadow0); E.sun = s ? s.m : ID; }
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       /* shadows of the sun, once per world */
-      list.forEach(function (x) { var s = x.w.w.shadow; if (!s || x.w.sun) return; var n = small ? 1024 : 2048, t = depthTex(n), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.viewport(0, 0, n, n); gl.clear(gl.DEPTH_BUFFER_BIT); var e = V.add(s.at, V.mul(V.norm(s.dir), s.size * 2)), m = mm(ortho(s.size, .1, s.size * 4), look(e, s.at)); bindShared(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, shadow0); E.sun = ID; frame({ vp: m, vp0: x.vp, ivp: x.ivp, v: x.v, eye: x.c.eye, T: TT, w: n, h: n, asp: 1, wave: [0, 0, 0, 0], flip: [0, 0, 0, 0], pass: 2, dt: 0, px: 1, build: 1, P: x.P, apart: 0 }); E.solid(); x.w.w.draw(2, x); x.w.sun = { t: t, m: m, f: f }; });
+      list.forEach(function (x) { var s = x.w.w.shadow; if (!s || x.w.sun) return; var n = small ? 2048 : 4096, t = depthTex(n), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.viewport(0, 0, n, n); gl.clear(gl.DEPTH_BUFFER_BIT); var e = V.add(s.at, V.mul(V.norm(s.dir), s.size * 2)), m = mm(ortho(s.size, .1, s.size * 4), look(e, s.at)); bindShared(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, shadow0); E.sun = ID; frame({ vp: m, vp0: x.vp, ivp: x.ivp, v: x.v, eye: x.c.eye, T: TT, w: n, h: n, asp: 1, wave: [0, 0, 0, 0], flip: [0, 0, 0, 0], pass: 2, dt: 0, px: 1, build: 1, P: x.P, apart: 0 }); E.solid(); x.w.w.draw(2, x); x.w.sun = { t: t, m: m, f: f }; });
       /* the mirror */
       var mir = list.filter(function (x) { return x.w.w.mirror !== undefined; });
       if (mir.length) { gl.bindFramebuffer(gl.FRAMEBUFFER, R.mir.f); gl.viewport(0, 0, R.mir.w, R.mir.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); bindShared(); gl.frontFace(gl.CW); mir.forEach(function (x) { sunOn(x); go(x, 1, R.mir.w, R.mir.h); E.solid(); x.w.w.draw(1, x); }); gl.frontFace(gl.CCW); }

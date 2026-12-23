@@ -172,7 +172,7 @@
   }
   function draw(W, Hh, now, st, s, o) {
     var mob = W < 768, alpha = o.alpha;
-    var dpr = Math.min(devicePixelRatio || 1, 1.5);
+    var dpr = Math.min(devicePixelRatio || 1, worlds && worlds.code ? 2 : 1.5);
     gl.uniform2f(U.uRes, W, Hh); gl.uniform2f(U.uC, o.x, o.y); gl.uniform2f(U.uSize, o.w, o.h);
     gl.uniform1f(U.uBow, o.bow); gl.uniform1f(U.uTilt, o.tilt); gl.uniform1f(U.uBulge, o.bulge); gl.uniform1f(U.uF, Math.max(W, Hh) * 1.4);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[st.i]); gl.uniform1i(U.uTex, 0);
@@ -235,15 +235,22 @@
     }
     var A = at(x, n);
     window.__crtK = window.__crtK0 = A.k;
-    var sr = stage.getBoundingClientRect(), W = sr.width, Hh = sr.height, dpr = Math.min(devicePixelRatio || 1, 1.5);
-    if (sr.bottom < 0 || sr.top > innerHeight) { lightOff(); return; }
+    var sr = stage.getBoundingClientRect(), W = sr.width, Hh = sr.height, dpr = Math.min(devicePixelRatio || 1, worlds && worlds.code ? 2 : 1.5);
+    if (sr.bottom < 0 || sr.top > innerHeight) {
+      lightOff();
+      /* the code worlds take a moment to build: done in small bites while the page above is still being looked at */
+      if (worlds && worlds.code && sr.top > 0 && document.readyState === 'complete') { worlds.want(0); if (now > 6000) worlds.want(1); worlds.rest(); }
+      return;
+    }
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
     gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(.027, .027, .027, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     var vis = {};
     A.list.forEach(function (st) { vis[st.i] = st; });
     its.forEach(function (it, i) {
       source(i, it);
-      var cube = srcs[i].cube, near = !!vis[i]; it.classList.toggle('is-near', near); it.classList.toggle('is-cube', srcs[i].white);
+      var cube = srcs[i].cube, near = !!vis[i], hold = A.list.length === 1 && A.list[0];
+      /* the next film is running before its card comes up */
+      if (hold && i === hold.i + 1 && hold.h > .35) near = true; it.classList.toggle('is-near', near); it.classList.toggle('is-cube', srcs[i].white);
       var sv = it.querySelector('section-video'); if (near && sv && !cube) { sv.offstage = false; if (sv.play) sv.play(); }
       /* the words show while the project fills the screen */
       var bd = it.querySelector('.ph-body'), st = vis[i], op = 0;
