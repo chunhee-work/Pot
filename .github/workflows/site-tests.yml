@@ -1,0 +1,55 @@
+# The site's own tests, on every PR and on every commit that reaches the production branch. The result to look at, and to
+# require in branch protection, is `site-tests`.
+name: site-tests
+
+on:
+  pull_request:
+  push:
+    branches: [claude/chun-hee-portfolio-8ptzy9]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: a browser, outside the repository
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: the site on this machine
+        run: |
+          node tests/serve.mjs &
+          timeout 20 sh -c 'until curl -sf http://localhost:8080/ >/dev/null; do sleep 0.2; done'
+      - name: the demo's spending brakes, and one work history on three pages
+        if: matrix.part == '1/6'
+        run: |
+          node tests/danial.mjs
+          node tests/experience.mjs
+      - name: what a visitor does
+        env:
+          PART: ${{ matrix.part }}
+        run: node tests/review-flows.mjs
+
+  site-tests:
+    if: always()
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.part.result }}" = success

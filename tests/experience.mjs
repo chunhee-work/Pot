@@ -1,5 +1,5 @@
 // Home, About and CV must show the same work history: all three render from experience.js.
-// Run: node tests/experience.mjs [baseUrl]   (default http://localhost:8080)
+// Run: node tests/serve.mjs, then node tests/experience.mjs [baseUrl]   (default http://localhost:8080)
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }

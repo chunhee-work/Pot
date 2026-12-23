@@ -1,0 +1,52 @@
+// Serves the site on this computer the way Vercel serves it: rewrites, redirects, headers and the 404 page come from
+// vercel.json, files named in .vercelignore are missing, and /api/* runs the real function.
+// Run: node tests/serve.mjs [port]   (default 8080)
+import { execFileSync } from 'node:child_process';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const port = Number(process.argv[2] || 8080);
+const { rewrites = [], redirects = [], headers = [] } = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+// only plain paths and (.*) are used in vercel.json; say so instead of quietly serving something else than Vercel would
+for (const r of [...rewrites, ...redirects, ...headers]) if (/:\w/.test(r.source) || r.has || r.missing) throw new Error(`tests/serve.mjs cannot follow this vercel.json rule: ${JSON.stringify(r)}`);
+const fits = (url) => (r) => new RegExp(`^${r.source}$`).test(url);
+// git reads .vercelignore with the same pattern rules as .gitignore, so ask git which files it hides
+const hidden = new Set(existsSync(path.join(root, '.vercelignore'))
+  ? execFileSync('git', ['ls-files', '-z', '-ci', '--exclude-from=.vercelignore'], { cwd: root }).toString().split('\0').filter(Boolean) : []);
+/** The file behind an address, or undefined: outside the site, hidden, or not there. */
+function served(url) {
+  const name = path.normalize(url).replace(/^\/+/, ''), file = path.join(root, name);
+  if (!name.startsWith('..') && !name.startsWith('.git/') && name !== '.git' && !hidden.has(name) && existsSync(file) && statSync(file).isFile()) return file;
+}
+const TYPES = { html: 'text/html; charset=utf-8', js: 'application/javascript', mjs: 'application/javascript', css: 'text/css', json: 'application/json', xml: 'text/xml', txt: 'text/plain', pdf: 'application/pdf',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', mp4: 'video/mp4', webm: 'video/webm', woff2: 'font/woff2', glb: 'model/gltf-binary' };
+
+http.createServer(async (req, res) => {
+  let url;
+  try { url = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return res.writeHead(400).end(); }
+  const to = redirects.find(fits(url));
+  if (to) return res.writeHead(to.permanent ? 308 : 307, { location: to.destination }).end();
+  const api = /^\/api\/([\w-]+)$/.exec(url);
+  if (api && existsSync(path.join(root, 'api', `${api[1]}.js`))) return require(path.join(root, 'api', `${api[1]}.js`))(req, res);
+
+  const file = served(url) ?? served(decodeURIComponent(rewrites.find(fits(url))?.destination ?? url)) ?? path.join(root, '404.html');
+  let status = file.endsWith('/404.html') ? 404 : 200;
+  const { size } = statSync(file);
+  const head = { 'content-type': TYPES[path.extname(file).slice(1)] || 'application/octet-stream', 'accept-ranges': 'bytes' };
+  for (const h of headers.filter(fits(url)).flatMap((r) => r.headers)) head[h.key.toLowerCase()] = h.value;
+  let start = 0, end = size - 1;
+  const range = status === 200 && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''); // videos are asked for in pieces
+  if (range && (range[1] || range[2])) {
+    start = range[1] ? Number(range[1]) : size - Number(range[2]);
+    if (range[1] && range[2]) end = Math.min(Number(range[2]), end);
+    status = 206; head['content-range'] = `bytes ${start}-${end}/${size}`;
+  }
+  res.writeHead(status, { ...head, 'content-length': end - start + 1 });
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(file, { start, end }).pipe(res);
+}).listen(port, () => console.log(`http://localhost:${port}`));

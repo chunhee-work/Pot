@@ -1,5 +1,5 @@
 // Review flows that must hold on every build. Clicks like a visitor, in a full browser.
-// Run: node tests/review-flows.mjs [baseUrl]   (default http://localhost:8080)
+// Run: node tests/serve.mjs, then node tests/review-flows.mjs [baseUrl]   (default http://localhost:8080)
 //   1. Contact in the nav opens /contact (its own page, nothing above it) from every page
 //   5. footer/badge contrast, skyline behind contact, /about clear of nav, home has no script errors
 //   7. Projects heroes: four projects in order while scrolling, one at a time, bottom-right corner empty
@@ -17,6 +17,9 @@ const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
 const browser = await pw.chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => pw.chromium.launch());
 const WIDTHS = [1280, 390];
 const rows = [];
+// PART=2/6 runs every sixth case starting with the second, so CI can run six parts at the same time. Without it: every case.
+const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
+let nth = 0; const notMine = () => nth++ % PARTS !== PART - 1;
 const log = (ok, name, detail) => { rows.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  — ' + detail : '')); };
 const ctxFor = (w) => browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
 async function press(p, w, loc) {
@@ -34,6 +37,7 @@ async function waitUrl(p, re, ms = 5000) {
 /* 1. Contact is its own page (Chun Hee, 2026-11-21): Contact in the nav opens /contact, the heading is on screen,
       and there is nothing above it to scroll back into */
 for (const w of WIDTHS) for (const path of ['/', '/about', '/land-of-hope', '/the-chill-gallery', '/oeru', '/projects', '/process', '/cv', '/no-such-page']) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(800);
@@ -59,6 +63,7 @@ for (const w of WIDTHS) for (const path of ['/', '/about', '/land-of-hope', '/th
 /* 1b. Home first screen (Chun Hee's restored hero): the round portrait is visible between CHUN and HEE,
        the capsule nav is hidden, and the role line at the top is not covered. Checked right after first paint and once settled. */
 for (const w of [390, 768, 1024, 1440]) for (const when of ['first paint', 'settled']) {
+  if (notMine()) continue;
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : (w < 900 ? 1024 : 800) }, isMobile: w < 500, hasTouch: w < 500 });
   const p = await ctx.newPage();
   try {
@@ -82,6 +87,7 @@ for (const w of [390, 768, 1024, 1440]) for (const when of ['first paint', 'sett
 
 /* 2. Production line */
 for (const w of WIDTHS) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     await p.goto(base + '/land-of-hope', { waitUntil: 'load' }); await p.waitForTimeout(800);
@@ -104,6 +110,7 @@ for (const w of WIDTHS) {
 
 /* 2b. Production line card is a plain link: one real mouse click on the sphere itself, nothing on the page cancels it */
 for (const w of WIDTHS) for (const spot of ['sphere', 'label']) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     await p.goto(base + '/land-of-hope', { waitUntil: 'load' }); await p.waitForTimeout(800);
@@ -133,6 +140,7 @@ async function where(p) {
     return { at: location.pathname + location.hash, top: b ? Math.round(b.top) : null, vh: innerHeight }; });
 }
 for (const w of WIDTHS) for (const [from, page, id] of ANCH) for (const how of ['fresh load', 'hash change on home']) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     if (how !== 'fresh load') { await p.goto(base + '/', { waitUntil: 'load' }); await p.waitForTimeout(800); }
@@ -153,6 +161,7 @@ const DIALOGS = [
 const isOpen = (p, box) => p.evaluate((sel) => { const d = document.querySelector(sel); if (!d) return false;
   return !d.hidden && getComputedStyle(d).visibility !== 'hidden' && getComputedStyle(d).display !== 'none'; }, box);
 for (const w of WIDTHS) for (const [name, page, trigger, box] of DIALOGS) for (const how of ['as opened', 'after clicking inside it']) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     await p.goto(base + page, { waitUntil: 'load' }); await p.waitForTimeout(800);
@@ -181,6 +190,7 @@ const CONTRAST = () => {
   window.__ratio = (e) => { const f = lum(getComputedStyle(e).color), b = lum(bgOf(e)); return (Math.max(f, b) + 0.05) / (Math.min(f, b) + 0.05); };
 };
 for (const w of [390, 1280]) for (const page of ['/projects', '/process']) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     await p.goto(base + page, { waitUntil: 'load' }); await p.waitForTimeout(600); await p.evaluate(CONTRAST);
@@ -195,6 +205,7 @@ for (const w of [390, 1280]) for (const page of ['/projects', '/process']) {
   await ctx.close();
 }
 for (const w of [390, 768, 1024, 1440]) for (const page of ['/', '/about']) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     await p.goto(base + page, { waitUntil: 'load' }); await p.waitForTimeout(600);
@@ -205,6 +216,7 @@ for (const w of [390, 768, 1024, 1440]) for (const page of ['/', '/about']) {
   await ctx.close();
 }
 for (const w of [390, 768, 1024, 1440]) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     await p.goto(base + '/about', { waitUntil: 'load' }); await p.waitForTimeout(1000);
@@ -214,6 +226,7 @@ for (const w of [390, 768, 1024, 1440]) {
   await ctx.close();
 }
 for (const w of [390, 768, 1024, 1280, 1440]) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   try {
@@ -241,6 +254,7 @@ async function pixelDiff(a, b) {
   }, [a.toString('base64'), b.toString('base64')]);
 }
 for (const w of [390, 768, 1024, 1280, 1440]) for (const page of ['/', '/about']) {
+  if (notMine()) continue;
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : (w < 900 ? 1024 : 800) }, isMobile: w < 500, hasTouch: w < 500 });
   const p = await ctx.newPage();
   try {
@@ -266,6 +280,7 @@ for (const w of [390, 768, 1024, 1280, 1440]) for (const page of ['/', '/about']
       projects in order, one at a time, each hero fits the screen, the button opens that project,
       and no mark or caption sits in the hero's bottom-right corner (only the hero's own words) */
 for (const w of [390, 1280, 1440]) {
+  if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
     await p.goto(base + '/', { waitUntil: 'load' }); await p.waitForTimeout(800);
@@ -293,4 +308,4 @@ for (const w of [390, 1280, 1440]) {
 await browser.close();
 const fails = rows.filter((x) => !x).length;
 console.log(`\n${rows.length - fails}/${rows.length} passed against ${base}`);
-process.exit(fails ? 1 : 0);
+process.exit(fails || !rows.length ? 1 : 0);
