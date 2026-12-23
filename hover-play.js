@@ -5,6 +5,7 @@
    triggers it, nor does a visitor who asked for less motion, and a film that
    cannot play simply leaves the still where it was. */
 (function () {
+  if (window.__hp) return; window.__hp = 1; // the page runtime runs this file twice: one copy is enough
   var HOST = 'https://www.youtube-nocookie.com';
   /* YouTube lays its title, logo and a pause mark over the first seconds of any
      film, at a fixed size. The player is laid out this many times larger than

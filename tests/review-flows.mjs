@@ -298,7 +298,7 @@ const YT_STUB = `<script>window.state=-1;let up=null;
 const say=(info)=>up&&up.postMessage(JSON.stringify({event:'infoDelivery',info}),'*');
 const set=(s)=>{window.state=s;say({playerState:s})};
 addEventListener('message',(e)=>{const d=JSON.parse(e.data);if(d.event==='listening'){up=e.source;say({playerState:window.state})}
-if(d.func==='playVideo')setTimeout(()=>set(1),60);if(d.func==='pauseVideo')setTimeout(()=>set(2),60)});
+if(d.func==='playVideo'){window.plays=(window.plays||0)+1;setTimeout(()=>set(1),60)}if(d.func==='pauseVideo')setTimeout(()=>set(2),60)});
 if(/autoplay=1/.test(location.search)&&/mute=1/.test(location.search))setTimeout(()=>set(1),250);</script>`;
 const filmPage = async (path, opts = {}) => {
   const ctx = await browser.newContext({ viewport: { width: opts.touch ? 390 : 1280, height: 800 }, isMobile: !!opts.touch, hasTouch: !!opts.touch, reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
@@ -349,7 +349,8 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
     log(on.seen.length === 1 && !off.running.length && !off.seen.length, 'Moving off a film card stops it and brings the still back', `while over: ${on.seen.length} playing, after: ${off.running.length}`);
     await pointAt(p, id); await p.waitForTimeout(700);
     const again = await playing(p);
-    log(again.seen.join() === id, 'Pointing at the same card again plays it again', again.seen.join() || 'nothing');
+    const plays = await (await (await p.$(`[data-lb-yt="${id}"] iframe`)).contentFrame()).evaluate(() => window.plays);
+    log(again.seen.join() === id && plays === 1, 'Pointing at the same card again plays it again, asked once', `${again.seen.join() || 'nothing'}, asked ${plays} time(s)`);
     await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(700);
     const r = await playing(p), big = await isOpen(p, '[data-lightbox]');
     const src = await p.evaluate(() => document.querySelector('[data-lb-frame]').getAttribute('src') || '');
