@@ -1,5 +1,5 @@
 /* The Chill Gallery: every screen of the live game, desktop and phone.
-   ?gs=c one long strip (default, picked by Chun Hee 2026-12-23), ?gs=a one window that runs through all of them, ?gs=b a binder of cards, ?gs=d a wheel, ?gs=0 none.
+   ?gs=d a wheel (default, picked by Chun Hee 2026-12-23), ?gs=a one window that runs through all of them, ?gs=b a binder of cards, ?gs=c one long strip, ?gs=0 none.
    Everything below is built once inside <gacha-screens>, so the page runtime never re-renders it. */
 (function () {
   if (window.customElements && customElements.get('gacha-screens')) return;
@@ -42,7 +42,7 @@
 {"g":"Account","s":[{"id":"more","t":"Menu","r":"more","n":"Everything that is not a daily action, each with a line saying what it is.","p":["more-p-c38387592b.webp",546,1181]},
 {"id":"referral","t":"Referral Program","r":"referral","n":"The link, the bonus and the earnings on one page, in that order.","d":["referral-d-b7e53ffb69.webp",1320,825],"p":["referral-p-b12e034139.webp",546,1181]},
 {"id":"settings","t":"Settings","r":"settings","n":"Account, sound, connections. Sign out is the only red on the page.","d":["settings-d-e9c84a5291.webp",1320,825],"p":["settings-p-0ece75b11a.webp",546,1181]}]}];
-  var m = /[?&]gs=([abcd0])/.exec(location.search), LOOK = m ? m[1] : 'c';
+  var m = /[?&]gs=([abcd0])/.exec(location.search), LOOK = m ? m[1] : 'd';
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var apple = /Apple/.test(navigator.vendor || '');
   var ALL = [];
@@ -327,9 +327,9 @@
     var list = ['film', 'pack', 'signin', 'home', 'refills', 'vault', 'card', 'roster', 'forge', 'battle', 'arena', 'report', 'bounty', 'leaderboard', 'skills', 'pulse']
       .map(function (id) { return ALL.filter(function (s) { return s.id === id; })[0]; }), N = list.length;
     var STEP = 40, DRUM = 2.22, LENS = 2.7, RING_R = 1.14, BOW = 1.82, CULL = 1.6, EASE = .12, SETTLE = 140;
-    var small = matchMedia('(max-width: 899px) and (orientation: portrait)'), M = {}, turn = 0, target = 0, active = -1, raf = 0, rest = 0, open, seen = false;
+    var small = matchMedia('(max-width: 899px) and (orientation: portrait)'), M = {}, turn = 0, target = 0, active = -1, raf = 0, rest = 0, was = 0, open, seen = false;
     var drum = h('div', 'gs-wdrum'), stage = h('div', 'gs-wstage', {}, [drum]);
-    var label = h('div', 'gs-wlabel', {}, [h('h2', '', { html: 'Gacha <b>’26</b>' }), h('p', '', { text: 'Scroll to turn it' })]);
+    var label = h('div', 'gs-wlabel', {}, [h('h2', '', { html: 'Gacha <b>screens</b>' }), h('p', '', { text: 'Scroll to turn it' })]);
     var name = h('h3', 'gs-wname'), note = h('p', 'gs-note'), count = h('span', 'gs-count'), say = h('div', 'gs-wsay', {}, [count, name, note]);
     var index = h('ol', 'gs-windex', { 'aria-label': 'Screens on the wheel' });
     var pin = h('div', 'gs-wpin', {}, [stage, label, say, index, h('p', 'gs-src', { text: NOTE + ' Open one to step through all ' + ALL.length + '.' })]), tall = h('div', 'gs-tall', {}, [pin]);
@@ -366,9 +366,11 @@
     }
     function read() { var raw = clamp(-tall.getBoundingClientRect().top / M.unit, 0, N); target = reduced ? Math.round(raw) : raw; }
     function go(i) { scrollTo({ top: scrollY + tall.getBoundingClientRect().top + clamp(i, 0, N) * M.unit, behavior: 'instant' }); read(); kick(); }
-    function draw() {
+    function draw(now) {
       raf = 0; if (!M.unit) return;
-      var gap = target - turn; turn = Math.abs(gap) < .0005 || reduced ? target : turn + gap * EASE;
+      /* EASE is per 60 Hz frame; a faster screen draws more often and takes smaller steps, so the wheel turns at one speed everywhere */
+      var gap = target - turn, k = 1 - Math.pow(1 - EASE, (was ? clamp(now - was, 0, 100) : 1000 / 60) * .06);
+      turn = Math.abs(gap) < .0005 || reduced ? target : turn + gap * k; was = turn === target ? 0 : now;
       var m = clamp(turn, 0, 1), pos = Math.max(0, turn - 1), R = Math.PI / 180;
       drum.style.transform = 'translateZ(' + -m * M.drum + 'px)';
       cards.forEach(function (c, i) {
