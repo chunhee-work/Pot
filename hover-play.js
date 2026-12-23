@@ -168,7 +168,7 @@
     var a = card._hpA, v = card._hp;
     if (!v) { // the mouse was faster: this film gets the line to itself
       wait = card;
-      loads.forEach(function (l) { if (l._hpFor !== card && !(l._hpFor && quick())) l.abort(); }); // its own opening may come through
+      loads.forEach(function (l) { if (l._hpFor !== card && !(l._hpFor && quick(1000))) l.abort(); }); // its own opening may come through
       v = film(card);
     }
     if (a && v.readyState < 3) { if (a.currentTime) a.currentTime = 0; v = a; } else card.classList.add('hp-wait');
@@ -188,14 +188,14 @@
     if (v && !v.ended) document.hidden ? v.pause() : v.play().catch(function () {}); // an opening at its end stays there
   });
 
-  /* fetch ahead, for a mouse and a line that can spare it. On a quick line all the
-     openings together, right after the page's own film if that is on screen. Then,
-     or first on any other line, only for cards the visitor lingers near and one at a
-     time, so what is on screen keeps the line */
+  /* fetch ahead, for a mouse and a line that can spare it. All the openings
+     together: from 40 Mbps at once, from 8 Mbps after the page's own film if that is
+     on screen. Then, or first on any other line, only for cards the visitor lingers
+     near and one at a time, so what is on screen keeps the line */
   var ext = document.createElement('video').canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4';
-  function quick() { // going by the page itself and the files it has fetched so far: 8 Mbps and up. Nothing to go by: not quick
+  function quick(rate) { // bytes per ms, going by the page itself and the files it has fetched so far. Nothing to go by: not quick
     return performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource')).some(function (r) {
-      return r.transferSize > 15e3 && r.transferSize / (r.responseEnd - r.responseStart) > 1000;
+      return r.transferSize > 15e3 && r.transferSize / (r.responseEnd - r.responseStart) > rate;
     });
   }
   var late; // the page has been open long enough: no more waiting for its own film
@@ -207,7 +207,7 @@
   }
   function next() {
     if (wait) return;
-    if (openings.length && quick() && !busy()) openings.splice(0).forEach(function (card) { get(card, '_hpA', '-a', opening, openings); });
+    if (openings.length && (quick(5000) || quick(1000) && !busy())) openings.splice(0).forEach(function (card) { get(card, '_hpA', '-a', opening, openings); });
     while (queue.length && !loads.length) {
       if (queue[0]._hpA === undefined) get(queue[0], '_hpA', '-a', opening, queue); // once: a card without its opening does with the whole clip
       if (!loads.length) get(queue.shift(), '_hp', '', film, queue);

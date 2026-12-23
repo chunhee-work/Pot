@@ -402,7 +402,7 @@ for (const [path, count] of [['/land-of-hope', 7], ['/the-chill-gallery', 1]]) {
   await ctx.close();
 }
 { // pointed at while the card's own opening is still on its way: that one is let through, and plays the moment it is here
-  const { ctx, p } = await filmPage('/land-of-hope', { slow: 2000, slowOpenings: 1600 });
+  const { ctx, p } = await filmPage('/land-of-hope', { slow: 2000, slowOpenings: 1300 });
   try {
     const id = (await filmCards(p))[4]; await pointAt(p, id, 0); await p.waitForTimeout(1300);
     const early = await playing(p); await p.waitForTimeout(1800); const r = await playing(p);
@@ -439,12 +439,12 @@ for (const [name, line] of [['On a slow line', 500], ['With nothing to tell how 
   } catch (e) { log(false, `${name} openings come with their cards`, e.message.split('\n')[0]); }
   await ctx.close();
 }
-{ // a quick line too starts with the film the visitor is looking at
-  const { ctx, p, net } = await filmPage('/land-of-hope', { line: 5000, slowTop: 1200 });
+{ // so does a line that is quick, but not that quick (16 Mbps)
+  const { ctx, p, net } = await filmPage('/land-of-hope', { line: 2000, slowTop: 1200 });
   try {
     const ids = await filmCards(p); await p.waitForTimeout(1500);
-    log(net.early === 0 && new Set(net.openings).size === ids.length, 'On a quick line the openings come right after the film at the top', `${net.early} before it, ${new Set(net.openings).size} of ${ids.length} after`);
-  } catch (e) { log(false, 'On a quick line the openings come right after the film at the top', e.message.split('\n')[0]); }
+    log(net.early === 0 && new Set(net.openings).size === ids.length, 'At 16 Mbps the openings come right after the film at the top', `${net.early} before it, ${new Set(net.openings).size} of ${ids.length} after`);
+  } catch (e) { log(false, 'At 16 Mbps the openings come right after the film at the top', e.message.split('\n')[0]); }
   await ctx.close();
 }
 { // no connection the first time, back the second
