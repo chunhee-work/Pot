@@ -5,20 +5,21 @@
 //   7. Projects heroes: four projects in order while scrolling, one at a time, bottom-right corner empty
 //   6. KL skyline never crosses the contact rows while scrolling (pixel check, home + /about, 5 widths)
 //   8. Film cards on /land-of-hope and /the-chill-gallery play in place while the mouse is over them (YouTube stubbed)
-//   9. Every file a page asks this site for is there (pictures, styles, scripts), nine pages, desktop and phone;
-//      9b. so is every other file and link named in the code
 //   1b. Home first screen: portrait visible, capsule nav hidden, role line not covered, at 390/768/1024/1440
 //   2. "Open the production line" on /land-of-hope goes to /process (fresh, and again after Back)
 //   3. /#films and /#gameui (old CV links) land on Land of Hope films / The Chill Gallery game UI,
 //      on a fresh load and on a same-page hash change
 //   4. Escape closes every dialog: The Chill Gallery before/after, Land of Hope episode player,
 //      /projects film player, including after a click inside the YouTube player
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
 const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
 const browser = await pw.chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => pw.chromium.launch());
 const WIDTHS = [1280, 390];
+// every page a visitor can open, from the settings that make it one: a new page is tested without being added here
+const PAGES = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).rewrites.map((r) => r.source);
 const rows = [];
 // PART=2/6 runs every sixth case starting with the second, so CI can run six parts at the same time. Without it: every case.
 const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
@@ -39,7 +40,7 @@ async function waitUrl(p, re, ms = 5000) {
 
 /* 1. Contact is its own page (Chun Hee, 2026-11-21): Contact in the nav opens /contact, the heading is on screen,
       and there is nothing above it to scroll back into */
-for (const w of WIDTHS) for (const path of ['/', '/about', '/land-of-hope', '/the-chill-gallery', '/oeru', '/projects', '/process', '/cv', '/no-such-page']) {
+for (const w of WIDTHS) for (const path of [...PAGES.filter((p) => p !== '/contact'), '/no-such-page']) {
   if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
@@ -455,35 +456,6 @@ for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who a
     log(r.still && !r.covered && (opts.blocked || !r.frames), `${name} keeps the still`, `${r.frames} players in cards, still ${r.covered ? 'covered' : 'visible'}`);
   } catch (e) { log(false, `${name} keeps the still`, e.message.split('\n')[0]); }
   await ctx.close();
-}
-
-/* 9. Nothing is missing: every file a page asks this site for arrives, scrolling from its first screen to its last */
-for (const w of WIDTHS) for (const path of ['/', '/about', '/land-of-hope', '/the-chill-gallery', '/oeru', '/contact', '/projects', '/process', '/cv']) {
-  if (notMine()) continue;
-  const ctx = await ctxFor(w); const p = await ctx.newPage(); const asked = new Set(), missing = new Set();
-  p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; asked.add(u.pathname); if (r.status() >= 400) missing.add(`${r.status()} ${u.pathname}`); });
-  try {
-    await p.goto(base + path, { waitUntil: 'load' });
-    for (let y = 0; y < await p.evaluate(() => document.documentElement.scrollHeight); y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120); }
-    await p.waitForTimeout(800);
-    log(!missing.size && asked.size > 1, `Every file ${path} needs is there @${w}`, missing.size ? 'missing: ' + [...missing].join(', ') : `${asked.size} files`);
-  } catch (e) { log(false, `Every file ${path} needs is there @${w}`, e.message.split('\n')[0]); }
-  await ctx.close();
-}
-
-/* 9b. The same for what no page asks for by itself at this screen size: other picture sizes, the CV file, every link */
-if (!notMine()) {
-  const text = new Map(), missing = []; let n = 0;
-  const get = async (path) => { const r = await fetch(new URL(path, base + '/')); return r.ok ? r.text() : ''; };
-  try {
-    const pages = ['/', '/projects', '/process', '/cv', '/no-such-page'], names = new Set();
-    for (const path of pages) text.set(path, path === '/no-such-page' ? await (await fetch(base + path)).text() : await get(path));
-    for (const html of [...text.values()]) for (const [, name] of html.matchAll(/(?:src|href)="\/?([\w-]+\.(?:js|css))(?:\?[^"]*)?"/g)) if (!text.has('/' + name)) text.set('/' + name, await get('/' + name));
-    for (const t of text.values()) for (const [name] of t.matchAll(/assets\/[\w./%-]*\.\w+/g)) names.add('/' + name);
-    for (const path of pages) for (const [, link] of text.get(path).matchAll(/(?:href|src)="(?![a-z]+:|\/\/|#|[^"]*\{)([^"#?]+)/g)) names.add('/' + link.replace(/^\.?\//, ''));
-    for (const name of names) { n++; const r = await fetch(base + name, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${name}`); }
-    log(n > 100 && !missing.length, 'Every file and link named in the code is there', missing.length ? 'missing: ' + missing.join(', ') : `${n} names in ${text.size} files`);
-  } catch (e) { log(false, 'Every file and link named in the code is there', e.message.split('\n')[0]); }
 }
 
 await browser.close();

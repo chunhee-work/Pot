@@ -5,8 +5,9 @@
  *   Grok  a routine in the Grok app. This calls its webhook and waits: it reads the issue by itself and answers as chunhee00.
  *   Dots  an OpenAI model. Its answer is posted from here with what it cost, and it stops at a monthly ceiling.
  * Every round leaves one comment per reviewer, headed «Grok plan review GPR-<issue>-<round>» (Dots: DPR), with numbered
- * findings and the last line «Verdict: ready to build» or «Verdict: fix the musts first». A must changes the plan in the issue;
- * every finding gets a reply in a comment that starts with «Answers to»; then «/review» again. Test: tests/plan-review.mjs.
+ * findings and the last line «Verdict: ready to build» or «Verdict: fix the musts first». Every finding gets a reply in a
+ * comment that starts with «Answers to»; a must changes the plan in the issue. Then building can start. «/review» again asks
+ * for another round. Test: tests/plan-review.mjs.
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -74,7 +75,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
     const mine = comments.filter((c) => by.includes(c.user?.login) && heading.test(c.body))
     const round = new Set(mine.map((c) => heading.exec(c.body)[0])).size + 1
     if (round > MAX_ROUNDS) {
-      await say(`${name} 已经审过 ${MAX_ROUNDS} 轮，不再审。要不要照现在的计划做，请 Chun Hee 决定。`)
+      await say(`${name} 已经审过 ${MAX_ROUNDS} 轮，不再审。回答完它的意见，就可以开工。`)
       continue
     }
     const id = `${kind}-${n}-${round}`

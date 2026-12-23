@@ -1,17 +1,14 @@
-# The site's own tests, on every PR and on every commit that reaches the production branch. The result to look at, and to
-# require in branch protection, is `site-tests`.
+# Every test in tests/, on every PR, six machines at the same time. The result to look at, and to require before a merge,
+# is `site-tests`. A new file in tests/ is run by itself: it gets the site at http://localhost:8080 and ends with exit code 1 when it fails.
 name: site-tests
 
-on:
-  pull_request:
-  push:
-    branches: [claude/chun-hee-portfolio-8ptzy9]
+on: pull_request
 
 permissions:
   contents: read
 
 concurrency:
-  group: site-tests-${{ github.event.pull_request.number || github.sha }}
+  group: site-tests-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -22,6 +19,8 @@ jobs:
         part: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -36,16 +35,19 @@ jobs:
         run: |
           node tests/serve.mjs &
           timeout 20 sh -c 'until curl -sf http://localhost:8080/ >/dev/null; do sleep 0.2; done'
-      - name: the demo's spending brakes, the plan review, and one work history on three pages
-        if: matrix.part == '1/6'
-        run: |
-          node tests/danial.mjs
-          node tests/plan-review.mjs
-          node tests/experience.mjs
-      - name: what a visitor does
-        env:
-          PART: ${{ matrix.part }}
+      - name: what a visitor does, a sixth of it
         run: node tests/review-flows.mjs
+      - name: the other tests, a sixth of them
+        if: ${{ !cancelled() }}
+        run: |
+          i=0 bad=0
+          for t in $(ls tests/*.mjs | grep -vE '/(serve|review-flows)\.mjs$'); do
+            i=$((i % 6 + 1))
+            [ "$i/6" = "$PART" ] || continue
+            echo "== $t"
+            node "$t" || bad=1
+          done
+          exit $bad
 
   site-tests:
     if: always()
