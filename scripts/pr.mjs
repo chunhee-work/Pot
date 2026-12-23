@@ -11,13 +11,16 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const REPO = 'chunhee-work/Pot'
+const TEAM = 'chunhee00s-projects', SITE = 'chunhee-portfolio' // at Vercel; the live site is https://SITE.vercel.app
 const TRIES = 10
 
 /** What the Vercel tool create_deployment is given to put one commit online. */
 const online = (ref, sha, target) => '  create_deployment ' + JSON.stringify({
-  slug: 'chunhee00s-projects',
-  requestBody: { name: 'chunhee-portfolio', project: 'chunhee-portfolio', ...(target && { target }), gitSource: { type: 'github', org: 'chunhee-work', repo: 'Pot', ref, sha } },
+  slug: TEAM,
+  requestBody: { name: SITE, project: SITE, ...(target && { target }), gitSource: { type: 'github', org: 'chunhee-work', repo: 'Pot', ref, sha } },
 })
+/** And the question what became of it. */
+const look = (idOrUrl) => 'get_deployment ' + JSON.stringify({ slug: TEAM, idOrUrl })
 
 /** Looks at pull request n. `gh(path)` reads that path of the repository from GitHub; `wait` gives GitHub a few seconds. */
 export async function stand(n, gh, wait, here = false) {
@@ -30,7 +33,14 @@ export async function stand(n, gh, wait, here = false) {
 
   say(`PR ${n}, ${pr.title}: ${pr.head.ref} into ${pr.base.ref}`)
   if (pr.merged) {
-    say('It is merged. A merge does not change the live site.', 'NEXT: put the newest commit of the live branch online:', online(live, newest, 'production'))
+    if (pr.base.ref !== live) { say(`It is merged into ${pr.base.ref}, not into the live branch. Nothing to do.`); return end() }
+    const undo = (await gh('/pulls?state=all&per_page=100')).find((p) => (p.merged_at || p.state === 'open') && new RegExp(`撤掉 #${n}(?!\\d)`).test(p.title))
+    say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
+      `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`,
+      'Another one? Put the newest online, wait until it is READY, and run this again:', online(live, newest, 'production'),
+      `The same? node tests/files.mjs https://${SITE}.vercel.app, open the changed pages yourself, then send Chun Hee their address and pictures.`,
+      undo ? `PR ${undo.number} (${undo.merged_at ? 'merged' : 'open'}) takes it back.`
+        : `Broken, or not wanted any more? What takes it back: git fetch origin ${live} && git switch -c undo-${n} FETCH_HEAD && git revert -m 1 ${pr.merge_commit_sha}, push, and a PR called «撤掉 #${n}»`)
     return end()
   }
   if (pr.state !== 'open') { say('It is closed without a merge. Nothing to do.'); return end() }
@@ -61,7 +71,8 @@ export async function stand(n, gh, wait, here = false) {
     pr = await gh(`/pulls/${n}`)
   }
   if (!trial) { say('GitHub has not looked at its last commit yet.', 'NEXT: run this again in a minute'); return end() }
-  say('A preview of the site as it will be after the merge:', online(pr.head.ref, trial))
+  say('A preview of the site as it will be after the merge:', online(pr.head.ref, trial),
+    `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: node tests/files.mjs https://<alias>, then open the changed pages.`)
 
   if (pr.draft) {
     say('It is a draft, and GitHub does not test drafts.', `NEXT: when it is finished, ${api}/pulls/${n}/ccr/ready_for_review -X POST (outside a Claude cloud session: gh pr ready ${n})`)
@@ -70,7 +81,7 @@ export async function stand(n, gh, wait, here = false) {
 
   const { workflow_runs: runs } = await gh(`/actions/workflows/site-tests.yml/runs?head_sha=${pr.head.sha}&per_page=100`)
   const test = runs.find((r) => r.conclusion !== 'skipped')
-  if (test && test.status !== 'completed') { say('site-tests is running. It takes about ten minutes.', 'NEXT: wait, then run this again'); return end() }
+  if (test && test.status !== 'completed') { say('site-tests is running. It takes five to ten minutes.', 'NEXT: wait, then run this again'); return end() }
   let note = ''
   if (test?.conclusion !== 'success') {
     const [job] = test ? (await gh(`/actions/runs/${test.id}/jobs`)).jobs : []
@@ -88,7 +99,7 @@ export async function stand(n, gh, wait, here = false) {
     note = ' Tests ran on another machine, not on GitHub.'
   }
   say(note ? 'The tests were green on this machine, and it has everything that is live.' : 'site-tests is green, and it has everything that is live.',
-    'NEXT: open the preview yourself, then ask Chun Hee with a decision card. After their yes, run this once more, merge with the line below, and run this again:',
+    'NEXT: look at the preview yourself, then ask Chun Hee with a decision card. After their yes, run this once more, merge with the line below, and run this again:',
     `  ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message="Approved by Chun Hee: <when>.${note}"`)
   return end(true)
 }

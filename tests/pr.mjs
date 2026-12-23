@@ -9,8 +9,8 @@ const good = { id: 66, status: 'completed', conclusion: 'success' }, red = { id:
 const job = (more = {}) => [{ id: 5, conclusion: 'failure', html_url: 'https://job/5', steps: [{ name: 'the tests', conclusion: 'failure' }], ...more }];
 
 /** Pull request 7 on a pretend GitHub. `pr` may be a list: GitHub answers the first, then the second, … then the last again and again.
-    `runs` are the runs of site-tests for its last commit, the newest first. */
-async function ask({ pr = {}, behind = 0, runs = [good], jobs = [], logs = {}, trial = [NEWEST, HEAD], here = false } = {}) {
+    `runs` are the runs of site-tests for its last commit, the newest first; `others` are the repository's newest pull requests. */
+async function ask({ pr = {}, behind = 0, runs = [good], jobs = [], logs = {}, trial = [NEWEST, HEAD], others = [], here = false } = {}) {
   const answers = [pr].flat(); let waits = 0;
   const said = await stand('7', async (path) => {
     if (path === '') return { default_branch: LIVE };
@@ -19,6 +19,7 @@ async function ask({ pr = {}, behind = 0, runs = [good], jobs = [], logs = {}, t
     if (path === '/pulls/7') return { number: 7, title: 'T', state: 'open', draft: false, merged: false, mergeable: true, merge_commit_sha: TRIAL,
       base: { ref: LIVE }, head: { ref: 'my-branch', sha: HEAD, repo: { full_name: 'chunhee-work/Pot' } }, ...(answers.length > 1 ? answers.shift() : answers[0]) };
     if (path === `/compare/${LIVE}...${HEAD}`) return { behind_by: behind };
+    if (path.startsWith('/pulls?state=all')) return others;
     if (path.startsWith('/actions/workflows/site-tests.yml/runs?') && path.includes(`head_sha=${HEAD}`)) return { workflow_runs: runs };
     if (path.startsWith('/actions/runs/77/jobs')) return { jobs };
     const job = /^\/actions\/jobs\/(\d+)\/logs$/.exec(path);
@@ -29,7 +30,7 @@ async function ask({ pr = {}, behind = 0, runs = [good], jobs = [], logs = {}, t
 }
 
 let r = await ask();
-check(r.ready && r.merge && r.preview && r.text.includes(`sha=${HEAD}`) && r.text.includes('Approved by Chun Hee') && !r.text.includes('"target"'), 'Tests green, nothing newer is live: shows the preview and how to merge exactly this commit', r.text);
+check(r.ready && r.merge && r.preview && r.text.includes('node tests/files.mjs') && r.text.includes(`sha=${HEAD}`) && r.text.includes('Approved by Chun Hee') && !r.text.includes('"target"'), 'Tests green, nothing newer is live: shows the preview and how to merge exactly this commit', r.text);
 r = await ask({ pr: { draft: true }, runs: [] });
 check(!r.ready && !r.merge && r.preview && /NEXT.*ready_for_review/s.test(r.text), 'A draft: a preview is possible, the next step is to mark it ready', r.text);
 r = await ask({ behind: 3, trial: [OLD, HEAD] });
@@ -60,8 +61,14 @@ r = await ask({ pr: [{ mergeable: null }, { mergeable: null }, {}] }); check(r.r
 r = await ask({ pr: { mergeable: null } }); check(!r.ready && !r.merge && !r.preview && /again/.test(r.text), 'GitHub never answers about conflicts: says so, promises nothing', r.text);
 r = await ask({ trial: [OLD, HEAD] }); check(r.waits > 2 && !r.ready && !r.merge && !r.preview && /again/.test(r.text), 'GitHub has not merged the last commit on trial yet: waits for it, then no preview', r.text);
 
-r = await ask({ pr: { merged: true, state: 'closed', merge_commit_sha: OLD } });
-check(!r.merge && r.text.includes(`"ref":"${LIVE}","sha":"${NEWEST}"`) && r.text.includes('"target":"production"'), 'Merged: puts the newest commit of the live branch online, also when others were merged since', r.text);
+const merged = { merged: true, state: 'closed', merge_commit_sha: OLD }, undo = { number: 9, title: '撤掉 #7：图片不见了', state: 'open', merged_at: null };
+r = await ask({ pr: merged, others: [{ ...undo, title: '撤掉 #77' }, { ...undo, state: 'closed' }] });
+check(!r.merge && r.text.includes(`"ref":"${LIVE}","sha":"${NEWEST}"`) && r.text.includes('"target":"production"') && r.text.includes('"idOrUrl":"chunhee-portfolio.vercel.app"'), 'Merged: the newest commit of the live branch goes online, also when others were merged since', r.text);
+check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 9\b/.test(r.text), 'Merged: names the command that takes exactly this merge back', r.text);
+for (const [what, more] of [['open', {}], ['merged', { state: 'closed', merged_at: '2026-01-01T00:00:00Z' }]]) {
+  r = await ask({ pr: merged, others: [{ ...undo, ...more }] }); check(r.text.includes(`PR 9 (${what})`) && !r.text.includes('git revert'), `Merged, and a pull request that takes it back is ${what}: names that one instead`, r.text);
+}
+r = await ask({ pr: { ...merged, base: { ref: 'staging' } } }); check(!r.merge && !r.preview && !r.text.includes('"target"') && !r.text.includes('git revert') && /staging/.test(r.text), 'Merged into another branch than the live one: nothing to put online, nothing to take back', r.text);
 r = await ask({ pr: { state: 'closed' } }); check(!r.merge && !r.preview && !r.text.includes('"target"') && /closed/i.test(r.text), 'Closed without a merge: nothing to do', r.text);
 r = await ask({ pr: { base: { ref: 'staging' } } }); check(!r.ready && !r.merge && /staging/.test(r.text), 'It goes into another branch than the live one: no merge', r.text);
 for (const repo of [{ full_name: 'stranger/Pot' }, null]) { r = await ask({ pr: { head: { ref: 'my-branch', sha: HEAD, repo } } }); check(!r.ready && !r.merge && !r.preview, `From ${repo ? "a stranger's copy" : 'a copy that is gone'}: no merge, no preview`, r.text); }
