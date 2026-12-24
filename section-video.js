@@ -62,8 +62,10 @@
       this._loaded = true;
       this.poster();
       /* a band taller than it is wide only ever shows the middle of a 16:9
-         frame, so it gets a cut made for that shape: sharper, and half the bytes */
-      const tall = this.portrait && this.clientHeight > this.clientWidth * 1.1;
+         frame, so it gets a cut made for that shape: sharper, and half the bytes.
+         portrait-from: how many times taller than wide it has to be for that (a hero that
+         fills a tablet needs the big file, or it is soft) */
+      const tall = this.portrait && this.clientHeight > this.clientWidth * (+this.getAttribute('portrait-from') || 1.1);
       const mp4 = tall ? this.portrait : this.src;
       const webm = tall ? this.portraitWebm : this.webm;
       /* VP9 is the smaller file wherever it decodes and H.264 covers the rest —
