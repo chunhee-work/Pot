@@ -1,0 +1,6 @@
+# Working files that visitors don't need. Vercel leaves these out of the site; tests/serve.mjs does the same.
+.github
+scripts
+tests
+CLAUDE.md
+start-site.command

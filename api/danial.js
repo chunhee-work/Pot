@@ -62,7 +62,7 @@ function throttled(req) {
   const now = Date.now()
   const today = new Date(now).toISOString().slice(0, 10)
   if (day.key !== today) day = { key: today, n: 0 }
-  if (day.n >= PER_DAY) return 'demo_full_today'
+  if (!(day.n < PER_DAY)) return 'demo_full_today' // also when the setting is not a number
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
   const mine = (hits.get(ip) || []).filter((t) => now - t < PER_IP.windowMs)
   if (mine.length >= PER_IP.max) return 'slow_down'
@@ -156,7 +156,7 @@ module.exports = async function handler(req, res) {
   const kind = String(body.kind || '')
   const mime = String(body.mime || '').toLowerCase().split(';')[0]
   const data = typeof body.data === 'string' ? body.data : ''
-  if (!MIMES[kind]) return send(res, 400, { ok: false, error: 'bad_kind' })
+  if (!Object.hasOwn(MIMES, kind)) return send(res, 400, { ok: false, error: 'bad_kind' })
   if (!MIMES[kind].includes(mime)) return send(res, 415, { ok: false, error: 'unsupported_file' })
   if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) return send(res, 400, { ok: false, error: 'no_file' })
   if (data.length * 3 / 4 > MAX_FILE_BYTES) return send(res, 413, { ok: false, error: 'too_big' })

@@ -89,7 +89,8 @@
       if (!seen || !cv.isConnected) return;
       var sky = cv.parentNode, CW = sky.clientWidth, CH = sky.clientHeight;
       var tall = Math.min(CH, Math.ceil(innerHeight / 200) * 200 + SPARE * 2), up = -sky.getBoundingClientRect().top - sky.clientTop;
-      if (tall !== cv._tall) { cv._tall = tall; cv.style.height = tall + 'px'; at = -1; }
+      /* read back, not remembered: on a slow machine the page runtime writes the canvas's first style once more */
+      if (cv.style.height !== tall + 'px') { cv.style.height = tall + 'px'; at = -1; }
       if (at < 0 || Math.abs(up - SPARE - at) > 40) {
         var to = Math.round(Math.max(0, Math.min(CH - tall, up - SPARE)));
         if (to !== at) { at = to; cv.style.transform = 'translateY(' + at + 'px)'; }
