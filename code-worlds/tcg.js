@@ -92,7 +92,8 @@
         function () { /* drawers */
           S.dr = E.prog('out vec4 vL;out float vO;void main(){float a=iP.x;vec3 inw=vec3(-sin(a),0.,cos(a)),rt=vec3(cos(a),0.,sin(a));vec3 c=vec3(sin(a)*46.,iP.y,-cos(a)*46.);float k=touch(c+inw*2.);float rs=rest(c);float w=.5+.5*sin(iP.z*40.+T*.5+a*3.);float idle=smoothstep(.93,1.,w)*step(.62,iP.w);float op=max(k*(.35+.65*iP.z)*1.15,idle*.55);op=max(op,rs*step(.45,iP.w)*(.25+.6*iP.z));op=max(op,ring(c)*1.3);op=min(op,1.25);' +
             'op+=uAt.y*uAt.y*(4.+30.*iP.z);op-=(1.-uClip.w)*6.*iP.z;' +
-            'vec3 q=aP*vec3(1.13,.82,2.3);vec3 wp=c+rt*q.x+vec3(0.,q.y,0.)+inw*(q.z-1.15+op*1.75);vW=wp;vN=rt*aN.x+vec3(0.,aN.y,0.)+inw*aN.z;vU=aU;vL=vec4(aN,iP.z);vO=op;gl_Position=put(wp);}',
+            /* one that flies out of the wall towards the visitor gets smaller close to the eye: its dark side would cover the picture, most of all on a phone */
+            'vec3 q=aP*vec3(1.13,.82,2.3),o=c+inw*(op*1.75-1.15);q*=mix(1.,smoothstep(6.,18.,length(o-uEye.xyz)),sat(op-1.3));vec3 wp=o+rt*q.x+vec3(0.,q.y,0.)+inw*q.z;vW=wp;vN=rt*aN.x+vec3(0.,aN.y,0.)+inw*aN.z;vU=aU;vL=vec4(aN,iP.z);vO=op;gl_Position=put(wp);}',
             LIGHT + 'in vec4 vL;in float vO;void main(){gate();DEPTHONLY;float s=state(vW,.16);vec3 n=normalize(vN),v=normalize(uEye.xyz-vW),co=tint(s);float R=length(vW.xz),dist=length(uEye.xyz-vW),det=smoothstep(80.,26.,dist),em=0.,oc=1.,ro=.5,mt=.55;vec3 b;' +
             /* tone and dirt that run over many drawers */
             'vec3 g0=texture(uMA,vec3(atan(vW.x,-vW.z)*3.,vW.y*.075,2.)).rgb;float dirt=.35+3.4*g0.g;' +
