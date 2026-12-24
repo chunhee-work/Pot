@@ -20,7 +20,7 @@ const refused = (head) => {
   calm = Date.now() + (Number(head['retry-after']) || 30) * 1000; return true;
 };
 const calmly = async (ask) => { // it gives back `refused` when it was
-  const mine = () => pause(calm - Date.now()).then(ask);
+  const mine = async () => { while (calm > Date.now()) await pause(calm - Date.now()); return ask(); }; // a page that was open already may make it longer
   for (;;) { const got = await (calm ? turn = turn.then(mine, mine) : mine()); if (got !== refused) return got; }
 };
 const ours = (what) => execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard', what], { cwd: new URL('..', import.meta.url), encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean); // not what .gitignore names

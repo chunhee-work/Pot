@@ -9,8 +9,8 @@ There is one way. Branch from the live branch (GitHub's default branch), one pul
 `staging` is not used any more.
 
 1. **A new feature starts with a plan**, in an issue. Comment `/review` there: Grok and Dots read it. Answer every finding in a comment
-   that starts with «Answers to», then write «Reviews resolved», and only then build. Grok stays silent for the ten minutes? Say so
-   there, and go on with what Dots found. A small repair needs no plan: its pull request says
+   that starts with «Answers to», then write «Reviews resolved», and only then build. Grok did not answer? Say so there, and go on
+   with what Dots found. Dots did not either? Do not build yet, ask Chun Hee. A small repair needs no plan: its pull request says
    `Plan: none (<why, in at least three words>)`.
 2. **Build it.** While Chun Hee still has to pick a look, the pull request stays a draft.
 3. **Look at it yourself**: `node tests/serve.mjs` shows the site here. Open every page you changed, 1440, 1280 and 390 wide, press all
