@@ -85,7 +85,7 @@
     'vec2 mp(vec2 t){return vec2(uMapX.x+t.x*uMapX.y,t.y);}';
 
   var WF = '#define MODE %M%\n' + LIB +
-    'varying vec2 vUv;uniform sampler2D uA0,uA1,uAM,uB0,uB1,uBM,uTr;uniform vec4 uA,uB;uniform float uMix,uCell,uBack,uLight;uniform vec3 uAccA,uAccB;uniform vec4 uWave,uPtr,uC1,uC2;uniform vec2 uCS,uSeed;' +
+    'varying vec2 vUv;uniform sampler2D uA0,uA1,uAM,uB0,uB1,uBM,uTr;uniform vec4 uA,uB;uniform float uMix,uCell,uBack,uLight;uniform vec3 uAccA,uAccB;uniform vec4 uWave,uPtr,uC1,uC2;uniform vec2 uCS,uSh,uSeed;' +
     /* walk along the line of sight until it meets the painted relief */
     'vec3 hit(sampler2D m,vec2 uv,float zm){float z=1.,pz=1.;vec2 t=at(uv,1.,zm);for(int i=0;i<15;i++){t=at(uv,z,zm);if(texture2D(m,mp(t)).r>=z)break;pz=z;z=max(0.,z-.0715);}' +
     'for(int i=0;i<5;i++){float h=(z+pz)*.5;t=at(uv,h,zm);if(texture2D(m,mp(t)).r>=h)z=h;else pz=h;}return vec3(at(uv,z,zm),z);}' +
@@ -109,7 +109,7 @@
     'float e=4.*w*(1.-w);a+=acc*e*.6;b+=acc*e*.6;}' +
     'vec3 c=mix(a,b,rv);float e=4.*rv*(1.-rv);if(force<0.){float lm=dot(c,vec3(.3,.59,.11));c+=acc*e*e*(.10+.9*lm)*.8;c+=acc*exp(-pow((rv-.5)*9.,2.))*.35;}c+=acc*scan*scan*.16;' +
     'return c;}' +
-    'float sh(vec4 c,vec2 p){if(c.z<1.)return 0.;vec2 q=abs(p-c.xy-vec2(0.,-14.))-c.zw;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return exp(-max(d,0.)*max(d,0.)/3200.);}' +
+    'float sh(vec4 c,vec2 p){if(c.z<1.)return 0.;vec2 q=abs(p-c.xy+vec2(0.,uSh.y*.25))-c.zw;float d=max(length(max(q,0.))+min(max(q.x,q.y),0.),0.)/uSh.y;return exp(-d*d)*uSh.x;}' +
     'void main(){vec2 uv=vUv,k=vec2(uAsp,1.);float za=0.,zb=0.;vec3 c=vec3(0.);' +
     'vec2 wd=(uv-uWave.xy)*k;float wl=length(wd);if(uWave.w>.5){float rg=exp(-pow((wl-uWave.z)*11.,2.));uv-=wd/max(wl,1e-3)/k*rg*.035;}' +
     '\n#if MODE==0\n' +
@@ -247,7 +247,7 @@
       bind(0, wa.t.a, P, 'uA0'); bind(1, wa.t.b || wa.t.a, P, 'uA1'); bind(2, wa.t.m, P, 'uAM'); bind(3, wb.t.a, P, 'uB0'); bind(4, wb.t.b || wb.t.a, P, 'uB1'); bind(5, wb.t.m, P, 'uBM'); bind(6, tr0.t, P, 'uTr');
       gl.uniform4f(u(P, 'uA'), za, o.a, wa.flip, 1); gl.uniform4f(u(P, 'uB'), zb, o.b, wb.flip, 1); gl.uniform3fv(u(P, 'uAccA'), ACC[o.a]); gl.uniform3fv(u(P, 'uAccB'), ACC[o.b]);
       gl.uniform4f(u(P, 'uWave'), wave ? wave.x : .5, wave ? wave.y : .5, wr, wave ? 1 : 0); gl.uniform4f(u(P, 'uPtr'), hand.sx, hand.sy, hand.lens, hand.v); gl.uniform2f(u(P, 'uSeed'), .5, .5);
-      var cs = o.cards, s = o.dpr * scale; [0, 1].forEach(function (i) { var c = cs[i] || [0, 0, 0, 0, 0]; gl.uniform4f(u(P, i ? 'uC2' : 'uC1'), c[0] * s, c[1] * s, c[2] * s / 2, c[3] * s / 2); }); gl.uniform2f(u(P, 'uCS'), cs[0] ? cs[0][4] : 0, cs[1] ? cs[1][4] : 0);
+      var cs = o.cards, s = o.dpr * scale; [0, 1].forEach(function (i) { var c = cs[i] || [0, 0, 0, 0, 0]; gl.uniform4f(u(P, i ? 'uC2' : 'uC1'), c[0] * s, c[1] * s, c[2] * s / 2, c[3] * s / 2); }); gl.uniform2f(u(P, 'uCS'), cs[0] ? cs[0][4] : 0, cs[1] ? cs[1][4] : 0); gl.uniform2f(u(P, 'uSh'), 1 - .5 * on, s * (28 + 92 * on));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       /* the air */
       P = prog.p; gl.useProgram(P); common(P); gl.uniform1f(u(P, 'uDolly'), dl); gl.bindBuffer(gl.ARRAY_BUFFER, seeds); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
