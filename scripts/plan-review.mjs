@@ -135,7 +135,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   if (grok) {
     fine = false
-    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答。可能是 Grok app 里那个 routine 停了。用 \`/review grok\` 再问一次。`)
+    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答，要在 Grok app 里看它的 routine 为什么没有做完。不用等它：在这里写一句「Grok 没有审」，照 Dots 的意见做下去。`)
   }
   return fine
 }
