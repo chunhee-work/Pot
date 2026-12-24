@@ -129,6 +129,7 @@
   addEventListener('touchmove', function (e) { aim(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
   function upload(i, W, Hh, now) {
     var s = srcs[i], v = s.vid; gl.bindTexture(gl.TEXTURE_2D, tex[i]);
+    if (v && s.css !== v.style.objectPosition) s.pos = pos(s.css = v.style.objectPosition);   /* a phone shows another part, and turning it changes that */
     if (s.cube) {
       var dp = Math.min(devicePixelRatio || 1, 1.5); pm.x += (pm.tx - pm.x) * .16; pm.y += (pm.ty - pm.y) * .16; pm.kick *= .96;
       var c = window.__oeruCube(Math.round(W * dp), Math.round(Hh * dp), now / 1000, pm.x, pm.y, pm.kick);
@@ -189,19 +190,25 @@
   /* the light a film throws on what is around it: the picture averaged to 32 x 18 points, a little of each frame at a time, then spread out from the edges of the card. That is so soft that
      64 x 36 points are plenty (soak, before the screen is painted); only how it fades is worked out for every point of the screen (shine) */
   var glow = null;
+  /* what the light needs, one piece a call (some computers take a moment over each): made while the page above is still being looked at, so that nothing halts when the first film starts to shrink;
+     all: whatever is still missing, now */
+  function lamp(all) {
+    if (glow === false || glow && glow.to) return; glow = glow || { i: -1 };
+    try {
+      var flat = 'attribute vec2 aUv;varying vec2 vUv;void main(){vUv=aUv;gl_Position=vec4(aUv*2.-1.,0.,1.);}', pic = 'precision highp float;varying vec2 vUv;uniform sampler2D uTex;',
+        off = 'uniform vec2 uSize,uCard;uniform float uRadius,uW;float off(vec2 p){vec2 q=abs(p)-(uCard*.5-uRadius);return max(0.,length(max(q,0.))+min(max(q.x,q.y),0.)-uRadius)/uW;}';
+      do {
+        if (!glow.a) glow.a = link(flat, pic + 'uniform vec4 uMap;uniform float uA;void main(){vec3 c=vec3(0.);for(int y=0;y<6;y++)for(int x=0;x<6;x++)c+=texture2D(uTex,uMap.xy+(vUv+(vec2(float(x),float(y))-2.5)/vec2(192.,108.))*uMap.zw).rgb;gl_FragColor=vec4(c/36.,uA);}');
+        else if (!glow.s) glow.s = link(flat, pic + off + 'void main(){vec2 p=(vUv-.5)*uSize,u=clamp(p/uCard+.5,.06,.94);vec3 c=vec3(0.);float n=0.,k=.09+off(p)*.35;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 o=vec2(float(x),float(y));float w=exp(-dot(o,o)*.2);c+=texture2D(uTex,u+o*k).rgb*w;n+=w;}gl_FragColor=vec4(c/n,1.);}');
+        else if (!glow.b) glow.b = link(VS, pic + off + 'uniform float uK;void main(){vec2 e=abs(vUv-.5)*2.;float d=off((vUv-.5)*uSize),a=(.6*exp(-d*14.)+.4*exp(-d*4.5))*smoothstep(1.,.6,max(e.x,e.y));vec3 c=texture2D(uTex,vUv).rgb*a*uK;' +
+          'c*=1.-.5*dot(c,vec3(.3,.59,.11));c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5)/255.;gl_FragColor=vec4(max(c,0.),0.);}');
+        else { glow.to = [[32, 18], [64, 36]].map(function (n) { var t = mkTex(), f = gl.createFramebuffer(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n[0], n[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t: t, f: f, w: n[0], h: n[1] }; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+      } while (all && !glow.to);
+    } catch (e) { console.warn('glow', e); glow = false; }
+  }
   function soak(W, st, s, o) {
     function to(p, i, t) { gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, glow.to[i].f); gl.viewport(0, 0, glow.to[i].w, glow.to[i].h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(p.u('uTex'), 0); }
-    if (glow === null) {
-      try {
-        var flat = 'attribute vec2 aUv;varying vec2 vUv;void main(){vUv=aUv;gl_Position=vec4(aUv*2.-1.,0.,1.);}', pic = 'precision highp float;varying vec2 vUv;uniform sampler2D uTex;',
-          off = 'uniform vec2 uSize,uCard;uniform float uRadius,uW;float off(vec2 p){vec2 q=abs(p)-(uCard*.5-uRadius);return max(0.,length(max(q,0.))+min(max(q.x,q.y),0.)-uRadius)/uW;}';
-        glow = { i: -1, a: link(flat, pic + 'uniform vec4 uMap;uniform float uA;void main(){vec3 c=vec3(0.);for(int y=0;y<6;y++)for(int x=0;x<6;x++)c+=texture2D(uTex,uMap.xy+(vUv+(vec2(float(x),float(y))-2.5)/vec2(192.,108.))*uMap.zw).rgb;gl_FragColor=vec4(c/36.,uA);}'),
-          s: link(flat, pic + off + 'void main(){vec2 p=(vUv-.5)*uSize,u=clamp(p/uCard+.5,.06,.94);vec3 c=vec3(0.);float n=0.,k=.09+off(p)*.35;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 o=vec2(float(x),float(y));float w=exp(-dot(o,o)*.2);c+=texture2D(uTex,u+o*k).rgb*w;n+=w;}gl_FragColor=vec4(c/n,1.);}'),
-          b: link(VS, pic + off + 'uniform float uK;void main(){vec2 e=abs(vUv-.5)*2.;float d=off((vUv-.5)*uSize),a=(.6*exp(-d*14.)+.4*exp(-d*4.5))*smoothstep(1.,.6,max(e.x,e.y));vec3 c=texture2D(uTex,vUv).rgb*a*uK;' +
-            'c*=1.-.5*dot(c,vec3(.3,.59,.11));c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5)/255.;gl_FragColor=vec4(max(c,0.),0.);}'),
-          to: [[32, 18], [64, 36]].map(function (n) { var t = mkTex(), f = gl.createFramebuffer(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n[0], n[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t: t, f: f, w: n[0], h: n[1] }; }) };
-      } catch (e) { console.warn('glow', e); glow = false; }
-    }
+    lamp(1);
     if (glow) {
       var qa = o.w / o.h, ta = s.w / s.h, sx = qa > ta ? 1 : qa / ta, sy = qa > ta ? ta / qa : 1, z = 1 / o.zoom, g = glow.a;
       to(g, 0, tex[st.i]); gl.uniform4f(g.u('uMap'), (1 - sx) * s.pos[0] + (1 - z) / 2 * sx, (1 - sy) * s.pos[1] + (1 - z) / 2 * sy, sx * z, sy * z); gl.uniform1f(g.u('uA'), glow.i === st.i ? .2 : 1); glow.i = st.i;
@@ -287,6 +294,7 @@
       lightOff();
       /* the code worlds take a moment to build: done in small bites while the page above is still being looked at */
       if (worlds && worlds.code && sr.top > 0 && document.readyState === 'complete') { worlds.want(0); if (now > 6000) worlds.want(1); worlds.rest(); }
+      if (F.glow && worlds && sr.top > 0 && document.readyState === 'complete') lamp();
       return;
     }
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
@@ -325,8 +333,8 @@
       if (worlds.code && (!window.__worldsCode || worlds.stuck() && window.__worldsSlow())) { cv.remove(); return; }   /* the next frame sets the painted worlds up */
       film(); gl.viewport(0, 0, cv.width, cv.height);
     }
-    /* on the white oeru picture the marks of the page turn dark */
-    var light = A.list.some(function (st, i) { return st.i === 2 && (st.role === 'hold' || put[i].w > W * .9 || worlds && (st.role === 'in' ? st.q > .55 : st.q < .45)); });
+    /* on the white oeru picture the marks of the page turn dark (its world is white too, unless the lights are off) */
+    var light = A.list.some(function (st, i) { return st.i === 2 && (st.role === 'hold' || put[i].w > W * .9 || worlds && FO !== '0' && F.light > .1 && (st.role === 'in' ? st.q > .55 : st.q < .45)); });
     light = !!(light && srcs[2] && srcs[2].white); stage.classList.toggle('is-light', light); d.classList.toggle('ph-light', light && sr.top < 60 && sr.bottom > 60);
     A.list.forEach(function (st, i) { if (put[i].gone) return; var k = lit(st, put[i]); if (k) shine(W, Hh, put[i], k); draw(W, Hh, now, st, srcs[st.i], put[i]); });
   }

@@ -26,6 +26,7 @@
 
     /* the poster is a still the size of the band, so it waits for the band too */
     poster() {
+      this.place();
       const p = this.video.getAttribute('data-poster');
       if (p && !this.video.getAttribute('poster')) this.video.setAttribute('poster', p);
     }
@@ -55,6 +56,13 @@
        portrait-under: only below this many pixels across (a hero that fills a
        tablet needs the big file, or it is soft) */
     tall() { const w = this.clientWidth; return !!this.portrait && this.clientHeight > w * 1.1 && w < (+this.getAttribute('portrait-under') || Infinity); }
+
+    /* the upright cut begins on the middle of the wide picture: the still is shown from there too, or the picture jumps when the film starts */
+    place() {
+      if (!this.portrait) return;
+      if (this._at === undefined) this._at = this.video.style.objectPosition;
+      this.video.style.objectPosition = this.tall() ? '50% 50%' : this._at;
+    }
 
     /* a phone turned on its side asks for the other cut, from the second it was at */
     turn() {
@@ -90,7 +98,7 @@
 
     /* the file for the shape the band has now */
     pick() {
-      const tall = this._tall = this.tall();
+      const tall = this._tall = this.tall(); this.place();
       const mp4 = tall ? this.portrait : this.src;
       const webm = tall ? this.portraitWebm : this.webm;
       /* VP9 is the smaller file wherever it decodes and H.264 covers the rest —

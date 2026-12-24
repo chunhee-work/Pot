@@ -37,8 +37,9 @@ html[data-pc="0"] .ph{display:none}
 .ph-ic:hover{background:rgba(241,239,233,.26);color:#fff;transform:scale(1.06)}
 /* never a frame around what is chosen (Chun Hee): on the keyboard the button itself lights up */
 .rg .ph :focus-visible{outline:none}
-.ph-play:focus-visible{background:#fff;color:#0a0a0a;transform:scale(1.04)}
+.ph-play:focus-visible{background:#0a0a0a;color:#f1efe9;transform:scale(1.04)}
 .ph-ic:focus-visible{background:#f1efe9;color:#0a0a0a;transform:scale(1.06)}
+@media (forced-colors:active){.ph-play:focus-visible,.ph-ic:focus-visible{forced-color-adjust:none;background:Highlight;color:HighlightText}}   /* a computer set to high contrast repaints every button: there the chosen one takes the system's own colour for it */
 .ph-steps,.ph-tabs{display:none}
 
 /* A — four banners stacked, like rows on a streaming home */
@@ -66,6 +67,7 @@ html[data-pc="b"] .ph-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,
 .ph-tab span{position:absolute;left:12px;right:12px;bottom:12px;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.8)}
 .ph-tab::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.7),rgba(0,0,0,0) 60%);pointer-events:none}
 .ph-tab:hover{opacity:.85}
+.ph-tab:focus-visible{opacity:1;transform:scale(1.04)}
 .ph-tab.is-on{opacity:1;box-shadow:0 0 0 2px #f1efe9 inset}
 .ph-tt{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#f1efe9;transform-origin:0 50%;transform:scaleX(0);z-index:2}
 

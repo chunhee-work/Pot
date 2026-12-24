@@ -247,7 +247,7 @@
       bind(0, wa.t.a, P, 'uA0'); bind(1, wa.t.b || wa.t.a, P, 'uA1'); bind(2, wa.t.m, P, 'uAM'); bind(3, wb.t.a, P, 'uB0'); bind(4, wb.t.b || wb.t.a, P, 'uB1'); bind(5, wb.t.m, P, 'uBM'); bind(6, tr0.t, P, 'uTr');
       gl.uniform4f(u(P, 'uA'), za, o.a, wa.flip, 1); gl.uniform4f(u(P, 'uB'), zb, o.b, wb.flip, 1); gl.uniform3fv(u(P, 'uAccA'), ACC[o.a]); gl.uniform3fv(u(P, 'uAccB'), ACC[o.b]);
       gl.uniform4f(u(P, 'uWave'), wave ? wave.x : .5, wave ? wave.y : .5, wr, wave ? 1 : 0); gl.uniform4f(u(P, 'uPtr'), hand.sx, hand.sy, hand.lens, hand.v); gl.uniform2f(u(P, 'uSeed'), .5, .5);
-      var cs = o.cards, s = o.dpr * scale; [0, 1].forEach(function (i) { var c = cs[i] || [0, 0, 0, 0, 0]; gl.uniform4f(u(P, i ? 'uC2' : 'uC1'), c[0] * s, c[1] * s, c[2] * s / 2, c[3] * s / 2); }); gl.uniform2f(u(P, 'uCS'), cs[0] ? cs[0][4] : 0, cs[1] ? cs[1][4] : 0); gl.uniform2f(u(P, 'uSh'), 1 - .5 * on, s * (28 + 92 * on));
+      var cs = o.cards, s = o.dpr * scale; [0, 1].forEach(function (i) { var c = cs[i] || [0, 0, 0, 0, 0]; gl.uniform4f(u(P, i ? 'uC2' : 'uC1'), c[0] * s, c[1] * s, c[2] * s / 2, c[3] * s / 2); }); gl.uniform2f(u(P, 'uCS'), cs[0] ? cs[0][4] : 0, cs[1] ? cs[1][4] : 0); gl.uniform2f(u(P, 'uSh'), 1 - .5 * on, 56.6 * (1 - on) + s * 120 * on);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       /* the air */
       P = prog.p; gl.useProgram(P); common(P); gl.uniform1f(u(P, 'uDolly'), dl); gl.bindBuffer(gl.ARRAY_BUFFER, seeds); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
