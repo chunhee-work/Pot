@@ -11,15 +11,18 @@ const LOST = '/no-such-page', pages = [...PAGES, LOST], WIDTHS = [1280, 390]; //
 let bad = 0;
 const check = (ok, name, detail) => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}  — ${detail}`); };
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-/* Vercel takes whoever asks a preview for much at once for a robot, and refuses them for half a minute. That says nothing about the
-   site: everything here waits that long, asks again, and goes on with one thing at a time. */
-let calm = 0, waits = 0;
+/* Vercel takes whoever asks for much at once for a robot, and refuses them for half a minute. That says nothing about the site:
+   everything here waits that long and asks again, and from then on one after the other, else the next lot is refused as well. */
+let calm = 0, waits = 0, turn = Promise.resolve();
 const refused = (head) => {
   if (!head['x-vercel-mitigated']) return false;
   if (Date.now() > calm && ++waits > 6) { console.log('FAIL Vercel takes this machine for a robot and keeps refusing it  — it says nothing about the site: wait ten minutes and run this again, nothing else'); process.exit(1); }
   calm = Date.now() + (Number(head['retry-after']) || 30) * 1000; return true;
 };
-const calmly = async (ask) => { for (;;) { await pause(calm - Date.now()); const got = await ask(); if (got !== refused) return got; } }; // it gives back `refused` when it was
+const calmly = async (ask) => { // it gives back `refused` when it was
+  const mine = async () => { while (calm > Date.now()) await pause(calm - Date.now()); return ask(); }; // a page that was open already may make it longer
+  for (;;) { const got = await (calm ? turn = turn.then(mine, mine) : mine()); if (got !== refused) return got; }
+};
 const ours = (what) => execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard', what], { cwd: new URL('..', import.meta.url), encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean); // not what .gitignore names
 
 /* 1. What a page asks this site for arrives, and none of its scripts breaks, scrolling from its first screen to its last. Four pages
@@ -54,8 +57,8 @@ async function visit(path, w) {
     return robot ? refused : [!wrong.size && asked.size > 1, [...wrong].join(', ') || `${asked.size} files`];
   } catch (e) { return robot ? refused : [false, e.message.split('\n')[0]]; } finally { await ctx.close(); }
 }
-const visitAll = () => Promise.all(Array.from({ length: 4 }, async (_, n) => {
-  while (visits.length && (!n || !calm)) { const [path, w] = visits.shift(), go = () => calmly(() => visit(path, w)); let r = await go(); if (!r[0]) r = await go(); check(r[0], `Every file ${path} needs is there, and no script breaks @${w}`, r[1]); }
+const visitAll = () => Promise.all(Array.from({ length: 4 }, async () => {
+  while (visits.length) { const [path, w] = visits.shift(), go = () => calmly(() => visit(path, w)); let r = await go(); if (!r[0]) r = await go(); check(r[0], `Every file ${path} needs is there, and no script breaks @${w}`, r[1]); }
 }));
 await visitAll();
 
@@ -83,7 +86,7 @@ for (const t of text.values()) {
   for (const film of quoted(t, '[\\w-]+-[0-9a-f]{8,10}')) for (const f of mine) if (f.includes(`/${film}`) && /\.(mp4|webm)$/.test(f)) for (const kind of ['mp4', 'webm']) need(f.replace(/\w+$/, kind)); // a film without its ending: there are two of it
 }
 const todo = [...names];
-await Promise.all(Array.from({ length: 8 }, async (_, n) => { while (todo.length && (!n || !calm)) { const file = todo.shift(), r = await ask(file, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${file}`); } }));
+await Promise.all(Array.from({ length: 8 }, async () => { while (todo.length) { const file = todo.shift(), r = await ask(file, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${file}`); } }));
 check(names.size > 100 && !missing.length, 'Every file that the code names is there, and every page of this site that it links to', missing.length ? 'missing: ' + missing.join(', ') : `${names.size} names`);
 // a link into the middle of a page. The page may be one that was not opened yet; and to a place that does not show, a click does nothing
 const spots = links.filter(([, , path, id]) => id && id !== 'top' && !/\.(?!html)\w+$/.test(path));

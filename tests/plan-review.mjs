@@ -64,6 +64,11 @@ r = await ask('/review', { grok: 500 });
 check(!r.fine && /Grok 这次没有审成（webhook 回了 500）/.test(r.posted[0]) && r.posted[1]?.startsWith('Dots plan review'), "When Grok's webhook fails, the issue says so and Dots is still asked", r.posted.join('|'));
 r = await ask('/review grok', { answers: () => said('stranger', 'Grok plan review GPR-7-1\nVerdict: ready to build') });
 check(!r.fine && r.minutes >= 10 && r.posted.length === 1 && /Grok 收到了请求，但 10 分钟内没有回答/.test(r.posted[0]), 'When Grok stays silent, or a stranger answers for it, the issue says so', JSON.stringify(r));
+for (const [what, word, how, on] of [['Dots answers in the same run', '/review', {}, true], ['Dots answered before', '/review grok', { comments: [dots(1)] }, true],
+  ['nobody asked Dots', '/review grok', {}, false], ['Dots fails too', '/review', { openai: [404, {}] }, false], ['a stranger plays Dots', '/review grok', { comments: [dots(1, 'stranger')] }, false]]) {
+  r = await ask(word, { answers: () => said('stranger', 'hello'), ...how }); const note = r.posted.at(-1);
+  check(/Grok 收到了请求/.test(note) && on === /照 Dots 的意见做下去/.test(note) && on !== /先别开工/.test(note), `Grok stays silent and ${what}: the issue says ${on ? 'to go on with what Dots found' : 'not to build yet'}`, r.posted.join('|'));
+}
 r = await ask('/review grok', { answers: (id) => said('chunhee00', `**Grok plan review ${id}**\nVerdict: ready to build`) }); check(r.fine && !r.posted.length, 'Grok writes its heading in bold: that is an answer too', r.posted.join('|'));
 r = await ask('/review grok', { answers: (id) => said('chunhee00', `Grok plan review ${id} is late, what now?`) }); check(!r.fine && /Grok 收到了请求/.test(r.posted[0]), 'Somebody only writes about it: that is no answer', r.posted.join('|'));
 r = await ask('/review grok', { world: { ...env, GROK_WEBHOOK_URL: undefined } });

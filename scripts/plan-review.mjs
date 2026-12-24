@@ -73,6 +73,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   const comments = await all(`/issues/${n}/comments`)
   let fine = true, grok = '' // the review Grok owes us
+  let dots = comments.some((c) => WHO.dots.by.includes(c.user?.login) && heading(`Dots plan review DPR-${n}-`).test(c.body)) // Dots has read this plan, now or before
   for (const w of whom ? [whom] : ['grok', 'dots']) {
     const { name, id: kind, by } = WHO[w]
     const title = heading(`${name} plan review ${kind}-${n}-(\\d+)`)
@@ -122,6 +123,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
       const text = data.output.filter((o) => o.type === 'message').flatMap((o) => o.content).map((c) => c.text ?? '').join('').trim()
       if (data.status !== 'completed' || !text) throw new Failed(`回答不完整：${data.incomplete_details?.reason ?? data.status}`)
       await say(`Dots plan review ${id}\n\n${text}${spent}`)
+      dots = true
     } catch (e) { // say it on the issue: a review that never came must not look like one that is still on its way
       fine = false
       console.log(`::error::${name}: ${e.message}`)
@@ -135,7 +137,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   if (grok) {
     fine = false
-    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答。可能是 Grok app 里那个 routine 停了。用 \`/review grok\` 再问一次。`)
+    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答，要在 Grok app 里看它的 routine 为什么没有做完。${dots ? '不用等它：在这里写一句「Grok 没有审」，照 Dots 的意见做下去。' : 'Dots 也还没有审过，先别开工：写 `/review dots`，再不行就问 Chun Hee。'}`)
   }
   return fine
 }
