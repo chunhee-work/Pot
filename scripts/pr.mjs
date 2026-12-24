@@ -119,7 +119,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   if (pr.mergeable === false) return conflicts()
   if (!trial) { say('GitHub has not looked at its last commit yet.', `NEXT: ${me} again in a minute`); return end() }
   say('A preview of the site as it will be after the merge. There is one for this commit? Or nothing left to ask Chun Hee, as they said yes and you only brought in the live version since? Then make no new one (Vercel makes 100 a day for all threads together), node tests/serve.mjs shows the same. Else:', online(pr.head.ref, trial),
-    `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: open the changed pages there. Only if you changed vercel.json or .vercelignore: node tests/files.mjs https://<alias>`)
+    `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: open the changed pages there, one after the other (Vercel answers 403 for half a minute to who asks for a lot at once: then wait, nothing is broken). Only if you changed vercel.json or .vercelignore: node tests/files.mjs https://<alias>`)
 
   if (pr.draft) {
     say('It is a draft, and GitHub does not merge drafts.', `NEXT: when it is finished, ${api}/pulls/${n}/ccr/ready_for_review -X POST (outside a Claude cloud session: gh pr ready ${n}), and ${me} again`)

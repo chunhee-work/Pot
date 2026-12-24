@@ -11,6 +11,15 @@ const LOST = '/no-such-page', pages = [...PAGES, LOST], WIDTHS = [1280, 390]; //
 let bad = 0;
 const check = (ok, name, detail) => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}  — ${detail}`); };
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+/* Vercel takes whoever asks a preview for much at once for a robot, and refuses them for half a minute. That says nothing about the
+   site: everything here waits that long, asks again, and goes on with one thing at a time. */
+let calm = 0, waits = 0;
+const refused = (head) => {
+  if (!head['x-vercel-mitigated']) return false;
+  if (Date.now() > calm && ++waits > 6) { console.log('FAIL Vercel takes this machine for a robot and keeps refusing it  — it says nothing about the site: wait ten minutes and run this again, nothing else'); process.exit(1); }
+  calm = Date.now() + (Number(head['retry-after']) || 30) * 1000; return true;
+};
+const calmly = async (ask) => { for (;;) { await pause(calm - Date.now()); const got = await ask(); if (got !== refused) return got; } }; // it gives back `refused` when it was
 const ours = (what) => execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard', what], { cwd: new URL('..', import.meta.url), encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean); // not what .gitignore names
 
 /* 1. What a page asks this site for arrives, and none of its scripts breaks, scrolling from its first screen to its last. Four pages
@@ -34,18 +43,19 @@ const placesOf = (site) => {
 async function visit(path, w) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500 });
   ctx.setDefaultTimeout(60000); // for a slow machine
-  const p = await ctx.newPage(), asked = new Set(), wrong = new Set();
-  p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; asked.add(u.pathname); if ((r.status() >= 400 && u.pathname !== LOST) || (/\.(?!html)\w+$/.test(u.pathname) && /text\/html/.test(r.headers()['content-type']))) wrong.add(`missing: ${r.status()} ${u.pathname}`); }); // Vercel gives a missing film the 404 page, but says 206
+  const p = await ctx.newPage(), asked = new Set(), wrong = new Set(); let robot = false;
+  p.on('response', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin) return; if (refused(r.headers())) robot = true; asked.add(u.pathname); if ((r.status() >= 400 && u.pathname !== LOST) || (/\.(?!html)\w+$/.test(u.pathname) && /text\/html/.test(r.headers()['content-type']))) wrong.add(`missing: ${r.status()} ${u.pathname}`); }); // Vercel gives a missing film the 404 page, but says 206
   p.on('pageerror', (e) => wrong.add(`script error: ${e.message.split('\n')[0]}`));
   try {
     await p.goto(base + path, { waitUntil: 'load' });
     for (let y = 0; y < await p.evaluate(() => document.documentElement.scrollHeight); y += 700) { await p.evaluate((y) => scrollTo(0, y), y); await p.waitForTimeout(120); }
+    if (robot) return refused;
     menus.set(`${path} @${w}`, await settles(() => p.evaluate(menuOf), (m) => !m?.wrong)); places.set(`${path} @${w}`, await p.evaluate(placesOf, site));
-    return [!wrong.size && asked.size > 1, [...wrong].join(', ') || `${asked.size} files`];
-  } catch (e) { return [false, e.message.split('\n')[0]]; } finally { await ctx.close(); }
+    return robot ? refused : [!wrong.size && asked.size > 1, [...wrong].join(', ') || `${asked.size} files`];
+  } catch (e) { return robot ? refused : [false, e.message.split('\n')[0]]; } finally { await ctx.close(); }
 }
-const visitAll = () => Promise.all([1, 2, 3, 4].map(async () => {
-  while (visits.length) { const [path, w] = visits.shift(); let r = await visit(path, w); if (!r[0]) r = await visit(path, w); check(r[0], `Every file ${path} needs is there, and no script breaks @${w}`, r[1]); }
+const visitAll = () => Promise.all(Array.from({ length: 4 }, async (_, n) => {
+  while (visits.length && (!n || !calm)) { const [path, w] = visits.shift(), go = () => calmly(() => visit(path, w)); let r = await go(); if (!r[0]) r = await go(); check(r[0], `Every file ${path} needs is there, and no script breaks @${w}`, r[1]); }
 }));
 await visitAll();
 
@@ -53,7 +63,7 @@ await visitAll();
       the kind of film that only Safari takes, every link to this site */
 const text = new Map(), names = new Set(), need = (file) => names.add('/' + file.replace(/^\.?\//, '')), mine = ours('.'), missing = [];
 async function ask(path, how) { // three tries, for the same reason
-  for (let left = 2; ; left--) { try { const r = await fetch(new URL(path, base + '/'), how); if (r.status < 500 || !left) return r; } catch (e) { if (!left) return { status: 'no answer', text: () => '' }; } await pause(1000); }
+  for (let left = 2; ; left--) { try { const r = await calmly(async () => { const r = await fetch(new URL(path, base + '/'), how); return refused(Object.fromEntries(r.headers)) ? refused : r; }); if (r.status < 500 || !left) return r; } catch (e) { if (!left) return { status: 'no answer', text: () => '' }; } await pause(1000); }
 }
 const get = async (path) => { const r = await ask(path); return r.ok || path === LOST ? r.text() : ''; };
 const page = async (path) => (await get(path)).replace(/<!--[\s\S]*?-->/g, ''); // what stands in a comment is not on the page
@@ -73,7 +83,7 @@ for (const t of text.values()) {
   for (const film of quoted(t, '[\\w-]+-[0-9a-f]{8,10}')) for (const f of mine) if (f.includes(`/${film}`) && /\.(mp4|webm)$/.test(f)) for (const kind of ['mp4', 'webm']) need(f.replace(/\w+$/, kind)); // a film without its ending: there are two of it
 }
 const todo = [...names];
-await Promise.all(Array.from({ length: 8 }, async () => { while (todo.length) { const file = todo.shift(), r = await ask(file, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${file}`); } }));
+await Promise.all(Array.from({ length: 8 }, async (_, n) => { while (todo.length && (!n || !calm)) { const file = todo.shift(), r = await ask(file, { method: 'HEAD' }); if (!r.ok) missing.push(`${r.status} ${file}`); } }));
 check(names.size > 100 && !missing.length, 'Every file that the code names is there, and every page of this site that it links to', missing.length ? 'missing: ' + missing.join(', ') : `${names.size} names`);
 // a link into the middle of a page. The page may be one that was not opened yet; and to a place that does not show, a click does nothing
 const spots = links.filter(([, , path, id]) => id && id !== 'top' && !/\.(?!html)\w+$/.test(path));
@@ -84,7 +94,7 @@ const nowhere = [...new Set(spots.filter(([, w, path, id, shows]) => { const has
 check(spots.length > 20 && !nowhere.length, 'Every link into the middle of a page (with a #) leads to a place that shows there', nowhere.length ? 'not there: ' + nowhere.join(', ') : `${spots.length} links`);
 // the first script of a page knows which page a place is on, and sends a visitor there: that has to be the page the link names
 const ways = [...new Set(spots.filter(([, , , , shows]) => shows).map(([, , path, id]) => `${path}#${id}`))], away = [], tab = await browser.newPage({ viewport: { width: 1280, height: 800 } }); tab.setDefaultTimeout(60000);
-for (const way of ways) { await tab.goto('about:blank'); await tab.goto(base + way, { waitUntil: 'domcontentloaded' }); const at = await tab.evaluate(() => location.pathname + location.hash); if (at !== way) away.push(`${way} goes to ${at}`); }
+for (const way of ways) { await calmly(async () => { await tab.goto('about:blank'); return refused((await tab.goto(base + way, { waitUntil: 'domcontentloaded' })).headers()) ? refused : true; }); const at = await tab.evaluate(() => location.pathname + location.hash); if (at !== way) away.push(`${way} goes to ${at}`); }
 check(!away.length, 'Every such link stays on the page that it names', away.join(', ') || `${ways.length} places`);
 await browser.close();
 

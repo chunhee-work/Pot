@@ -320,8 +320,9 @@ nav[data-metal]{transition:opacity .45s ease,visibility .45s}
 .hx-scroll .hx-wd{display:inline-flex;align-items:center;gap:22px}
 .hx-ln{display:block;width:clamp(56px,7vw,96px);height:2px;border-radius:2px;background:currentColor}
 .hx-ln:last-child{margin-left:-.42em}
-.hx-down{position:absolute;left:50%;bottom:clamp(14px,3vh,34px);transform:translateX(-50%);color:#6f6f6f;display:grid;place-items:center;width:44px;height:44px;transition:color .3s}
+.hx-down{position:absolute;left:50%;bottom:clamp(14px,3vh,34px);transform:translateX(-50%);color:#6f6f6f;display:grid;place-items:center;width:44px;height:44px;transition:color .3s;-webkit-tap-highlight-color:transparent}
 .hx-down:hover{color:#fff}
+.hx .hx-down:focus-visible{color:#fff;outline:none}
 .hx :focus-visible{outline:2px solid #f4f2ec;outline-offset:3px}
 @keyframes hxBlur{from{filter:blur(10px);opacity:0;transform:translateY(-20px)}to{filter:blur(0);opacity:1;transform:none}}
 /* the portrait never fades in from invisible: it is on the first screen from the first paint */
