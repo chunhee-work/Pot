@@ -36,7 +36,7 @@ html[data-pc="0"] .ph{display:none}
 .ph-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(241,239,233,.12);border:1px solid rgba(241,239,233,.22);color:#f1efe9;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .25s,transform .3s cubic-bezier(.2,.7,.2,1)}
 .ph-ic:hover{background:rgba(241,239,233,.26);color:#fff;transform:scale(1.06)}
 /* never a frame around what is chosen (Chun Hee): on the keyboard the button itself lights up */
-.ph :focus-visible{outline:none}
+.rg .ph :focus-visible{outline:none}
 .ph-play:focus-visible{background:#fff;color:#0a0a0a;transform:scale(1.04)}
 .ph-ic:focus-visible{background:#f1efe9;color:#0a0a0a;transform:scale(1.06)}
 .ph-steps,.ph-tabs{display:none}
