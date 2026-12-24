@@ -223,7 +223,9 @@
     /* ---------- the worlds: built a piece per frame, when their project is near ---------- */
     var E = { gl: gl, C: C, G: G, V: V, small: small, soft: soft, prog: prog, mesh: mesh, points: points, paint: paint, set: set, tex: canvasTex, target: target, bake: bake,
       add: function () { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); }, over: function () { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }, solid: function () { gl.disable(gl.BLEND); gl.depthMask(true); },
-      two: function (y) { if (y) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); }, scene: function () { return R.copy && R.copy.t; } };
+      two: function (y) { if (y) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); }, scene: function () { return R.copy && R.copy.t; },
+      /* are the edges of the picture smoothed? remembered, never asked of the card: gl.getParameter(gl.SAMPLES) waits until everything drawn so far is done, 40 ms a frame on an M4 */
+      smooth: function () { return !!R.ms; } };
     var W4 = ORDER.map(function (k) { return { k: k, st: 0, flip: 0, on: false }; });
     function want(i) { var w = W4[i]; if (!w || w.st || !make[w.k]) return; w.st = 1; try { var n = all.length; w.w = make[w.k](E); w.steps = w.w.build.slice(); w.from = n; } catch (e) { console.warn(e); w.bad = true; } }
     function feed(ms) { if (gl.isContextLost()) return; var t = performance.now(); for (var i = 0; i < 4; i++) { var w = W4[i]; if (!w.w || w.on || w.bad) continue; try { while (w.steps.length) { w.steps.shift()(); if (performance.now() - t > ms) return; } if (!w.wait) w.wait = all.slice(w.from); while (w.wait.length) { if (!ready(w.wait[0])) return; w.wait.shift(); if (performance.now() - t > ms) return; } if (!w.after) w.after = w.w.mat ? w.w.mat.steps.slice() : []; while (w.after.length) { w.after.shift()(); if (performance.now() - t > ms) return; } w.on = true; w.born = performance.now(); } catch (e) { console.warn(e); w.bad = true; w.err = String(e); } } }

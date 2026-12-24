@@ -248,7 +248,7 @@
           R0 = null; up = down = side = null;
         }]),
       draw: function (ps) {
-        E.two(true); var sm = { uSun: E.sun }, g = E.gl, soft = !ps && g.getParameter(g.SAMPLES) > 0; function leaves(on) { if (soft) g[on ? 'enable' : 'disable'](g.SAMPLE_ALPHA_TO_COVERAGE); }
+        E.two(true); var sm = { uSun: E.sun }, g = E.gl, soft = !ps && E.smooth(); function leaves(on) { if (soft) g[on ? 'enable' : 'disable'](g.SAMPLE_ALPHA_TO_COVERAGE); }
         E.paint(S.rk, m.rk, sm); E.paint(S.pr, m.wa, { uKd: 0, uSun: E.sun }); if (ps === 1) E.paint(S.pr, m.cl, { uKd: 1, uSun: E.sun }); else { E.paint(S.pr, m.co, { uKd: 1, uSun: E.sun }); E.paint(S.pr, m.cs, { uKd: 1, uSun: E.sun }); } E.paint(S.pr, m.wo, { uKd: 2, uSun: E.sun });
         leaves(1); E.paint(S.bu, ps === 1 ? m.bl : m.bu, sm); E.paint(S.bu, m.tk, sm); E.paint(S.bu, m.t2, sm); if (ps !== 1) E.paint(S.bu, m.vi, sm); leaves(0); if (ps === 2) { E.paint(S.gr, m.gr, sm); return; }
         E.paint(S.is, m.is); E.paint(S.ld, m.ld); leaves(1); if (!ps) E.paint(S.tr, m.tr); E.paint(S.tr, ps ? m.tl : m.tf); leaves(0); if (!ps) { E.paint(S.gr, m.gr, sm); E.paint(S.dr, m.dr); E.paint(S.wt, m.wt); } E.paint(S.sky, m.sky);
