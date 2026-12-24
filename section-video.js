@@ -50,6 +50,20 @@
       this.io.observe(this);
     }
 
+    /* a band taller than it is wide only ever shows the middle of a 16:9
+       frame, so it gets a cut made for that shape: sharper, and half the bytes.
+       portrait-under: only below this many pixels across (a hero that fills a
+       tablet needs the big file, or it is soft) */
+    tall() { const w = this.clientWidth; return !!this.portrait && this.clientHeight > w * 1.1 && w < (+this.getAttribute('portrait-under') || Infinity); }
+
+    /* a phone turned on its side asks for the other cut, from the second it was at */
+    turn() {
+      if (!this._loaded || !this.isConnected || !this.clientWidth || this.tall() === this._tall) return;
+      const at = this.video.currentTime;
+      this.video.addEventListener('loadedmetadata', () => { this.video.currentTime = at; }, { once: true });
+      this.pick();
+    }
+
     load() {
       if (this._loaded || !this.src) return;
       /* a band close to the top of the page would otherwise start its
@@ -61,19 +75,6 @@
       }
       this._loaded = true;
       this.poster();
-      /* a band taller than it is wide only ever shows the middle of a 16:9
-         frame, so it gets a cut made for that shape: sharper, and half the bytes.
-         portrait-from: how many times taller than wide it has to be for that (a hero that
-         fills a tablet needs the big file, or it is soft) */
-      const tall = this.portrait && this.clientHeight > this.clientWidth * (+this.getAttribute('portrait-from') || 1.1);
-      const mp4 = tall ? this.portrait : this.src;
-      const webm = tall ? this.portraitWebm : this.webm;
-      /* VP9 is the smaller file wherever it decodes and H.264 covers the rest —
-         except on Apple devices, where H.264 is the hardware-decoded path and
-         VP9 is often decoded in software, at the battery's expense */
-      const apple = /Apple/.test(navigator.vendor || '');
-      const vp9 = webm && !apple && this.video.canPlayType('video/webm; codecs="vp9"');
-      this.video.src = vp9 ? webm : mp4;
       /* Safari will refuse a play() issued before there are frames to show, so
          ask again the moment there are */
       ['loadeddata', 'canplay', 'canplaythrough'].forEach((ev) =>
@@ -83,6 +84,21 @@
          if a browser still reports 'ended' */
       this.video.loop = true;
       this.video.addEventListener('ended', () => { this.video.currentTime = 0; if (this.wanted) this.play(); });
+      this.pick();
+      if (this.portrait) addEventListener('resize', () => this.turn());
+    }
+
+    /* the file for the shape the band has now */
+    pick() {
+      const tall = this._tall = this.tall();
+      const mp4 = tall ? this.portrait : this.src;
+      const webm = tall ? this.portraitWebm : this.webm;
+      /* VP9 is the smaller file wherever it decodes and H.264 covers the rest —
+         except on Apple devices, where H.264 is the hardware-decoded path and
+         VP9 is often decoded in software, at the battery's expense */
+      const apple = /Apple/.test(navigator.vendor || '');
+      const vp9 = webm && !apple && this.video.canPlayType('video/webm; codecs="vp9"');
+      this.video.src = vp9 ? webm : mp4;
       this.video.load();
     }
 
