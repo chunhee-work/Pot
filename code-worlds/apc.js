@@ -52,7 +52,7 @@
       'vec3 fog(vec3 c,vec3 w,float k){float l=distance(w,uEye.xyz);return mix(c,vec3(.0010,.0012,.0016)+vec3(.0065,.0075,.0092)*exp(-sq((w.y-1.)*.24)),1.-exp(-l*k));}';
     var PLACE = 'float id=iS.x;float a=yaw(id,iP.w);vec3 c0=iP.xyz;';
     return {
-      mat: E.bake(small || E.soft && !/[?&]wq=/.test(location.search) ? 512 : 1024, MAT), acc: [.55, .78, 1], mirror: 0, reach: 20, span: 60, look: { bloom: .15, exp: 1.42, ao: .75, aoR: .55 },
+      mat: E.bake(small || E.soft && !/[?&]wq=/.test(location.search) ? 512 : 1024, MAT), acc: [.55, .78, 1], mirror: 0, reach: 20, span: 60, look: { calm: [.62, .66, .7], bloom: .15, exp: 1.42, ao: .75, aoR: .55 },
       cam: function (P, t, x, y, asp) {
         var tall = asp < 1, u = (P + 1) / 2, e = C.path(tall ? [[0, 8.5, 19], [0, 4.4, 16.6], [0, 3.1, 15.6], [0, 2.4, 6], [0, 5.5, -10]] : [[-3, 7.2, 17], [-1.4, 3.4, 13.4], [0, 2.35, 11.6], [.5, 1.9, 4.5], [0, 5.6, -10]], u), a = C.path(tall ? [[0, 3, -8], [0, 3.4, -8], [0, 3.9, -8], [0, 4, -18], [0, 13, -30]] : [[0, 2, -8], [0, 2.7, -8], [0, 3.1, -8], [0, 3.6, -18], [0, 13, -30]], u);
         e[0] += x * 2.3 + Math.sin(t * .13) * .3; e[1] += y * .9 + Math.sin(t * .19) * .08; e[1] = Math.max(.7, e[1]); a[0] -= x * .8; return { eye: e, at: a, fov: tall ? 58 : 44, roll: -x * .008, near: .2, far: 160 };

@@ -13,7 +13,7 @@
   if (window.__worlds) return;
   var A = {"loh":{"map":"assets/worlds/loh-map-90becb459f.webp","a":"assets/worlds/loh-a-76f2ad96be.webp","am":"assets/worlds/loh-a-m-164179b0ef.webp","b":"assets/worlds/loh-b-64fbf590bf.webp","bm":"assets/worlds/loh-b-m-49033c4cf0.webp"},"tcg":{"map":"assets/worlds/tcg-map-d50429748e.webp","a":"assets/worlds/tcg-a-0b099bd8e8.webp","b":"assets/worlds/tcg-b-8e08210a87.webp","am":"assets/worlds/tcg-a-m-62e5489c4a.webp","bm":"assets/worlds/tcg-b-m-09ced3fe1f.webp","mapm":"assets/worlds/tcg-mapm-8b34068624.webp"},"oeru":{"map":"assets/worlds/oeru-map-79824fbff7.webp","a":"assets/worlds/oeru-a-f25567b04c.webp","am":"assets/worlds/oeru-a-m-0ddee8c9f8.webp","b":"assets/worlds/oeru-b-9b0b595d65.webp","bm":"assets/worlds/oeru-b-m-0e93f7ed0f.webp"},"apc":{"map":"assets/worlds/apc-map-d286b6079e.webp","a":"assets/worlds/apc-a-75b2840858.webp","am":"assets/worlds/apc-a-m-3edfc718f6.webp","b":"assets/worlds/apc-b-25a36fc75d.webp","bm":"assets/worlds/apc-b-m-0ba742c63d.webp"}};
   var ORDER = ['loh', 'tcg', 'oeru', 'apc'];
-  var ACC = [[1, .77, .36], [.32, 1, .9], [.36, .68, 1], [.75, .91, 1]], BACK = [[.09, .07, .05], [.03, .07, .08], [.95, .96, .98], [.05, .055, .06]];
+  var ACC = [[1, .77, .36], [.32, 1, .9], [.36, .68, 1], [.75, .91, 1]], BACK = [[.09, .07, .05], [.03, .07, .08], [.95, .96, .98], [.05, .055, .06]], CALM = [[1, 1, 1], [1, 1, 1], [.8, .95, 1.12], [1, 1, 1]];
   var MODE = (/[?&]wd=([abc0])/.exec(location.search) || [0, 'a'])[1], ASK = /[?&]wd=d/.test(location.search), CODE = ASK || !/[?&]wd=[abc0]/.test(location.search), code = 0, left = -1;
   function box(tab) { return tab ? sessionStorage : localStorage; }
   function keep(k, v, tab) { try { if (v) box(tab).setItem(k, v); else box(tab).removeItem(k); } catch (e) {} }
@@ -64,6 +64,9 @@
 
   var QV = 'attribute vec2 aP;varying vec2 vUv;void main(){vUv=aP*.5+.5;gl_Position=vec4(aP,0.,1.);}';
   var CP = 'precision highp float;varying vec2 vUv;uniform sampler2D uT;void main(){gl_FragColor=vec4(texture2D(uT,vUv).rgb,1.);}';
+  /* a film in front has the stage: the painting goes out of focus and darker (same words as in the code worlds: calm) */
+  var LF = 'precision highp float;varying vec2 vUv;uniform sampler2D uT;uniform vec2 uR;void main(){vec3 s=vec3(0.);float k=0.;for(int i=0;i<32;i++){float r=sqrt((float(i)+.5)/32.),a=float(i)*2.39996;vec3 c=texture2D(uT,vUv+vec2(cos(a),sin(a))*r*uR).rgb;float w=1.+dot(c,vec3(.33))*1.5;s+=c*w;k+=w;}gl_FragColor=vec4(s/k,1.);}';
+  var DF = 'precision highp float;varying vec2 vUv;uniform sampler2D uT,uL;uniform vec3 uCalm,uFo;void main(){vec3 c=mix(texture2D(uT,vUv).rgb,texture2D(uL,vUv).rgb,uFo.x)*uCalm;vec2 vn=vUv*2.-1.;gl_FragColor=vec4(mix(vec3(dot(c,vec3(.3,.59,.11))),c,uFo.y)*(1.-uFo.z*dot(vn,vn)),1.);}';
 
   /* the light the pointer leaves: r how much of the second state shows, gb which way it was going; it drifts and fades like ink in water */
   var TF = 'precision highp float;varying vec2 vUv;uniform sampler2D uT;uniform vec4 uSeg;uniform vec2 uVel,uPx;uniform float uAsp,uRad,uAmt,uKeep,uSub;' +
@@ -82,7 +85,7 @@
     'vec2 mp(vec2 t){return vec2(uMapX.x+t.x*uMapX.y,t.y);}';
 
   var WF = '#define MODE %M%\n' + LIB +
-    'varying vec2 vUv;uniform sampler2D uA0,uA1,uAM,uB0,uB1,uBM,uTr;uniform vec4 uA,uB;uniform float uMix,uCell,uBack,uLight;uniform vec3 uAccA,uAccB;uniform vec4 uWave,uPtr,uC1,uC2;uniform vec2 uCS,uSeed;' +
+    'varying vec2 vUv;uniform sampler2D uA0,uA1,uAM,uB0,uB1,uBM,uTr;uniform vec4 uA,uB;uniform float uMix,uCell,uBack,uLight;uniform vec3 uAccA,uAccB;uniform vec4 uWave,uPtr,uC1,uC2;uniform vec2 uCS,uSh,uSeed;' +
     /* walk along the line of sight until it meets the painted relief */
     'vec3 hit(sampler2D m,vec2 uv,float zm){float z=1.,pz=1.;vec2 t=at(uv,1.,zm);for(int i=0;i<15;i++){t=at(uv,z,zm);if(texture2D(m,mp(t)).r>=z)break;pz=z;z=max(0.,z-.0715);}' +
     'for(int i=0;i<5;i++){float h=(z+pz)*.5;t=at(uv,h,zm);if(texture2D(m,mp(t)).r>=h)z=h;else pz=h;}return vec3(at(uv,z,zm),z);}' +
@@ -106,7 +109,7 @@
     'float e=4.*w*(1.-w);a+=acc*e*.6;b+=acc*e*.6;}' +
     'vec3 c=mix(a,b,rv);float e=4.*rv*(1.-rv);if(force<0.){float lm=dot(c,vec3(.3,.59,.11));c+=acc*e*e*(.10+.9*lm)*.8;c+=acc*exp(-pow((rv-.5)*9.,2.))*.35;}c+=acc*scan*scan*.16;' +
     'return c;}' +
-    'float sh(vec4 c,vec2 p){if(c.z<1.)return 0.;vec2 q=abs(p-c.xy-vec2(0.,-14.))-c.zw;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return exp(-max(d,0.)*max(d,0.)/3200.);}' +
+    'float sh(vec4 c,vec2 p){if(c.z<1.)return 0.;vec2 q=abs(p-c.xy+vec2(0.,uSh.y*.25))-c.zw;float d=max(length(max(q,0.))+min(max(q.x,q.y),0.),0.)/uSh.y;return exp(-d*d)*uSh.x;}' +
     'void main(){vec2 uv=vUv,k=vec2(uAsp,1.);float za=0.,zb=0.;vec3 c=vec3(0.);' +
     'vec2 wd=(uv-uWave.xy)*k;float wl=length(wd);if(uWave.w>.5){float rg=exp(-pow((wl-uWave.z)*11.,2.));uv-=wd/max(wl,1e-3)/k*rg*.035;}' +
     '\n#if MODE==0\n' +
@@ -178,7 +181,7 @@
     function fbo(w, h) { var t = tx(w, h), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.clearColor(0, .502, .502, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { t: t, f: f, w: w, h: h }; }
     var tr0, tr1, big = null, flat;
     try {
-      prog.w = mk(QV, WF.replace('%M%', MO)); prog.t = mk(QV, TF); prog.c = mk(QV, CP); prog.p = mk(PV, PF);
+      prog.w = mk(QV, WF.replace('%M%', MO)); prog.t = mk(QV, TF); prog.c = mk(QV, CP); prog.l = mk(QV, LF); prog.d = mk(QV, DF); prog.p = mk(PV, PF);
       quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       var sd = 11, S = []; function rnd() { return (sd = (sd * 16807) % 2147483647) / 2147483647; } for (var i = 0; i < NP; i++) S.push(rnd(), rnd(), .25 + .75 * Math.pow(rnd(), 1.6), rnd());
       seeds = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, seeds); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(S), gl.STATIC_DRAW);
@@ -227,7 +230,7 @@
       /* the painted light */
       full(prog.t); gl.bindFramebuffer(gl.FRAMEBUFFER, tr1.f); gl.viewport(0, 0, tr1.w, tr1.h); bind(0, tr0.t, prog.t, 'uT');
       gl.uniform4f(u(prog.t, 'uSeg'), hand.px, hand.py, hand.x, hand.y); gl.uniform2f(u(prog.t, 'uVel'), vx * 30, vy * 30); gl.uniform2f(u(prog.t, 'uPx'), 1.2 / tr1.w, 1.2 / tr1.h);
-      gl.uniform1f(u(prog.t, 'uAsp'), asp); gl.uniform1f(u(prog.t, 'uRad'), (small ? .085 : .115) * (idle ? 1.1 : 1) * (1 + .5 * hand.v)); gl.uniform1f(u(prog.t, 'uAmt'), Math.min(1, (idle ? .1 : .42 + hand.v * .6) * dt / 16)); gl.uniform1f(u(prog.t, 'uKeep'), Math.exp(-dt / (idle ? 1500 : 950))); gl.uniform1f(u(prog.t, 'uSub'), .0022 * dt / 16);
+      gl.uniform1f(u(prog.t, 'uAsp'), asp); gl.uniform1f(u(prog.t, 'uRad'), (small ? .085 : .115) * (idle ? 1.1 : 1) * (1 + .5 * hand.v)); var on = o.calm && o.calm.on || 0; gl.uniform1f(u(prog.t, 'uAmt'), Math.min(1, (idle ? .1 : .42 + hand.v * .6) * dt / 16) * (1 - on)); gl.uniform1f(u(prog.t, 'uKeep'), Math.exp(-dt / (idle ? 1500 : 950) / (1 - .75 * on))); gl.uniform1f(u(prog.t, 'uSub'), .0022 * dt / 16);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); var sw = tr0; tr0 = tr1; tr1 = sw; hand.px = hand.x; hand.py = hand.y;
       var wr = 0; if (wave) { wr = (now - wave.t) / 1500; if (wr >= 1) { land(); wr = 0; } else wr = (wr * wr * .55 + wr * .45) * (1.5 + asp * .62 + .35) - .02; }
       hand.lens += ((small ? .13 : .2) * (1 + .25 * hand.v) - hand.lens) * k;
@@ -244,7 +247,7 @@
       bind(0, wa.t.a, P, 'uA0'); bind(1, wa.t.b || wa.t.a, P, 'uA1'); bind(2, wa.t.m, P, 'uAM'); bind(3, wb.t.a, P, 'uB0'); bind(4, wb.t.b || wb.t.a, P, 'uB1'); bind(5, wb.t.m, P, 'uBM'); bind(6, tr0.t, P, 'uTr');
       gl.uniform4f(u(P, 'uA'), za, o.a, wa.flip, 1); gl.uniform4f(u(P, 'uB'), zb, o.b, wb.flip, 1); gl.uniform3fv(u(P, 'uAccA'), ACC[o.a]); gl.uniform3fv(u(P, 'uAccB'), ACC[o.b]);
       gl.uniform4f(u(P, 'uWave'), wave ? wave.x : .5, wave ? wave.y : .5, wr, wave ? 1 : 0); gl.uniform4f(u(P, 'uPtr'), hand.sx, hand.sy, hand.lens, hand.v); gl.uniform2f(u(P, 'uSeed'), .5, .5);
-      var cs = o.cards, s = o.dpr * scale; [0, 1].forEach(function (i) { var c = cs[i] || [0, 0, 0, 0, 0]; gl.uniform4f(u(P, i ? 'uC2' : 'uC1'), c[0] * s, c[1] * s, c[2] * s / 2, c[3] * s / 2); }); gl.uniform2f(u(P, 'uCS'), cs[0] ? cs[0][4] : 0, cs[1] ? cs[1][4] : 0);
+      var cs = o.cards, s = o.dpr * scale; [0, 1].forEach(function (i) { var c = cs[i] || [0, 0, 0, 0, 0]; gl.uniform4f(u(P, i ? 'uC2' : 'uC1'), c[0] * s, c[1] * s, c[2] * s / 2, c[3] * s / 2); }); gl.uniform2f(u(P, 'uCS'), cs[0] ? cs[0][4] : 0, cs[1] ? cs[1][4] : 0); gl.uniform2f(u(P, 'uSh'), 1 - .5 * on, 56.6 * (1 - on) + s * 120 * on);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       /* the air */
       P = prog.p; gl.useProgram(P); common(P); gl.uniform1f(u(P, 'uDolly'), dl); gl.bindBuffer(gl.ARRAY_BUFFER, seeds); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -252,7 +255,18 @@
       [[wa, o.a, 1 - mix, za], [wb, o.b, mix, zb]].forEach(function (q) { var al = Math.max(0, Math.min(1, q[2] * 1.6 - .2)); if (al <= .01 || !q[0].on) return; bind(0, q[0].t.m, P, 'uM'); gl.uniform1f(u(P, 'uKind'), q[1]); gl.uniform1f(u(P, 'uAl'), al); gl.uniform1f(u(P, 'uZoom'), q[3]); var n = q[0].flip; if (wave) n = lerp(n, 1 - n, Math.min(1, wr / 1.6)); gl.uniform1f(u(P, 'uNight'), n); gl.drawArrays(gl.POINTS, 0, NP * [.45, .6, .09, .6][q[1]] | 0); });
       blit(o);
     }
-    function blit(o) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Math.round(o.W * o.dpr), Math.round(o.H * o.dpr)); full(prog.c); bind(0, big.t, prog.c, 'uT'); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.activeTexture(gl.TEXTURE0); }
+    var ln = null;
+    function blit(o) {
+      var cm = o.calm || {}, on = cm.on || 0, br = on * (cm.blur || 0), P = prog.c;
+      if (br > .3) {
+        var w = Math.max(2, Math.round(o.W / 3)), h = Math.max(2, Math.round(o.H / 3)); if (!ln || ln[0].w !== w || ln[0].h !== h) { if (ln) ln.forEach(function (t) { gl.deleteFramebuffer(t.f); gl.deleteTexture(t.t); }); ln = [fbo(w, h), fbo(w, h)]; }
+        gl.viewport(0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, ln[0].f); full(P); bind(0, big.t, P, 'uT'); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        P = prog.l; gl.bindFramebuffer(gl.FRAMEBUFFER, ln[1].f); full(P); bind(0, ln[0].t, P, 'uT'); gl.uniform2f(u(P, 'uR'), br / o.W, br / o.H); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Math.round(o.W * o.dpr), Math.round(o.H * o.dpr)); P = on > .004 ? prog.d : prog.c; full(P); bind(0, big.t, P, 'uT');
+      if (P === prog.d) { var lt = Math.pow(cm.light === undefined ? 1 : cm.light, 1 / 2.2), tn = CALM[o.mix < .5 ? o.a : o.b]; bind(1, br > .3 ? ln[1].t : flat, P, 'uL'); gl.uniform3f(u(P, 'uCalm'), 1 + (lt * tn[0] - 1) * on, 1 + (lt * tn[1] - 1) * on, 1 + (lt * tn[2] - 1) * on); gl.uniform3f(u(P, 'uFo'), br > .3 ? Math.min(1, (br - .3) / 2.5) : 0, 1 - on * (cm.grey || 0), on * (cm.edge || 0)); }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.activeTexture(gl.TEXTURE0);
+    }
     return { draw: draw, want: want, wave: hit, rest: function () { live = false; }, look: function () { return { scale: scale, on: W4.map(function (w) { return !!w.on && !!w.t.b; }), flip: W4.map(function (w) { return w.flip; }) }; } };
   };
 })();

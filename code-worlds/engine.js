@@ -191,22 +191,25 @@
         'float r=uR*(1.+p.z*.012),o=0.,g=h2(gl_FragCoord.xy)*6.283;vec2 s=r/p.z/uTan*.5;s=min(s,vec2(.12));for(int i=0;i<10;i++){float k=(float(i)+.5)/10.,t=g+float(i)*2.4;vec3 v=P(vUv+vec2(cos(t),sin(t))*s*sqrt(k))-p;float l=length(v);o+=max(0.,dot(v,n)/(l+.001)-.06)*smoothstep(r*1.6,r*.2,l);}oC=vec4(sat(1.-o/10.*2.3));}', true);
       Q.blur = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uT;uniform vec2 uPx;void main(){float s=0.;for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++)s+=texture(uT,vUv+(vec2(x,y)-.5)*uPx).r;oC=vec4(s/16.);}', true);
       /* everything together: bloom, bend at the edges, film curve, card shadows, grain */
-      Q.end = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uS,uB,uO,uD;uniform vec3 uAccA,uAccB;uniform vec4 uLkA,uLkB,uC1,uC2,uW;uniform vec2 uCS,uSunP;uniform float uRay,uHas;' +
+      Q.end = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uS,uB,uO,uD;uniform vec3 uAccA,uAccB;uniform vec4 uLkA,uLkB,uC1,uC2,uW;uniform vec2 uCS,uSh;uniform float uHas;uniform sampler2D uL;uniform vec3 uCalm,uFo;' +
         'vec3 film(vec3 x){x*=.82;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}vec3 clean(vec3 x){return mix(x,1.-exp(-(x-.72)*3.57)*.28,step(.72,x));}' +
-        'float sh(vec4 c,vec2 p){if(c.z<1.)return 0.;vec2 q=abs(p-c.xy-vec2(0.,-14.))-c.zw;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return exp(-sq(max(d,0.))/3200.);}' +
+        'float sh(vec4 c,vec2 p){if(c.z<1.)return 0.;vec2 q=abs(p-c.xy+vec2(0.,uSh.y*.25))-c.zw;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return exp(-sq(max(d,0.)/uSh.y))*uSh.x;}' +
         'void main(){vec2 uv=vUv,k=vec2(uRes.z,1.);vec4 t=texture(uTrail,uv);uv-=t.gb*.022*smoothstep(0.,.5,t.r);' +
         'vec2 wd=(uv-uW.xy)*k;float wl=length(wd);if(uW.w>.5)uv-=wd/max(wl,1e-3)/k*exp(-sq((wl-uW.z)*11.))*.03*smoothstep(0.,.1,uW.z);' +
         'float g=0.,m=0.,e=0.;if(uFlip.z>.5){g=texture(uGate,uv).r;vec2 dd=(uv-.5)*k;e=exp(-sq(g*16.));uv+=dd/max(length(dd),1e-3)/k*e*.045;g=texture(uGate,uv).r;m=smoothstep(-.006,.006,g);}' +
-        'vec2 cd=vUv-.5;float ca=dot(cd,cd)*.0009;vec3 c=vec3(texture(uS,uv+cd*ca).r,texture(uS,uv).g,texture(uS,uv-cd*ca).b);c=clamp(c,0.,60.);' +
+        'vec3 c=vec3(0.);if(uFo.x<1.){vec2 cd=vUv-.5;float ca=dot(cd,cd)*.0009;c=vec3(texture(uS,uv+cd*ca).r,texture(uS,uv).g,texture(uS,uv-cd*ca).b);c=clamp(c,0.,60.);' +
         /* crisp edges, never brighter or darker than what is next to them */
-        '{vec2 e=1./vec2(textureSize(uS,0));vec3 a1=texture(uS,uv+vec2(e.x,0.)).rgb,a2=texture(uS,uv-vec2(e.x,0.)).rgb,a3=texture(uS,uv+vec2(0.,e.y)).rgb,a4=texture(uS,uv-vec2(0.,e.y)).rgb;vec3 lo=min(c,min(min(a1,a2),min(a3,a4))),hi=max(c,max(max(a1,a2),max(a3,a4)));c=clamp(c+(c-(a1+a2+a3+a4)*.25)*.75,lo,min(hi,60.));}' +
-        'vec4 L=mix(uLkA,uLkB,m);if(uHas>.5){float o=texture(uO,uv).r;o=mix(1.,o,L.w);float l=max(c.r,max(c.g,c.b));c*=mix(o,1.,smoothstep(.7,2.4,l));}' +
+        'vec2 e=1./vec2(textureSize(uS,0));vec3 a1=texture(uS,uv+vec2(e.x,0.)).rgb,a2=texture(uS,uv-vec2(e.x,0.)).rgb,a3=texture(uS,uv+vec2(0.,e.y)).rgb,a4=texture(uS,uv-vec2(0.,e.y)).rgb;vec3 lo=min(c,min(min(a1,a2),min(a3,a4))),hi=max(c,max(max(a1,a2),max(a3,a4)));c=clamp(c+(c-(a1+a2+a3+a4)*.25)*.75,lo,min(hi,60.));}' +
+        'if(uFo.x>0.)c=mix(c,texture(uL,uv).rgb,uFo.x);' +
+        'vec4 L=mix(uLkA,uLkB,m);if(uHas>.5){float o=texture(uO,uv).r;o=mix(1.,o,L.w*(1.-uFo.x));float l=max(c.r,max(c.g,c.b));c*=mix(o,1.,smoothstep(.7,2.4,l));}' +
         'c+=texture(uB,uv).rgb*L.y;' +
         'vec3 ac=mix(uAccA,uAccB,m);if(uFlip.z>.5){c+=ac*(exp(-sq(g*52.))*2.2+e*.28)*(.35+dot(c,vec3(.33)));c+=(ac*.5+.5)*exp(-sq(g*170.))*3.;}' +
-        'c*=L.z;c=mix(film(c),clean(c),L.x);c=pow(c,vec3(1./2.2));float lt=L.x;' +
-        'vec2 px=(vUv-.5)*uRes.xy;float s=max(sh(uC1,px)*uCS.x,sh(uC2,px)*uCS.y);c*=1.-vec3(.62,.56,.48)*s*mix(1.,.2,lt);vec2 vn=vUv*2.-1.;c*=1.-mix(.13,.015,lt)*dot(vn,vn);' +
+        'c*=L.z*uCalm;c=mix(film(c),clean(c),L.x);c=pow(c,vec3(1./2.2));float lt=L.x;c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,uFo.y);' +
+        'vec2 px=(vUv-.5)*uRes.xy;float s=max(sh(uC1,px)*uCS.x,sh(uC2,px)*uCS.y);c*=1.-vec3(.62,.56,.48)*s*mix(1.,.2,lt);vec2 vn=vUv*2.-1.;c*=1.-(mix(.13,.015,lt)+uFo.z)*dot(vn,vn);' +
         'c+=(h2(gl_FragCoord.xy+fract(T)*61.)-.5)*mix(.018,.007,lt);oC=vec4(c,1.);}', true);
       Q.copy = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uT;void main(){oC=vec4(texture(uT,vUv).rgb,1.);}', true);
+      /* a camera that is focused on the film in front: everything behind it is seen through a round opening, so a lamp becomes a disc of light */
+      Q.lens = prog(QV, COMMON + 'in vec2 vUv;out vec4 oC;uniform sampler2D uT;uniform vec2 uR;void main(){vec3 s=vec3(0.);float k=0.;for(int i=0;i<44;i++){float r=sqrt((float(i)+.5)/44.),a=float(i)*2.39996;vec3 c=min(texture(uT,vUv+vec2(cos(a),sin(a))*r*uR).rgb,vec3(6.));float w=1.+min(dot(c,vec3(.33)),3.)*.5;s+=c*w;k+=w;}oC=vec4(s/k,1.);}', true);
       quad = mesh({ p: [-1, -1, 0, 3, -1, 0, -1, 3, 0] });
       trail = target(small ? 128 : 320, small ? 256 : 192, H16); trail2 = target(trail.w, trail.h, H16);
       [trail, trail2].forEach(function (t) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); });
@@ -220,7 +223,9 @@
     /* ---------- the worlds: built a piece per frame, when their project is near ---------- */
     var E = { gl: gl, C: C, G: G, V: V, small: small, soft: soft, prog: prog, mesh: mesh, points: points, paint: paint, set: set, tex: canvasTex, target: target, bake: bake,
       add: function () { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); }, over: function () { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }, solid: function () { gl.disable(gl.BLEND); gl.depthMask(true); },
-      two: function (y) { if (y) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); }, scene: function () { return R.copy && R.copy.t; } };
+      two: function (y) { if (y) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); }, scene: function () { return R.copy && R.copy.t; },
+      /* are the edges of the picture smoothed? remembered, never asked of the card: gl.getParameter(gl.SAMPLES) waits until everything drawn so far is done, 40 ms a frame on an M4 */
+      smooth: function () { return !!R.ms; } };
     var W4 = ORDER.map(function (k) { return { k: k, st: 0, flip: 0, on: false }; });
     function want(i) { var w = W4[i]; if (!w || w.st || !make[w.k]) return; w.st = 1; try { var n = all.length; w.w = make[w.k](E); w.steps = w.w.build.slice(); w.from = n; } catch (e) { console.warn(e); w.bad = true; } }
     function feed(ms) { if (gl.isContextLost()) return; var t = performance.now(); for (var i = 0; i < 4; i++) { var w = W4[i]; if (!w.w || w.on || w.bad) continue; try { while (w.steps.length) { w.steps.shift()(); if (performance.now() - t > ms) return; } if (!w.wait) w.wait = all.slice(w.from); while (w.wait.length) { if (!ready(w.wait[0])) return; w.wait.shift(); if (performance.now() - t > ms) return; } if (!w.after) w.after = w.w.mat ? w.w.mat.steps.slice() : []; while (w.after.length) { w.after.shift()(); if (performance.now() - t > ms) return; } w.on = true; w.born = performance.now(); } catch (e) { console.warn(e); w.bad = true; w.err = String(e); } } }
@@ -237,28 +242,33 @@
     function hit(x, y) { if (wave) land(); wave = { x: x, y: y, t: performance.now(), o: {} }; }
     function land() { W4.forEach(function (w) { if (w.seen) w.flip = 1 - w.flip; }); wave = null; }
 
-    var last = 0, R = {}, dbg = null, late = 0, broken = false;
-    function sizes(o) {
-      /* every point of a Retina laptop screen (2880 x 1800); only a bigger screen gets fewer than one each */
-      var z = scale * (fq || dbg ? 1 : Math.min(1, Math.sqrt((small ? 2.6e6 : 5.3e6) / (o.W * o.dpr * o.H * o.dpr)))), w = Math.max(2, Math.round(o.W * o.dpr * z)), h = Math.max(2, Math.round(o.H * o.dpr * z)); if (R.w === w && R.h === h) return;
-      [R.ms, R.main, R.mir, R.gate, R.ao, R.ao2, R.copy].concat(R.bl || []).forEach(drop); R = { w: w, h: h };
+    var last = 0, R = {}, sets = [R, {}], dbg = null, late = 0, broken = false;
+    /* every point of a Retina laptop screen (2880 x 1800); only a bigger screen gets fewer than one each */
+    function dense(o) { return o.dpr * scale * (fq || dbg ? 1 : Math.min(1, Math.sqrt((small ? 2.6e6 : 5.3e6) / (o.W * o.dpr * o.H * o.dpr)))); }
+    /* z points of the picture for one of the page. far: the world is completely out of focus, half of them each way are plenty then, and never more than at the third sharpness;
+       that smaller set is kept beside the full one */
+    function sizes(o, z, far) {
+      if (far) z *= Math.min(1, .74 / scale) / 2; var w = Math.max(2, Math.round(o.W * z)), h = Math.max(2, Math.round(o.H * z)); R = sets[far]; if (R.w === w && R.h === h) return;
+      [R.ms, R.main, R.mir, R.gate, R.ao, R.ao2, R.copy].concat(R.bl || [], R.ln || []).forEach(drop); R = sets[far] = { w: w, h: h };
       R.main = target(w, h, HDR, true); R.ms = multi(w, h); R.mir = target(Math.max(2, w >> 1), Math.max(2, h >> 1), HDR, true); R.gate = target(Math.max(2, w >> 1), Math.max(2, h >> 1), H16);
       R.ao = target(Math.max(2, w >> 1), Math.max(2, h >> 1), [gl.R8, gl.RED, gl.UNSIGNED_BYTE]); R.ao2 = target(R.ao.w, R.ao.h, [gl.R8, gl.RED, gl.UNSIGNED_BYTE]);
-      R.bl = []; var bw = w, bh = h; for (var i = 0; i < 6 && Math.min(bw, bh) > 8; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); R.bl.push(target(bw, bh, HDR)); }
+      R.bl = []; var bw = w, bh = h; for (var i = far; i < 6 && Math.min(bw, bh) > 8; i++) { bw = Math.max(2, bw >> 1); bh = Math.max(2, bh >> 1); R.bl.push(target(bw, bh, HDR)); }
     }
-    /* Sharpness follows what the card can do. It is judged by the middle one of the last frames (five or more, .9 s or more), so one hitch, a sleep or a slow start after waking says nothing.
-       Over 25 ms: one step down (much slower: straight to the lowest). Still over 38 ms there, three times in a row: stuck, this machine cannot do it. Runs well again: back up.
-       A hidden tab and a world still being built are not measured. */
-    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = 0, ps = { f: [], s: 0, at: [], cap: 0, good: 0, ban: 0, stuck: 0 }; if (!fq) scale = STEP[0];
-    function pace(now, raw) {
+    /* Sharpness follows what the card can do. It is judged by the last frames (five or more, .9 s or more): their average, without the longest tenth and with none counted for more than twice the middle one,
+       so one hitch, a sleep or a slow start after waking says nothing, but every second frame coming late does.
+       Over 21 ms: one step down (much slower: straight to the lowest). Still over 38 ms there, three times in a row: stuck, this machine cannot do it. Runs well again (or every picture on the
+       beat of a screen that shows 48 or 50 a second): back up.
+       A hidden tab and a world still being built are not measured. A big picture starts two steps down: smooth at once, sharper for whoever stays and looks. */
+    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = !soft && !small && innerWidth * innerHeight * Math.pow(devicePixelRatio || 1, 2) > 4e6 ? 2 : 0, ps = { f: [], s: 0, at: [], cap: 0, good: 0, ban: 0, stuck: 0 }; if (!fq) scale = STEP[lvl];
+    function pace(now, raw, far) {
       if (fq || dbg || soft) return; if (document.hidden || raw <= 0 || W4.some(function (w) { return w.w && !w.on && !w.bad; })) { ps.f = []; ps.s = 0; return; }
       ps.f.push(raw); ps.s += raw; if (ps.s < 900 || ps.f.length < 5) return;
-      var ms = ps.f.sort(function (a, b) { return a - b; })[ps.f.length >> 1], end = STEP.length - 1, to = lvl; ps.f = []; ps.s = 0; ps.at[lvl] = ms; ps.stuck = lvl === end && ms > 38 ? ps.stuck + 1 : 0; if (ms < 18.5) ps.cap = 0;
-      if (ms > Math.max(25, ps.cap)) {
-        ps.good = 0; if (lvl < end) { to = ms > 90 ? end : lvl + 1; ps.ban = now + 15000; }
-        /* fewer points did not make it faster, so something else sets the pace (a phone that saves its battery draws 30 a second): back to the sharpest one that was as fast */
-        else if (ms <= 38) { to = ps.at.findIndex(function (m) { return m < ms * 1.07; }); ps.cap = ms * 1.15; }
-      } else if (lvl && ms < 18.5) { if (++ps.good >= 3 && now > ps.ban) { to = lvl - 1; ps.good = 0; } } else ps.good = 0;
+      ps.f.sort(function (a, b) { return a - b; }); var mid = ps.f[ps.f.length >> 1], use = ps.f.slice(0, -Math.ceil(ps.f.length / 10)), ms = use.reduce(function (t, f) { return t + Math.min(f, mid * 2.1); }, 0) / use.length, well = ms < 18.5 || ms < 21 && ms < mid * 1.06, end = STEP.length - 1, to = lvl; ps.f = []; ps.s = 0; ps.at[lvl] = { ms: ms, t: now }; ps.stuck = lvl === end && ms > 38 ? ps.stuck + 1 : 0; if (well) ps.cap = 0;
+      if (ms > Math.max(21, ps.cap)) {
+        ps.good = 0; if (lvl < end) { to = ms > 90 ? end : lvl + 1; ps.ban = now + 60000; }
+        /* fewer points did not make it faster, so something else sets the pace (a phone that saves its battery draws 30 a second): back to the sharpest one that was as fast in the last minute, and past it to those never tried */
+        else if (ms <= 38) { to = ps.at.findIndex(function (m) { return m && m.ms < ms * 1.07 && now - m.t < 60000; }); while (to && to < lvl && !ps.at[to - 1]) to--; ps.cap = ms * 1.15; }
+      } else if (lvl && well && !far) { if (++ps.good >= 3 && now > ps.ban) { to = lvl - 1; ps.good = 0; } } else ps.good = 0;
       lvl = to; scale = STEP[lvl];
     }
     function frame(o) { /* the shared numbers of one pass */
@@ -266,21 +276,24 @@
       gl.bindBuffer(gl.UNIFORM_BUFFER, ubo); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, FB); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, ubo);
     }
 
-    /* o: a, b which projects; mix how far a has become b; qa, qb how far through each; cards [x,y,w,h,shade]; W, H, dpr, rect */
+    /* o: a, b which projects; mix how far a has become b; qa, qb how far through each; cards [x, y, w, h, shade, the part of the screen it surely covers]; W, H, dpr, rect;
+       calm: how much a film in front has the stage { on 0..1, blur radius in px, light, grey, edge }: the world steps back and leaves the pointer alone */
     function draw(o) {
-      var now = o.now, raw = last ? now - last : 0, dt = Math.min(60, raw); if (last === 0 || now - last > 400 || dt <= 0) { dt = 16; hand.px = hand.x; hand.py = hand.y; } last = now; box = o.rect; live = o.live; want(o.a); want(o.b); feed(soft ? 40 : 7);
+      var now = o.now, cm = o.calm || {}, on = cm.on || 0, raw = last ? now - last : 0, dt = Math.min(60, raw); if (last === 0 || now - last > 400 || dt <= 0) { dt = 16; hand.px = hand.x; hand.py = hand.y; } last = now; box = o.rect; live = o.live; want(o.a); want(o.b); feed(soft ? 40 : 7);
       var wa = W4[o.a], wb = W4[o.b]; late = wa.on && wb.on ? 0 : late + Math.min(2000, raw);   /* how long somebody has been looking at a hand-over with a world missing */
       var asp = o.W / o.H, k = 1 - Math.exp(-dt / 40), TT = now / 1000 % 3600; W4.forEach(function (w) { w.seen = w === wa || w === wb; });
       var idle = now - hand.t > 1600; if (idle) { var g = TT * .55; hand.x += (.5 + .36 * Math.sin(g * 1.3) * Math.cos(g * .37) - hand.x) * .035 * dt / 16; hand.y += (.5 + .33 * Math.sin(g * .9 + 1.2) - hand.y) * .035 * dt / 16; }
       hand.sx += (hand.x - hand.sx) * k; hand.sy += (hand.y - hand.sy) * k;
       var vx = (hand.x - hand.px) / dt * 16, vy = (hand.y - hand.py) / dt * 16, sp = Math.hypot(vx * asp, vy); hand.v += (Math.min(1, sp * 26) - hand.v) * .35;
-      var kc = 1 - Math.exp(-dt / 95), tx0 = pan !== null ? pan : tilt && small ? tilt[0] : small && idle ? Math.sin(TT * .25) * .7 : (hand.sx - .5) * 2, ty0 = tilt && small ? tilt[1] : (hand.sy - .5) * 2; cam[0] += (tx0 - cam[0]) * kc; cam[1] += (ty0 - cam[1]) * kc; if (dbg) cam = dbg.slice();
-      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true); sizes(o); noise();
+      var kc = 1 - Math.exp(-dt / 95), tx0 = pan !== null ? pan : tilt && small ? tilt[0] : small && idle ? Math.sin(TT * .25) * .7 : (hand.sx - .5) * 2, ty0 = tilt && small ? tilt[1] : (hand.sy - .5) * 2; cam[0] += (tx0 * (1 - .6 * on) - cam[0]) * kc; cam[1] += (ty0 * (1 - .6 * on) - cam[1]) * kc; if (dbg) cam = dbg.slice();
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true);
+      /* out of focus: b how far the light spreads, in points of the page; lens how much of the picture is the blurred one */
+      var z = dense(o), b = on * (cm.blur || 0), bz = b * z * Math.max(1, .74 / scale), lens = bz > .5 && ready(Q.lens) && ready(Q.down) && ready(Q.up) ? Math.min(1, (bz - .5) / 5) : 0, far = lens < 1 ? 0 : 1; sizes(o, z, far); noise();
       /* the painted light */
       frame({ vp: ID, vp0: ID, ivp: ID, v: ID, eye: [0, 0, 0], T: TT, w: trail.w, h: trail.h, asp: asp, wave: [0, 0, 0, 0], flip: [0, 0, 0, 0], dt: dt / 1000, px: 1, build: 1, P: 0, apart: 0 });
-      pass(Q.trail, { uT: { tex: trail.t, at: 0 }, uSeg: [hand.px, hand.py, hand.x, hand.y], uVel: [vx * 30, vy * 30], uPx: [1.2 / trail.w, 1.2 / trail.h], uAsp: asp, uRad: (small ? .085 : .115) * (1 + .5 * hand.v), uAmt: Math.min(1, (idle ? .1 : .42 + hand.v * .6) * dt / 16), uKeep: Math.exp(-dt / (idle ? 1500 : 950)), uKeep2: Math.exp(-dt / 1500), uSub: .0022 * dt / 16 }, trail2);
+      pass(Q.trail, { uT: { tex: trail.t, at: 0 }, uSeg: [hand.px, hand.py, hand.x, hand.y], uVel: [vx * 30, vy * 30], uPx: [1.2 / trail.w, 1.2 / trail.h], uAsp: asp, uRad: (small ? .085 : .115) * (1 + .5 * hand.v), uAmt: Math.min(1, (idle ? .1 : .42 + hand.v * .6) * dt / 16) * (1 - on), uKeep: Math.exp(-dt / (idle ? 1500 : 950) / (1 - .75 * on)), uKeep2: Math.exp(-dt / 1500), uSub: .0022 * dt / 16 }, trail2);
       var sw = trail; trail = trail2; trail2 = sw; hand.px = hand.x; hand.py = hand.y;
-      pace(now, raw);
+      pace(now, raw, far);
       var ra = wa.on, rb = wb.on, mix = o.mix; if (!ra && rb) mix = 1; if (!rb) mix = 0;
       if (!ra && !rb) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Math.round(o.W * o.dpr), Math.round(o.H * o.dpr)); return; }
       var wr = 0; if (wave) { wr = (now - wave.t) / 1700; if (wr >= 1) { land(); wr = 0; } }
@@ -305,19 +318,27 @@
       if (mir.length) { gl.bindFramebuffer(gl.FRAMEBUFFER, R.mir.f); gl.viewport(0, 0, R.mir.w, R.mir.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); bindShared(); gl.frontFace(gl.CW); mir.forEach(function (x) { sunOn(x); go(x, 1, R.mir.w, R.mir.h); E.solid(); x.w.w.draw(1, x); }); gl.frontFace(gl.CCW); }
       /* the picture */
       var ms = R.ms; gl.bindFramebuffer(gl.FRAMEBUFFER, ms ? ms.f : R.main.f); gl.viewport(0, 0, R.w, R.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); bindShared(R.mir.t);
-      list.forEach(function (x) { sunOn(x); go(x, 0, R.w, R.h); E.solid(); x.w.w.draw(0, x); });
       var glass = list.filter(function (x) { return x.w.w.glass; });
+      /* what a film in front covers is marked as nearest of all, so nothing is worked out there (not with glass about, which shows what is behind the card). It stays inside the card by as much as
+         the blur spreads and as a click, the pointer and the edge between two worlds push the picture (Q.end) */
+      if (!glass.length) { (o.cards || []).forEach(function (c) { var b = c[5], s = R.w / o.W, m = (cm.blur || 0) * 1.4 + 8 + (1 - on) * .022 * o.W + ((wave ? .03 : 0) + (list.length > 1 ? .045 : 0)) * o.H; if (!b) return; b = [b[0] + m, b[1] + m, b[2] - m, b[3] - m].map(function (v, i) { return Math.round(v * s + (i % 2 ? R.h : R.w) / 2); }); if (b[2] - b[0] < 9 || b[3] - b[1] < 9) return;
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(b[0], b[1], b[2] - b[0], b[3] - b[1]); gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1); gl.disable(gl.SCISSOR_TEST); }); }
+      list.forEach(function (x) { sunOn(x); go(x, 0, R.w, R.h); E.solid(); x.w.w.draw(0, x); });
       if (glass.length) { if (!R.copy) R.copy = target(R.w, R.h, HDR); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms ? ms.f : R.main.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.copy.f); gl.blitFramebuffer(0, 0, R.w, R.h, 0, 0, R.w, R.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, ms ? ms.f : R.main.f); glass.forEach(function (x) { sunOn(x); go(x, 0, R.w, R.h); E.solid(); x.w.w.glass(x); }); }
       E.solid(); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
       if (ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.main.f); gl.blitFramebuffer(0, 0, R.w, R.h, 0, 0, R.w, R.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, R.w, R.h, 0, 0, R.w, R.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
-      var top = list[list.length - 1], hasAo = false; if (list.length === 1 && (top.w.w.look.ao || 0) > 0) { go(top, 0, R.ao.w, R.ao.h); hasAo = pass(Q.ao, { uD: { tex: R.main.d, at: 0 }, uNF: [top.n, top.r], uTan: top.tan, uR: top.w.w.look.aoR || 1 }, R.ao) && pass(Q.blur, { uT: { tex: R.ao.t, at: 0 }, uPx: [1 / R.ao.w, 1 / R.ao.h] }, R.ao2); }
+      var top = list[list.length - 1], hasAo = false; if (!far && list.length === 1 && (top.w.w.look.ao || 0) > 0) { go(top, 0, R.ao.w, R.ao.h); hasAo = pass(Q.ao, { uD: { tex: R.main.d, at: 0 }, uNF: [top.n, top.r], uTan: top.tan, uR: top.w.w.look.aoR || 1 }, R.ao) && pass(Q.blur, { uT: { tex: R.ao.t, at: 0 }, uPx: [1 / R.ao.w, 1 / R.ao.h] }, R.ao2); }
       var src = R.main; R.bl.forEach(function (b, i) { pass(Q.down, { uT: { tex: src.t, at: 0 }, uPx: [1 / src.w, 1 / src.h], uCut: i ? 0 : list.some(function (x) { return x.w.w.look.clean; }) ? 1.7 : .9 }, b); src = b; });
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (var i = R.bl.length - 1; i > 0; i--) pass(Q.up, { uT: { tex: R.bl[i].t, at: 0 }, uPx: [.5 / R.bl[i].w, .5 / R.bl[i].h], uK: .85 }, R.bl[i - 1]); gl.disable(gl.BLEND);
-      var W = Math.round(o.W * o.dpr), H = Math.round(o.H * o.dpr), cs = o.cards || [], la = lk(wa.on ? wa : wb), lb = lk(wb.on ? wb : wa), both = mix > 0 && mix < 1; function lk(w) { var l = w.w.look; return [l.clean || 0, l.bloom || .12, l.exp || 1, l.ao || 0]; }
+      /* the blur is worked out on a quarter of the size */
+      if (lens) { if (!R.ln) R.ln = (far ? [1, 1] : [1, 2, 2]).map(function (s) { return target(Math.max(2, R.w >> s), Math.max(2, R.h >> s), HDR); }); var n2 = R.ln[R.ln.length - 1], n1 = R.ln[R.ln.length - 2], n0 = R.main;
+        R.ln.slice(0, -1).forEach(function (n) { pass(Q.down, { uT: { tex: n0.t, at: 0 }, uPx: [1 / n0.w, 1 / n0.h], uCut: 0 }, n); n0 = n; }); pass(Q.lens, { uT: { tex: n1.t, at: 0 }, uR: [b / o.W, b / o.H] }, n2); pass(Q.up, { uT: { tex: n2.t, at: 0 }, uPx: [.5 / n2.w, .5 / n2.h], uK: 1 }, n1); }
+      var tn = ((mix < .5 ? wa : wb).w || {}).look, lt = cm.light === undefined ? 1 : cm.light; tn = tn && tn.calm || [1, 1, 1];
+      var W = Math.round(o.W * o.dpr), H = Math.round(o.H * o.dpr), cs = o.cards || [], la = lk(wa.on ? wa : wb), lb = lk(wb.on ? wb : wa), both = mix > 0 && mix < 1; function lk(w) { var l = w.w.look; return [l.clean || 0, (l.bloom || .12) * (far ? 1.12 : 1), l.exp || 1, l.ao || 0]; }   /* the smaller set has one ring of glow less */
       frame({ vp: ID, vp0: ID, ivp: ID, v: ID, eye: [0, 0, 0], T: TT, w: W, h: H, asp: asp, wave: [0, 0, 0, 0], flip: [0, 0, both ? 1 : 0, mix], dt: 0, px: 1, build: 1, P: 0, apart: 0 }); bindShared();
       function cd(i) { var c = cs[i] || [0, 0, 0, 0, 0]; return [c[0] * o.dpr, c[1] * o.dpr, c[2] * o.dpr / 2, c[3] * o.dpr / 2]; }
       if (!both && mix >= 1) { la = lb; }
-      pass(Q.end, { uS: { tex: R.main.t, at: 0 }, uB: { tex: R.bl[0].t, at: 1 }, uO: { tex: R.ao2.t, at: 2 }, uHas: hasAo ? 1 : 0, uAccA: (wa.w || wb.w).acc, uAccB: (wb.w || wa.w).acc, uLkA: la, uLkB: lb, uC1: cd(0), uC2: cd(1), uCS: [cs[0] ? cs[0][4] : 0, cs[1] ? cs[1][4] : 0], uW: [wave ? wave.x : 0, wave ? wave.y : 0, wr * (1.2 + asp * .6), wave ? 1 : 0] }, null, W, H);
+      pass(Q.end, { uS: { tex: R.main.t, at: 0 }, uB: { tex: R.bl[0].t, at: 1 }, uO: { tex: R.ao2.t, at: 2 }, uL: { tex: lens ? n1.t : zero, at: 3 }, uFo: [lens, 1 - on * (cm.grey || 0), on * (cm.edge || 0)], uCalm: tn.map(function (v) { return 1 + (v * lt - 1) * on; }), uHas: hasAo ? 1 : 0, uAccA: (wa.w || wb.w).acc, uAccB: (wb.w || wa.w).acc, uLkA: la, uLkB: lb, uC1: cd(0), uC2: cd(1), uCS: [cs[0] ? cs[0][4] : 0, cs[1] ? cs[1][4] : 0], uSh: [1 - .5 * on, 56.6 * (1 - on) + o.dpr * 120 * on], uW: [wave ? wave.x : 0, wave ? wave.y : 0, wr * (1.2 + asp * .6), wave ? 1 : 0] }, null, W, H);
       gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     }
     var ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -332,6 +353,6 @@
     function show(o) { if (broken) return; try { draw(o); } catch (e) { if (!gl.isContextLost()) { console.warn(e); broken = true; } } }
     return { draw: function (o) { show(o); shut(); }, want: function (i) { want(i); shut(); }, wave: hit, rest: function () { live = false; last = 0; feed(soft ? 40 : 5); shut(); }, code: true, /* still a stutter at the lowest sharpness, three seconds in a row, a world that is not there after twenty, or one that will not work here at all */ stuck: function () { return ps.stuck >= 3 || !gl.isContextLost() && (late > 20000 || broken || W4.some(function (w) { return w.bad; })); }, mats: function (i) { return W4[i].w && W4[i].w.mat; },
       look: function () { return { scale: scale, on: W4.map(function (w) { return !!w.on; }), bad: W4.map(function (w) { return w.err || !!w.bad; }), flip: W4.map(function (w) { return w.flip; }), samples: SAMP }; },
-      test: function (s) { dbg = s.cam || dbg || [0, 0]; if (s.scale) scale = s.scale; if (s.samples !== undefined) { SAMP = s.samples; R.w = 0; } if (s.hand) { hand.x = s.hand[0]; hand.y = s.hand[1]; hand.t = 1e15; } if (s.flip) s.flip.forEach(function (f, i) { W4[i].flip = f; }); } };
+      test: function (s) { dbg = s.cam || dbg || [0, 0]; if (s.scale) scale = s.scale; if (s.samples !== undefined) { SAMP = s.samples; sets[0].w = sets[1].w = 0; } if (s.hand) { hand.x = s.hand[0]; hand.y = s.hand[1]; hand.t = 1e15; } if (s.flip) s.flip.forEach(function (f, i) { W4[i].flip = f; }); } };
   };
 })();
