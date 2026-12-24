@@ -44,16 +44,16 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   const commitsOf = (number) => gh(`/pulls/${number}/commits?per_page=100`), commits = await commitsOf(n), inIt = []
   for (const p of others) if ((p.merged_at ? [p.head] : await commitsOf(p.number)).some(({ sha }) => commits.some((c) => c.sha === sha))) inIt.push(p)
   const when = [yes].flat().join(' ').replace(/\s+/g, ' ').trim().replaceAll("'", '’') // so it stays one word for the shell, between ' and '
-  // a day or a time, not the numbers of a link or a name
-  const dated = /(?<![\w-])(\d{4}[-/])?\d\d?[-/]\d\d?(?![\w-])|\d ?月 ?\d|\d[:：][0-5]\d/.test(when.replace(/\w+:\/\/[!-~]+/g, '')), undated = when && !dated ? `«${when}» does not say when: add the day or the time, like 12-23 or 18:20. ` : ''
+  // a day or a time, not the numbers of a link or a name, and not «look 2/3»
+  const dated = /(?<![\w-])(\d{4}[-/])?\d\d[-/]\d\d(?![\w-])|\d ?月 ?\d|\d[:：][0-5]\d/.test(when.replace(/\w+:\/\/[!-~]+/g, '')), undated = when && !dated ? `«${when}» does not say when: add the day or the time, like 12-23 or 18:20. ` : ''
   // what came onto the live branch without a word about a yes, the newest first. Where there is a word, that yes was for all before it too
   const silent = [], unsaid = (some) => `On the live branch, but not a word when Chun Hee agreed to it: ${some.join(', ')}. `, agreed = (c) => c.parents.length > 1 && /^Chun Hee said yes: /m.test(c.commit.message) // a copy of a merge (cherry-pick) has its words too, but one parent
   for (let c = top; c && silent.length < 6 && !agreed(c); c = c.parents[0] && await gh(`/commits/${c.parents[0].sha}`)) silent.push(silent.length < 5 ? `${c.sha.slice(0, 7)} «${c.commit.message.split('\n')[0]}»` : 'and older ones')
   const list = (prs) => prs.map((p) => `PR ${p.number} (${p.merged_at ? 'merged' : p.state}), ${p.title}`).join('; ')
   // the one that takes m back. If that one was taken back too, m is live again and it does not count
   const takesBack = (m, counts = (p) => p.merged_at) => others.find((p) => p.number > m && counts(p) && new RegExp(`撤掉 #${m}(?!\\d)`).test(p.title) && !takesBack(p.number))
-  const gone = [] // merged and not live any more: each with its commits, and the one that took it back
-  for (const p of others) { const by = p.merged_at && takesBack(p.number); if (by) gone.push({ p, by, its: (await commitsOf(p.number)).map((c) => c.sha) }) }
+  const gone = [] // merged and not live any more: each with its commits, and the one that took it back. Not a «撤掉» itself: when that is gone, the first one is live again
+  for (const p of others) { const by = p.merged_at && !/撤掉 #\d/.test(p.title) && takesBack(p.number); if (by) gone.push({ p, by, its: (await commitsOf(p.number)).map((c) => c.sha) }) }
   // what git revert is given to take back all of a merged one. Nothing if it came in with another one: then no single commit holds it
   const whole = async (p) => {
     const { parents, commit } = await gh(`/commits/${p.merge_commit_sha}`)
@@ -67,7 +67,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     const what = await whole(pr) || commits.filter((c) => c.parents.length === 1).map((c) => c.sha).reverse().join(' ')
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
       `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`)
-    if (!silent.length || (dated && tested === newest)) say(`A different commit? Put the newest online with the next line, wait until it is READY, then ${me} again:`, online(YES, newest, 'production'),
+    if (!silent.length || (dated && tested === newest)) say(`A different commit? ${silent.length ? `${unsaid(silent)}Is Chun Hee's yes for all of them that are newer than the live one? Then put` : 'Put'} the newest online with the next line, wait until it is READY, then ${me} again:`, online(YES, newest, 'production'),
       `  Still the old one after that? Most likely somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once.`)
     else say(`A different commit? ${undated}${unsaid(silent)}${tested === newest ? '' : `Test it: ${fetch} && git switch --detach FETCH_HEAD && node tests/all.mjs. Green? `}Ask them with a decision card, about all that is newer than the live one, and ${me} "<when and where they said it>" shows how to put it online. Red? ${me.replace(/\d+$/, '<the number of the one that broke it>')} shows what takes that one back`)
     say(`The same commit? Open the changed pages there yourself, then send Chun Hee the links and pictures.`,
@@ -92,7 +92,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     for (const sha of from) had ||= its.includes((await gh(`/compare/${p.head.sha}...${sha}`)).merge_base_commit.sha) && (await gh(`/compare/${by.merge_commit_sha}...${sha}`)).behind_by > 0
     if (!had || commits.some((c) => c.commit.message.includes(by.merge_commit_sha))) continue // or it is put back already
     const all = await whole(by)
-    say(`${list([p])}, was taken back by PR ${by.number}, and this branch had commits of it before that. With the live version they go out of this branch too, without a conflict or a word. Does your change need them? Once the live version is in, one time: ${all ? `git revert ${all} puts back all that PR ${by.number} took out, ` : ''}git cherry-pick <commit> a part of it`)
+    say(`${list([p])}, was taken back by PR ${by.number}, and this branch had commits of it before that. With the live version they go out of this branch too, without a conflict or a word. Does your change need them? Bring the live version in and look first: somebody may have put them back, repaired. If not, one time: ${all ? `git revert ${all} puts back all that PR ${by.number} took out, ` : ''}git cherry-pick <commit> a part of it`)
   }
   const byHand = `${fetch} && git merge FETCH_HEAD, solve the conflicts so that both sides stay (git diff FETCH_HEAD then shows your changes and nothing else), push`
   const conflicts = () => { say('It conflicts with the live version, so there is no preview.', `NEXT: ${byHand}`); return end() }
@@ -134,7 +134,8 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   }
   say(asBefore ? 'It leaves the site as it was before the last merge, file for file, so it needs no tests.' : 'The tests were green here for exactly this commit, and it has everything that is live.',
     'NEXT: is all done that CLAUDE.md asks for, and have you looked at the changed pages yourself, as they are now? That first.')
-  const along = back ? silent.slice(1) : silent // without the one that is taken back
+  const undone = others.find((p) => p.merged_at && new RegExp(`撤掉 #${p.number}(?!\\d)`).test(pr.title))?.merge_commit_sha.slice(0, 7)
+  const along = (back ? silent.slice(1) : silent).filter((c) => !undone || !c.startsWith(undone)) // without the one that is taken back
   if (along.length) say(`${unsaid(along)}Those newer than meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)} go live with this one: Chun Hee's yes has to be for them too.`)
   if (!dated) {
     say(`${undated && `${undated}No yes yet? `}Then ask Chun Hee with a decision card, unless CLAUDE.md says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)

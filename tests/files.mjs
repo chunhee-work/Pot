@@ -82,6 +82,10 @@ await visitAll();
 const plain = (id) => { try { return decodeURIComponent(id); } catch { return id; } };
 const nowhere = [...new Set(spots.filter(([, w, path, id, shows]) => { const has = places.get(`${path} @${w}`)?.has ?? {}, it = has[id] ?? has[plain(id)]; return shows ? !it : it === undefined; }).map(([on, , path, id]) => `${path}#${plain(id)} (on ${on})`))];
 check(spots.length > 20 && !nowhere.length, 'Every link into the middle of a page (with a #) leads to a place that shows there', nowhere.length ? 'not there: ' + nowhere.join(', ') : `${spots.length} links`);
+// the first script of a page knows which page a place is on, and sends a visitor there: that has to be the page the link names
+const ways = [...new Set(spots.filter(([, , , , shows]) => shows).map(([, , path, id]) => `${path}#${id}`))], away = [], tab = await browser.newPage({ viewport: { width: 1280, height: 800 } }); tab.setDefaultTimeout(60000);
+for (const way of ways) { await tab.goto('about:blank'); await tab.goto(base + way, { waitUntil: 'domcontentloaded' }); const at = await tab.evaluate(() => location.pathname + location.hash); if (at !== way) away.push(`${way} goes to ${at}`); }
+check(!away.length, 'Every such link stays on the page that it names', away.join(', ') || `${ways.length} places`);
 await browser.close();
 
 /* 3. A page needs more than its file: an address, a line for search engines, and the same menu as the others */
