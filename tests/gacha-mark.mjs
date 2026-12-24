@@ -1,16 +1,14 @@
 // The mark on /the-chill-gallery must simply be there (Chun Hee, 2026-12-23): no fade-in, no double image
 // when the live 3D takes over from the still, and clear of the headline on a desktop.
 // Run: node tests/gacha-mark.mjs [baseUrl]   (default http://localhost:8080)
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
-const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
-const browser = await pw.chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+import { base, chromium } from './lib/page.mjs';
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const rows = [];
 const log = (ok, name, detail) => { rows.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  — ' + detail : '')); };
 
 for (const [w, h] of [[1489, 1431], [1440, 900], [1280, 800], [1024, 768], [390, 844]]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 500, hasTouch: w < 500 });
+  ctx.setDefaultTimeout(60000); // a slow machine draws one or two pictures a second
   const p = await ctx.newPage();
   let release; const gate = new Promise((r) => { release = r; });
   await p.route('**/gacha-logo-*.glb', async (r) => { await gate; r.continue(); });
@@ -30,12 +28,12 @@ for (const [w, h] of [[1489, 1431], [1440, 900], [1280, 800], [1024, 768], [390,
   try {
     await p.goto(base + '/the-chill-gallery', { waitUntil: 'load' });
     await p.addStyleTag({ content: 'canvas[data-gdust]{visibility:hidden}nav,gacha-hero>div{visibility:hidden!important}' });
-    await p.waitForFunction(() => window.__s.length > 20, null, { timeout: 20000 });
+    await p.waitForFunction(() => window.__s.length > 20);
     await p.waitForTimeout(1200);
     await p.evaluate(() => { window.__hold = true; });
     const still = (await p.screenshot()).toString('base64');
     release();
-    await p.waitForFunction(() => document.querySelector('canvas[data-gmark]').style.opacity === '1', null, { timeout: 30000, polling: 100 });
+    await p.waitForFunction(() => document.querySelector('canvas[data-gmark]').style.opacity === '1', null, { polling: 100 });
     await p.waitForTimeout(1200);
     const first = (await p.screenshot()).toString('base64');
     const r = await p.evaluate(async ([a, b]) => {

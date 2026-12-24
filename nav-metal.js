@@ -185,7 +185,7 @@ function mountMetalRim(host, opts) {
 
   function watch() {
     document.querySelectorAll('nav[data-metal] [data-navscroll]').forEach((row) => {
-      if (row.__edged) return;
+      if (row.__edged || row.closest('x-dc')) return; // x-dc is the template: the runtime draws from it twice, and what is written on it is gone after the second time
       row.__edged = true;
       const update = () => mark(row);
       row.addEventListener('scroll', update, { passive: true });
@@ -265,7 +265,7 @@ function mountMetalRim(host, opts) {
   function mark() {
     css();
     document.querySelectorAll('nav[data-metal] a').forEach(function (a) {
-      if (isTrigger(a) && !a.hasAttribute('aria-haspopup')) { a.setAttribute('aria-haspopup', 'true'); a.setAttribute('aria-controls', 'pmenu'); a.setAttribute('aria-expanded', 'false'); }
+      if (isTrigger(a) && !a.closest('x-dc') && !a.hasAttribute('aria-haspopup')) { a.setAttribute('aria-haspopup', 'true'); a.setAttribute('aria-controls', 'pmenu'); a.setAttribute('aria-expanded', 'false'); }
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mark); else mark();
