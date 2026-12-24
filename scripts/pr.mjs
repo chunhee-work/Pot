@@ -129,15 +129,15 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   const before = top.parents[0] && await gh(`/commits/${top.parents[0].sha}`), back = files === before?.commit.tree.sha, asBefore = back && agreed(before) && tested !== pr.head.sha
   if (tested !== pr.head.sha && !asBefore) {
     say(`The tests have not been green on this machine for its last commit, ${pr.head.sha.slice(0, 7)}.`,
-      `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when the rest is done that item 6 of the project instructions asks for, git pull --no-rebase, node tests/all.mjs (some minutes, so in the background), and ${me} again`)
+      `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only on this machine? Then git push, and ${me} again. Else: `}when the rest is done that CLAUDE.md asks for, git pull --no-rebase, node tests/all.mjs (some minutes, so in the background), and ${me} again`)
     return end()
   }
   say(asBefore ? 'It leaves the site as it was before the last merge, file for file, so it needs no tests.' : 'The tests were green here for exactly this commit, and it has everything that is live.',
-    'NEXT: is all done that item 6 of the project instructions asks for, and have you looked at the changed pages yourself, as they are now? That first.')
+    'NEXT: is all done that CLAUDE.md asks for, and have you looked at the changed pages yourself, as they are now? That first.')
   const along = back ? silent.slice(1) : silent // without the one that is taken back
   if (along.length) say(`${unsaid(along)}Those newer than meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)} go live with this one: Chun Hee's yes has to be for them too.`)
   if (!dated) {
-    say(`${undated && `${undated}No yes yet? `}Then ask Chun Hee with a decision card, unless item 6 says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)
+    say(`${undated && `${undated}No yes yet? `}Then ask Chun Hee with a decision card, unless CLAUDE.md says that an earlier yes still counts. With the yes, ${me} "<when and where they said it>" shows how to merge`)
     return end()
   }
   say(`Did you change anything since that yes that needs a new one? Then ask again. Else merge with the next line, then ${me} again:`,

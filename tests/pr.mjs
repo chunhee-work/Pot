@@ -51,14 +51,16 @@ check(/#6 .*newer than .*get_deployment \{[^}]*"chunhee-portfolio\.vercel\.app"\
 r = await ask({ word: { copied: said } }); check(/#5 .*Chun Hee's yes/.test(r.text), 'The newest commit is a copy of a merge (cherry-pick), with the words of the old yes in it: that yes was for something else, so says so', r.text);
 r = await ask({ word: silent, before: Array(6).fill(byHand(6)) }); check(/older-3 «[^»]*#6 [^»]*», and older ones\. /.test(r.text), 'Very many of them: names the newest, and does not hide that there are more', r.text);
 for (const word of [silent, 'Pushed to the live branch by hand']) { const s = await ask({ word }); check(s.merge && s.text.includes(`«${word.split('\n')[0]}»`) && /Chun Hee's yes has to be for them too[^]*\/merge /.test(s.text), 'Something is on the live branch that nobody wrote a yes for, and it would go live with this one: says so before the merge line', s.text); }
-check(/nothing left to ask Chun Hee[^\n]*Then make no new one[^\n]*serve\.mjs.*NEXT.*item 6.*looked at.*since that yes.*\/merge /s.test(r.text), 'Before the merge line it asks whether all is done that the rules want, and whether that yes was for this version', r.text);
+check(/nothing left to ask Chun Hee[^\n]*Then make no new one[^\n]*serve\.mjs.*NEXT.*CLAUDE\.md.*looked at.*since that yes.*\/merge /s.test(r.text), 'Before the merge line it asks whether all is done that the rules want, and whether that yes was for this version', r.text);
+const rules = readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8');
+check(['node tests/all.mjs', 'node scripts/pr.mjs <number>', 'decision card', 'It still counts when'].every((words) => rules.includes(words)), 'CLAUDE.md, where it sends people, is there: how to test, what comes next, and when a yes still counts', rules);
 const more = { ...other, commits: [other.head.sha, OLD], head: { ...other.head, sha: OLD } }, not = { ...other, number: 10, title: 'Not in it', head: { ...other.head, sha: OLD } };
 for (const [what, one] of [['', other], [', which went on since', more], [', which was closed without a merge', { ...more, state: 'closed' }]]) {
   r = await ask({ commits: [other.head.sha, HEAD], others: [one, not] });
   check(r.merge && new RegExp(`PR 9 \\(${one.state}\\), Another one, .*same commits.*yes has to be[^]*/merge `).test(r.text) && !/PR 10\b/.test(r.text), `It has commits of another pull request${what}: says so before the merge, they go live too`, r.text);
 }
 for (const yes of ['', ' ', []]) {
-  r = await ask({ yes }); check(!r.ready && !r.merge && r.preview && /NEXT.*item 6.*looked at.*decision card/s.test(r.text), `Tests green, but no yes (${JSON.stringify(yes)}): no merge, the next step is to ask Chun Hee`, r.text);
+  r = await ask({ yes }); check(!r.ready && !r.merge && r.preview && /NEXT.*CLAUDE\.md.*looked at.*decision card/s.test(r.text), `Tests green, but no yes (${JSON.stringify(yes)}): no merge, the next step is to ask Chun Hee`, r.text);
 }
 for (const yes of ['<when and where they said it>', '--help', 'decision card', 'the card for PR 7', 'https://claude.ai/code/project/a1?over=task_7', '决定卡，<月-日> <时:分>', 'the card https://claude.ai/code/project/eac089ec-61-50/12-23', 'task 6150-50-7b', 'PR 7: 12 pictures', 'pictures 3 - 4']) {
   r = await ask({ yes }); check(!r.ready && !r.merge && new RegExp(`«${yes.replace(/[?.<>]/g, '\\$&')}» does not say when: add the day or the time, like [^\n]*No yes yet\\?[^\n]*decision card[^\n]*pr\\.mjs 7 "`).test(r.text), `Tests green, but the words about the yes name no day or time (${yes}): no merge`, r.text);

@@ -49,7 +49,7 @@ const again = first.filter((name) => !red.has(name)), names = [...new Set([...re
 console.log(red.size ? `\nRed: ${[...red.keys()].join(', ')}\n${[...red.values()].flat().join('\n')}
 
 Which of these is it?
-- Chun Hee asked for what the test forbids: change only that check (item 6 of the project instructions).
+- Chun Hee asked for what the test forbids: change only that check, and name it in the pull request.
 - The site is fine, the test did not wait long enough: make it wait for what should happen (tests/lib/page.mjs). That does not loosen it.
 - The site is broken: repair it. Was it broken before you came? Try the live version: L=$(mktemp -d) && git fetch origin HEAD && git worktree add --detach $L FETCH_HEAD && cp -r tests $L && node $L/tests/all.mjs ${names}
   The same FAIL line there: that repair gets its own pull request, and goes first. Somebody has one already? Wait until it is live, then
