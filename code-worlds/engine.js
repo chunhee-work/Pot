@@ -245,9 +245,10 @@
     var last = 0, R = {}, sets = [R, {}], dbg = null, late = 0, broken = false;
     /* every point of a Retina laptop screen (2880 x 1800); only a bigger screen gets fewer than one each */
     function dense(o) { return o.dpr * scale * (fq || dbg ? 1 : Math.min(1, Math.sqrt((small ? 2.6e6 : 5.3e6) / (o.W * o.dpr * o.H * o.dpr)))); }
-    /* z points of the picture for one of the page. far: the world is completely out of focus, half of them each way are plenty then; that smaller set is kept beside the full one */
+    /* z points of the picture for one of the page. far: the world is completely out of focus, half of them each way are plenty then, and never more than at the third sharpness;
+       that smaller set is kept beside the full one */
     function sizes(o, z, far) {
-      var w = Math.max(2, Math.round(o.W * z)), h = Math.max(2, Math.round(o.H * z)); if (far) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); } R = sets[far]; if (R.w === w && R.h === h) return;
+      if (far) z *= Math.min(1, .74 / scale) / 2; var w = Math.max(2, Math.round(o.W * z)), h = Math.max(2, Math.round(o.H * z)); R = sets[far]; if (R.w === w && R.h === h) return;
       [R.ms, R.main, R.mir, R.gate, R.ao, R.ao2, R.copy].concat(R.bl || [], R.ln || []).forEach(drop); R = sets[far] = { w: w, h: h };
       R.main = target(w, h, HDR, true); R.ms = multi(w, h); R.mir = target(Math.max(2, w >> 1), Math.max(2, h >> 1), HDR, true); R.gate = target(Math.max(2, w >> 1), Math.max(2, h >> 1), H16);
       R.ao = target(Math.max(2, w >> 1), Math.max(2, h >> 1), [gl.R8, gl.RED, gl.UNSIGNED_BYTE]); R.ao2 = target(R.ao.w, R.ao.h, [gl.R8, gl.RED, gl.UNSIGNED_BYTE]);
@@ -256,14 +257,14 @@
     /* Sharpness follows what the card can do. It is judged by the last frames (five or more, .9 s or more): their average, without the longest tenth and with none counted for more than twice the middle one,
        so one hitch, a sleep or a slow start after waking says nothing, but every second frame coming late does.
        Over 21 ms: one step down (much slower: straight to the lowest). Still over 38 ms there, three times in a row: stuck, this machine cannot do it. Runs well again: back up.
-       A hidden tab and a world still being built are not measured. */
-    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = 0, ps = { f: [], s: 0, at: [], cap: 0, good: 0, ban: 0, stuck: 0 }; if (!fq) scale = STEP[0];
+       A hidden tab and a world still being built are not measured. A big picture starts two steps down: smooth at once, sharper for whoever stays and looks. */
+    var STEP = soft ? [scale] : small ? [1, .85, .7, .6] : [1, .86, .74, .64], lvl = !soft && !small && innerWidth * innerHeight * Math.pow(devicePixelRatio || 1, 2) > 4e6 ? 2 : 0, ps = { f: [], s: 0, at: [], cap: 0, good: 0, ban: 0, stuck: 0 }; if (!fq) scale = STEP[lvl];
     function pace(now, raw, far) {
       if (fq || dbg || soft) return; if (document.hidden || raw <= 0 || W4.some(function (w) { return w.w && !w.on && !w.bad; })) { ps.f = []; ps.s = 0; return; }
       ps.f.push(raw); ps.s += raw; if (ps.s < 900 || ps.f.length < 5) return;
       ps.f.sort(function (a, b) { return a - b; }); var mid = ps.f[ps.f.length >> 1] * 2.1, use = ps.f.slice(0, -Math.ceil(ps.f.length / 10)), ms = use.reduce(function (t, f) { return t + Math.min(f, mid); }, 0) / use.length, end = STEP.length - 1, to = lvl; ps.f = []; ps.s = 0; ps.at[lvl] = { ms: ms, t: now }; ps.stuck = lvl === end && ms > 38 ? ps.stuck + 1 : 0; if (ms < 18.5) ps.cap = 0;
       if (ms > Math.max(21, ps.cap)) {
-        ps.good = 0; if (lvl < end) { to = ms > 90 ? end : lvl + 1; ps.ban = now + 15000; }
+        ps.good = 0; if (lvl < end) { to = ms > 90 ? end : lvl + 1; ps.ban = now + 60000; }
         /* fewer points did not make it faster, so something else sets the pace (a phone that saves its battery draws 30 a second): back to the sharpest one that was as fast just now, not in a lighter moment before */
         else if (ms <= 38) { to = ps.at.findIndex(function (m) { return m && m.ms < ms * 1.07 && now - m.t < 12000; }); ps.cap = ms * 1.15; }
       } else if (lvl && ms < 18.5 && !far) { if (++ps.good >= 3 && now > ps.ban) { to = lvl - 1; ps.good = 0; } } else ps.good = 0;
