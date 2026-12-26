@@ -1047,6 +1047,9 @@ html.hx-on::before{opacity:0!important}
 .site-foot .foot-name{color:#a3a29a!important}
 .site-foot p{color:#8f8e86!important}
 @media (max-width:480px){main [style*="font-size:10px"],main [style*="font-size:10.5px"],main [style*="font-size: 10px"],main [style*="font-size: 10.5px"],.gu-tag span,.gu-num,.gu-tag b,.wk-list em,.ct-links h4,.ct-tag,.tb-eye,.sv-lbl,.nx-eye,.rg-eye,[data-voices]>div>div:last-child>span{font-size:11px!important}}
+/* Contact block only on Home and /contact (Chun Hee, 2026-12-10); other pages get a plain footer */
+html[data-view="loh"] #contact,html[data-view="tcg"] #contact,html[data-view="oeru"] #contact,html[data-view="about"] #contact{display:none!important}
+html[data-view="loh"] footer.site-foot,html[data-view="tcg"] footer.site-foot,html[data-view="oeru"] footer.site-foot,html[data-view="about"] footer.site-foot{margin-top:0!important;background:#0a0a0a!important;border-top:1px solid rgba(244,242,236,.12)!important}
 </style>
 </helmet>
 
