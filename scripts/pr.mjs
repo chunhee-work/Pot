@@ -53,7 +53,8 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   // the one that takes m back. If that one was taken back too, m is live again and it does not count
   const takesBack = (m, counts = (p) => p.merged_at) => others.find((p) => p.number > m && counts(p) && new RegExp(`撤掉 #${m}(?!\\d)`).test(p.title) && !takesBack(p.number))
   const gone = [] // merged and not live any more: each with its commits, and the one that took it back. Not a «撤掉» itself: when that is gone, the first one is live again
-  for (const p of others) { const by = p.merged_at && !/撤掉 #\d/.test(p.title) && takesBack(p.number); if (by) gone.push({ p, by, its: (await commitsOf(p.number)).map((c) => c.sha) }) }
+  for (const p of others) { const by = p.merged_at && !/撤掉 #\d/.test(p.title) && takesBack(p.number); if (by) gone.push({ p, by, its: [p.head.sha, ...(await commitsOf(p.number)).map((c) => c.sha)] }) }
+  const again = (by) => `Wanted again? Take PR ${by.number} back: node scripts/pr.mjs ${by.number} shows how, on a new branch. The repair goes into the same pull request (git cherry-pick), and the whole needs a new yes`
   // what git revert is given to take back all of a merged one. Nothing if it came in with another one: then no single commit holds it
   const whole = async (p) => {
     const { parents, commit } = await gh(`/commits/${p.merge_commit_sha}`)
@@ -64,14 +65,15 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   if (pr.merged) {
     if (pr.base.ref !== live) { say(`It is merged into ${pr.base.ref}, not into the live branch. Nothing to do.`); return end() }
     const undo = takesBack(Number(n), (p) => p.merged_at || p.state === 'open') ?? gone.find(({ its }) => its.includes(pr.head.sha))?.by
+    if (undo?.merged_at) { say(`It is merged, and PR ${undo.number} took it back. ${again(undo)}`); return end() }
     const what = await whole(pr) || commits.filter((c) => c.parents.length === 1).map((c) => c.sha).reverse().join(' ')
     say(`It is merged. That alone does not change the live site, which should be at ${newest}, the newest commit of the live branch.`,
       `NEXT: look at meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)}`)
     if (!silent.length || (dated && tested === newest)) say(`A different commit? ${silent.length ? `${unsaid(silent)}Is Chun Hee's yes for all of them that are newer than the live one? Then put` : 'Put'} the newest online with the next line, wait until it is READY, then ${me} again:`, online(YES, newest, 'production'),
       `  Still the old one after that? Most likely somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once.`)
-    else say(`A different commit? ${undated}${unsaid(silent)}${tested === newest ? '' : `Test it: ${fetch} && git switch --detach FETCH_HEAD && node tests/all.mjs. Green? `}Ask them with a decision card, about all that is newer than the live one, and ${me} "<when and where they said it>" shows how to put it online. Red? ${me.replace(/\d+$/, '<the number of the one that broke it>')} shows what takes that one back`)
+    else say(`A different commit? ${undated}${unsaid(silent)}${tested === newest ? '' : `Test it: ${fetch} && git switch --detach FETCH_HEAD && node tests/all.mjs. Red? ${me.replace(/\d+$/, '<the number of the one that broke it>')} shows what takes that one back. Green? `}No yes for it yet? Ask Chun Hee with a decision card, about all that is newer than the live one. With the yes, ${me} "<when and where they said it>" shows how to put it online`)
     say(`The same commit? Open the changed pages there yourself, then send Chun Hee the links and pictures.`,
-      undo ? `PR ${undo.number} (${undo.merged_at ? 'merged' : 'open'}) takes it back.`
+      undo ? `PR ${undo.number} (open) takes it back.`
         : `Broken (tell Chun Hee at once, with a decision card), or not wanted any more? What takes it back (not Vercel's rollback, which keeps later versions from going live): ${fetch} && git switch -c claude/undo-${n}-${newest.slice(0, 7)} FETCH_HEAD && git revert ${what}, push, and a PR called «撤掉 #${n}»${inIt.length ? `. That takes back too what it has of ${list(inIt)}` : ''}`)
     return end()
   }
@@ -85,15 +87,9 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
 
   const more = list(inIt.filter((p) => !p.merged_at))
   if (more) say(`${more}, has some of the same commits. What another thread made goes live with this one: Chun Hee's yes has to be for that too.`)
-  // what was taken back goes out of a branch that had it before that. Which had it? The live commits it grew out of or took in tell
-  const from = [...new Set(commits.flatMap((c) => c.parents.map((p) => p.sha)))].filter((sha) => !commits.some((c) => c.sha === sha))
-  for (const { p, by, its } of gone) {
-    let had = false
-    for (const sha of from) had ||= its.includes((await gh(`/compare/${p.head.sha}...${sha}`)).merge_base_commit.sha) && (await gh(`/compare/${by.merge_commit_sha}...${sha}`)).behind_by > 0
-    if (!had || commits.some((c) => c.commit.message.includes(by.merge_commit_sha))) continue // or it is put back already
-    const all = await whole(by)
-    say(`${list([p])}, was taken back by PR ${by.number}, and this branch had commits of it before that. With the live version they go out of this branch too, without a conflict or a word. Does your change need them? Bring the live version in and look first: somebody may have put them back, repaired. If not, one time: ${all ? `git revert ${all} puts back all that PR ${by.number} took out, ` : ''}git cherry-pick <commit> a part of it`)
-  }
+  // what was taken back goes out of the branch of whoever goes on from it, as soon as the live version comes in
+  for (const { p, by, its } of gone) if (commits.some((c) => c.parents.some(({ sha }) => its.includes(sha))) && !commits.some((c) => c.commit.message.includes(by.merge_commit_sha))) // or it is put back already
+    say(`It goes on from ${list([p])}, which PR ${by.number} took back: with the live version all of that goes out of this branch too, without a conflict or a word. ${again(by)}`)
   const byHand = `${fetch} && git merge FETCH_HEAD, solve the conflicts so that both sides stay (git diff FETCH_HEAD then shows your changes and nothing else), push`
   const conflicts = () => { say('It conflicts with the live version, so there is no preview.', `NEXT: ${byHand}`); return end() }
   const { behind_by: behind } = await gh(`/compare/${live}...${pr.head.sha}`)

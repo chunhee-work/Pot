@@ -6,7 +6,8 @@ What the instructions of the project you work in say comes before this file.
 ## From an ask to the live site
 
 There is one way. Branch from the live branch (GitHub's default branch), one pull request for one thing, straight back into it.
-`staging` is not used any more.
+`staging` and the label `loop:codex` are not used any more. Where Chun Hee's own rules still name `staging`: before a merge into it
+(superpowers-interrogate) is now before this merge, and its preview is now the one of the pull request.
 
 1. **A new feature starts with a plan**, in an issue. Comment `/review` there: Grok and Dots read it. Answer every finding in a comment
    that starts with «Answers to», then write «Reviews resolved», and only then build. Grok did not answer? Say so there, and go on
@@ -25,5 +26,6 @@ There is one way. Branch from the live branch (GitHub's default branch), one pul
 7. **After it went live** open the changed pages there, and send the links and pictures. Something is broken? Tell Chun Hee at once, and
    take it back as `scripts/pr.mjs` says, not with Vercel's rollback: that one keeps later versions from going live.
 
-A push changes nothing on the site. Others work here at the same time: their branches are theirs, and `scripts/pr.mjs` says when two
-of you touch the same commits.
+A push changes nothing on the site, but anybody can read it, and every preview: no keys, no customer data, nothing of the company that
+is not public yet. Others work here at the same time: their branches are theirs, and `scripts/pr.mjs` says when two of you touch the
+same commits.

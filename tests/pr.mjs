@@ -13,11 +13,11 @@ const byHand = (n) => `Merge pull request #${n} from chunhee-work/their-branch\n
 
 /** Pull request 7 on a pretend GitHub. `pr` may be a list: GitHub answers the first, then the second, … then the last again and again.
     `others` are the repository's newest pull requests (with `commits` where one has more than its last), `commits` those of number 7,
-    `title` what the commit is called that merged it, `took` the commits of the live branch that it grew out of or took in: which one each shares with a pull request that was taken back, and whether it has that taking back, `notes` what its commits say, `word` what the newest commit of the live branch says, `before` what the merges
-    before it say; `tree` is what the files are that would go live (those before the newest commit are called 'old-files');
+    `title` what the commit is called that merged it, `from` the commit that its first one was made on, then those it took in later,
+    `notes` what its commits say, `word` what the newest commit of the live branch says, `before` what the merges before it say; `tree` is what the files are that would go live (those before the newest commit are called 'old-files');
     `tested` is the commit that tests/all.mjs found green on this machine, `yes` what the thread says about Chun Hee's yes. Both are
     there unless a check takes them away. */
-async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], commits = [HEAD], took = {}, notes = '', title = 'Merge pull request #7 from chunhee-work/my-branch',
+async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], commits = [HEAD], from = [], notes = '', title = 'Merge pull request #7 from chunhee-work/my-branch',
   word = 'Merge pull request #7\n\nChun Hee said yes: the card, 12-22 10:00. Tests green.', before = [said], tree = 'new-files', tested = HEAD, yes = '决定卡，12-23 18:20' } = {}) {
   const answers = [pr].flat(); let waits = 0;
   const said = await stand('7', async (path) => {
@@ -26,14 +26,12 @@ async function ask({ pr = {}, behind = 0, trial = [NEWEST, HEAD], others = [], c
     if (at >= 0) return { sha: line[at], parents: [{ sha: line[at + 1] }, {}], ...([word, ...before][at].copied && { parents: [{ sha: line[at + 1] }] }), commit: { message: [word, ...before][at].copied ?? [word, ...before][at], tree: { sha: at ? 'old-files' : 'live-files' } } };
     if (path === `/commits/${TRIAL}`) return { sha: TRIAL, parents: trial.map((sha) => ({ sha })), commit: { tree: { sha: tree } } };
     if (path === `/commits/${OLD}`) return { parents: title.endsWith('(#7)') ? [{}] : [{}, {}], commit: { message: title } };
-    if (path === `/commits/${BACK}`) return { parents: [{}, {}], commit: { message: byHand(others.find((p) => p.merge_commit_sha === BACK).came ?? 12) } };
-    if (path.startsWith('/pulls/7/commits') && Object.keys(took).length) return Object.keys(took).map((sha, i) => ({ sha: i ? MERGE : HEAD, parents: [...(i ? [{ sha: HEAD }] : []), { sha }], commit: { message: notes } }));
+    if (path.startsWith('/pulls/7/commits') && from.length) return from.map((sha, i) => ({ sha: i ? MERGE : HEAD, parents: [...(i ? [{ sha: HEAD }] : []), { sha }], commit: { message: notes } }));
     const p = path.startsWith('/pulls/7/commits') ? { commits } : others.find((p) => path.startsWith(`/pulls/${p.number}/commits`));
     if (p) return (p.commits ?? [p.head.sha]).map((sha) => ({ sha, parents: sha === MERGE ? [{}, {}] : [{}] }));
     if (path === '/pulls/7') return { number: 7, title: 'T', state: 'open', draft: false, merged: false, mergeable: true, merge_commit_sha: TRIAL,
       base: { ref: LIVE }, head: { ref: 'my-branch', sha: HEAD, repo: { full_name: 'chunhee-work/Pot' } }, ...(answers.length > 1 ? answers.shift() : answers[0]) };
     if (path === `/compare/${LIVE}...${HEAD}`) return { behind_by: behind };
-    const [, from, to] = /^\/compare\/(.+)\.\.\.(.+)$/.exec(path) ?? []; if (took[to]) return from === BACK ? { behind_by: took[to][1] ? 0 : 2 } : { merge_base_commit: { sha: took[to][0] } };
     if (path.startsWith('/pulls?state=all')) return others;
     throw new Error('asked for ' + path);
   }, async () => { waits++; }, { tested, yes });
@@ -109,31 +107,30 @@ const refused = (VERCEL_ENV, VERCEL_GIT_COMMIT_REF) => { const s = spawnSync('sh
 check(!refused('production', onlineNow(r.text)?.requestBody.gitSource.ref), 'Vercel lets that go live', LOCK);
 for (const ref of [LIVE, 'claude/chun-hee-portfolio-8ptzy9', 'main', '']) check(/scripts\/pr\.mjs/.test(refused('production', ref)), `Vercel refuses to put online what comes without a word about the yes (${ref || 'nothing'}), and says what helps`, LOCK);
 for (const ref of [LIVE, 'my-branch']) check(!refused('preview', ref), `Vercel makes every preview (${ref})`, LOCK);
-for (const [what, now, how] of [['still no word about it', { yes: '', tested: NEWEST }, /decision card/], ['a yes without a day or a time', { yes: 'the card', tested: NEWEST }, /does not say when/], ['a yes, but the tests were not green here for it', { tested: HEAD }, /FETCH_HEAD && node tests\/all\.mjs/]]) {
+for (const [what, now, how] of [['still no word about it', { yes: '', tested: NEWEST }, /No yes for it yet\? Ask Chun Hee with a decision card/], ['a yes without a day or a time', { yes: 'the card', tested: NEWEST }, /does not say when/], ['a yes, but the tests were not green here for it', { tested: HEAD }, /FETCH_HEAD && node tests\/all\.mjs/]]) {
   const s = await ask({ pr: merged, word: silent, ...now }); check(!onlineNow(s.text) && how.test(s.text) && s.text.includes('all.mjs') === (now.tested !== NEWEST) && s.text.includes('git revert'), `Merged by hand, so nobody wrote down the tests and the yes, and now ${what}: does not show how to put it online`, s.text);
 }
 { const s = await ask({ pr: merged, word: silent }); check(/#8 [^\n]*Test it: [^\n]*Red\? [^\n]*scripts\/pr\.mjs <[^>]*> shows what takes/.test(s.text), 'Somebody merged by hand after it, and the tests are red: that need not be this one, so it says where the way back for the other is', s.text); }
-{ const s = await ask({ pr: merged, word: silent, before: [byHand(6), said], yes: '' }); check(/#8 .*#6 .*decision card, about all that is newer than the live one/.test(s.text) && !/#5\b/.test(s.text), 'Merged by hand, and the one before it too: names both, they go online together', s.text); }
+{ const s = await ask({ pr: merged, word: silent, before: [byHand(6), said], yes: '' }); check(/#8 .*#6 .*No yes for it yet\? .*decision card, about all that is newer than the live one/.test(s.text) && !/#5\b/.test(s.text), 'Merged by hand, and the one before it too: names both, they go online together', s.text); }
 { const s = await ask({ pr: merged, word: silent, tested: NEWEST }); check(onlineNow(s.text)?.requestBody.gitSource.sha === NEWEST, 'Merged by hand, and now the tests are green for it and it is said when Chun Hee said yes: goes online', s.text); }
 { const s = await ask({ pr: merged, word: silent, before: [byHand(6), said], tested: NEWEST }); check(onlineNow(s.text) && /#8 .*#6 .*yes for all of them[^]*create_deployment/.test(s.text) && !/#5\b/.test(s.text), 'The same, and the one before it was merged by hand too: names both before it shows how to put them online', s.text); }
 check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 9\b/.test(r.text), 'Merged: names the command that takes exactly this merge back', r.text);
 check(/git switch -c claude\/undo-7-aaaaaaa /.test(r.text), 'The branch for that has a new name after every merge, so it works a second time too', r.text);
 { const s = await ask({ pr: merged, title: 'T (#7)' }); check(s.text.includes(`git revert ${OLD},`), 'Merged as one commit (squash): takes back that one', s.text); }
 check(/next line[^\n]*:\n  create_deployment[^\n]*\n[^\n]*rollback[^\n]*ask Chun Hee[^\n]*yes[^\n]*request_promote[^\n]*[^:]\n/.test(r.text), 'Somebody went back to an older version at Vercel: putting a newer one online again is for Chun Hee to say', r.text);
-// PR 9 was merged and taken back by PR 12. A branch that had commits of 9 before that loses them when the live version comes in
+// PR 9 was merged and taken back by PR 12. Who goes on in the branch of 9 loses all of it when the live version comes in
 const THEIRS = other.head.sha, back9 = { ...undo, number: 12, state: 'closed', merged_at: '2026-01-01T00:00:00Z', title: '撤掉 #9', merge_commit_sha: BACK, head: { ...undo.head, sha: '8'.repeat(40) } }, was = { ...other, state: 'closed', merged_at: '2026-01-01T00:00:00Z', commits: [MERGE, THEIRS, TRIAL], head: { ...other.head, sha: TRIAL } };
-for (const [what, more] of [['', { took: { [OLD]: [TRIAL] } }], [', and it conflicts', { took: { [OLD]: [TRIAL] }, pr: { mergeable: false } }], [', and the live version came in already', { took: { [OLD]: [TRIAL], [NEWEST]: [TRIAL, true] }, behind: 0 }], [', a part of it', { took: { [OLD]: [THEIRS] } }]]) {
+for (const [what, more] of [['', { from: [TRIAL] }], [', and it conflicts', { from: [TRIAL], pr: { mergeable: false } }], [', and the live version came in already', { from: [TRIAL, NEWEST], behind: 0 }], [', from before its last commit', { from: [THEIRS] }], [', a very long one (GitHub names the first hundred commits)', { from: [TRIAL], others: [back9, { ...was, commits: [MERGE, THEIRS] }] }]]) {
   r = await ask({ behind: 3, others: [back9, was], ...more });
-  check(new RegExp(`PR 9 \\(merged\\), Another one, was taken back by PR 12\\b[^\\n]*this branch[^\\n]*look first[^\\n]*git revert -m 1 ${BACK} [^\\n]*git cherry-pick`).test(r.text) && r.text.split('was taken back').length === 2, `Its branch had what was taken back${what}: says that it goes out of the branch without a conflict, and what brings it back`, r.text);
+  check(/goes on from PR 9 \(merged\), Another one, which PR 12 took back: [^\n]*without a conflict[^\n]*node scripts\/pr\.mjs 12 [^\n]*a new yes/.test(r.text) && r.text.split('took back').length === 2, `Its branch goes on from what was taken back${what}: says that all of that goes out of it without a conflict, and where the way back is`, r.text);
 }
-for (const [what, more] of [['that its branch never had', { took: { [OLD]: ['older'] } }], ['that its branch never had, and the live version came in since', { took: { [OLD]: ['older'], [NEWEST]: [TRIAL, true] } }], ['before its branch was made', { took: { [NEWEST]: [TRIAL, true] } }], ['and its branch put it back already', { took: { [OLD]: [TRIAL], [NEWEST]: [TRIAL, true] }, notes: `Revert "撤掉 #9"\n\nThis reverts commit ${BACK}, reversing changes` }]]) {
+for (const [what, more] of [['before its branch was made', { from: [NEWEST] }], ['and its branch had it only as a part of the live version', { from: [OLD, NEWEST] }], ['and its branch put it back already', { from: [TRIAL, NEWEST], notes: `Revert "撤掉 #9"\n\nThis reverts commit ${BACK}, reversing changes` }]]) {
   r = await ask({ behind: 3, others: [back9, was], ...more }); check(!/PR (9|12)\b/.test(r.text), `Something was taken back ${what}: nothing to say`, r.text);
 }
-r = await ask({ behind: 3, others: [{ ...back9, number: 13, title: '撤掉 #12' }, back9, was], took: { [OLD]: [TRIAL] } }); check(!/PR 9\b/.test(r.text), 'It was taken back and brought back: nothing to say', r.text);
-r = await ask({ behind: 3, others: [{ ...back9, number: 13, title: '撤掉 #12' }, back9, was], took: { [OLD]: [back9.head.sha] } }); check(!/PR (9|12)\b/.test(r.text), 'The same, and its branch was made while it was gone: nothing to say, or somebody would take it out again', r.text);
-r = await ask({ behind: 3, others: [{ ...back9, came: 14 }, was], took: { [OLD]: [TRIAL] } }); check(/PR 9 \(merged\)[^\n]*git cherry-pick/.test(r.text) && !r.text.includes('git revert'), 'What took it back came in with another one, so no single commit holds it: only names the way that touches nothing else', r.text);
+r = await ask({ behind: 3, others: [{ ...back9, number: 13, title: '撤掉 #12' }, back9, was], from: [TRIAL] }); check(!/PR (9|12)\b/.test(r.text), 'It was taken back and brought back: nothing to say', r.text);
+r = await ask({ behind: 3, others: [{ ...back9, number: 13, title: '撤掉 #12' }, back9, was], from: [back9.head.sha] }); check(!/PR (9|12)\b/.test(r.text), 'The same, and its branch goes on from the one that took it back: nothing to say, or somebody would take it out again', r.text);
 r = await ask({ pr: { ...merged, head: { ref: 'my-branch', sha: TRIAL, repo: { full_name: 'chunhee-work/Pot' } } }, others: [back9, was] });
-check(/PR 12 \(merged\) takes it back/.test(r.text) && !r.text.includes('git revert'), 'Merged with another one, and that one was taken back: says that this one is gone too', r.text);
+check(/PR 12 took it back\. /.test(r.text) && !/git revert|"target"/.test(r.text), 'Merged with another one, and that one was taken back: says that this one is gone too', r.text);
 for (const [what, more] of [["a stranger's copy", { head: { ...undo.head, repo: { full_name: 'stranger/Pot' } } }], ['another branch than the live one', { base: { ref: 'staging' } }]]) {
   r = await ask({ pr: merged, others: [{ ...undo, ...more }] }); check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 9\b/.test(r.text), `Merged, and one that says it takes it back comes from or goes to ${what}: does not count`, r.text);
 }
@@ -143,14 +140,13 @@ r = await ask({ pr: merged, commits: [other.head.sha, HEAD], others: [more, not]
 check(/git revert[^\n]*PR 9 \(open\), Another one/.test(r.text) && !/PR 10\b/.test(r.text), 'Merged, and it had commits of one that is still open: says that the way back takes them too', r.text);
 r = await ask({ pr: merged, title: "Merge branch 'my-branch' into their-branch", commits: [TRIAL, MERGE, HEAD] });
 check(r.text.includes(`git revert ${HEAD} ${TRIAL},`) && !r.text.includes('-m 1') && !r.text.includes(MERGE), 'It came in with another one, so no single commit holds it: takes back its own commits, the newest first', r.text);
-for (const [what, more] of [['open', {}], ['merged', { state: 'closed', merged_at: '2026-01-01T00:00:00Z' }]]) {
-  r = await ask({ pr: merged, others: [{ ...undo, ...more }] }); check(r.text.includes(`PR 9 (${what})`) && !r.text.includes('git revert'), `Merged, and a pull request that takes it back is ${what}: names that one instead`, r.text);
-}
+r = await ask({ pr: merged, others: [undo] }); check(r.text.includes('PR 9 (open)') && !r.text.includes('git revert'), 'Merged, and a pull request that takes it back is open: names that one instead', r.text);
 const later = { ...undo, state: 'closed', merged_at: '2026-01-01T00:00:00Z' };
+r = await ask({ pr: merged, others: [later] }); check(/PR 9 took it back\. Wanted again\? [^\n]*node scripts\/pr\.mjs 9 [^\n]*a new yes/.test(r.text) && !/git revert|"target"|changed pages/.test(r.text), 'Merged and taken back: says so, and where the way back is. Nothing of it is live, so there is no page to open', r.text);
 r = await ask({ pr: merged, others: [{ ...later, number: 12, title: '撤掉 #11' }, { ...later, number: 11 }, { ...undo, state: 'closed' }] });
 check(r.text.includes(`git revert -m 1 ${OLD}`) && !/PR 1[12]\b/.test(r.text), 'Merged, taken back, and that taken back again: it is live once more, so names the command', r.text);
 r = await ask({ pr: merged, others: [{ ...undo, number: 12, title: '撤掉 #11' }, { ...later, number: 11 }] });
-check(r.text.includes('PR 11 (merged)') && !r.text.includes('git revert'), 'Merged and taken back, and the one that brings it back is only open: names the one that took it back', r.text);
+check(/PR 11 took it back\. /.test(r.text) && !r.text.includes('git revert'), 'Merged and taken back, and the one that brings it back is only open: names the one that took it back', r.text);
 r = await ask({ pr: { ...merged, base: { ref: 'staging' } } }); check(!r.merge && !r.preview && !r.text.includes('"target"') && !r.text.includes('git revert') && /staging/.test(r.text), 'Merged into another branch than the live one: nothing to put online, nothing to take back', r.text);
 r = await ask({ pr: { state: 'closed' } }); check(!r.merge && !r.preview && !r.text.includes('"target"') && /closed/i.test(r.text), 'Closed without a merge: nothing to do', r.text);
 r = await ask({ pr: { base: { ref: 'staging' } } }); check(!r.ready && !r.merge && /staging/.test(r.text) && /cherry-pick/.test(r.text) && !/PATCH/.test(r.text), 'It goes into another branch than the live one: no merge, and only its own commits come along to the live one', r.text);
