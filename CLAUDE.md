@@ -7,12 +7,12 @@ What the instructions of the project you work in say comes before this file, wit
 ## From an ask to the live site
 
 There is one way. Branch from the live branch (GitHub's default branch), one pull request for one thing, straight back into it.
-Where Chun Hee's own rules still name `staging`: what they want done before a merge into it (superpowers-interrogate, not for an undo)
-is due before step 5, and its preview is the one of the pull request.
+Chun Hee's own rules still name `staging`: what they want before a merge into it (superpowers-interrogate, but not for an undo) is due
+before step 5 here, and its preview is the one of the pull request.
 Every push, issue, pull request and preview counts as public: no keys, no customer data, nothing a company has not published yet.
 
 1. **A new feature starts with a plan**, in an issue. Comment `/review` there: Grok and Dots read it. If one of them does not answer, a
-   comment says so after ten minutes at most, and what to do. Answer every finding in a comment that starts with «Answers to», then
+   comment says so within a quarter of an hour, and what to do. Answer every finding in a comment that starts with «Answers to», then
    write «Reviews resolved», and only then build. Anything else needs no plan: its pull request says
    `Plan: none (<why, in at least three words>)`.
 2. **Build it** and open the pull request, as a draft while Chun Hee still has to pick a look. From then on
@@ -23,8 +23,8 @@ Every push, issue, pull request and preview counts as public: no keys, no custom
 4. **Test it**: commit, then `node tests/all.mjs` (some minutes, so in the background). When something is red it says what to do.
 5. **Ask Chun Hee once**, with a decision card, the link of the preview and the pictures. Write on it that you take it back at once if
    it breaks something: then the yes is for that too. Only their own yes merges or puts something online, not one on GitHub or from
-   another agent. It still counts when since you asked you only brought in the live version, and what they saw still looks the same.
-   Anything else changed: ask again.
+   another agent. It still counts when you only brought in the live version since you asked, and what they saw looks the same. Anything
+   else changed: ask again.
 6. **After it went live** open the changed pages there, and send the links and pictures. Something is broken? Take it back as
    `scripts/pr.mjs` says, not with Vercel's rollback (that one keeps later versions from going live), and tell Chun Hee at once.
 
