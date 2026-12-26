@@ -32,50 +32,51 @@
     froak: { d: 'assets/cast/froak-9b7cb37c7e.glb', z: 'assets/cast/froak-zoom-64c88b3b8f.glb' },
     ecox: { d: 'assets/cast/ecox-4c2b006408.glb', z: 'assets/cast/ecox-zoom-4d9ff38d91.glb' }
   };
-  /* s voice file, n name, r who they are, c the colour of their artwork, h how tall in the circle (1 = like most), up how far off the ground,
+  /* s voice file, n name, r who they are, c the colour of their artwork, h how tall in the circle (1 = like most), up how far off the ground, f how far it turns to face the visitor,
+     g the light of its place: key, its side, from behind left and right, sky, ground, how bright,
      l the line they say, t when each word starts (s), e loudness every 50 ms (0-z) */
   var CAST = [
-    { s: 'zeyo', n: 'Zeyo', r: 'Origami master', c: '#e9b26a', p: ['58a9efe61e', 'p-05fe7e8120'],
+    { s: 'zeyo', n: 'Zeyo', r: 'Origami master', c: '#e9b26a', f: .06, g: ['#ffdcae', 4, '#ffbf6e', '#ffd999', '#8f6f4c', '#4a3018', .95], p: ['58a9efe61e', 'p-05fe7e8120'],
       l: "Watch closely. One fold, and the paper becomes whatever I tell it to be. A dragon? A crane? Try to keep up.",
       t: [0.0,0.54,1.74,2.08,2.92,3.02,3.16,3.5,4.02,4.76,5.14,5.36,5.54,5.64,7.2,7.28,8.42,8.46,9.68,9.86,10.0,10.2],
       e: '00027homlc6898xzzn33aja42000000000016bnqtuk1qzzzp410000004figg4045ls2cue8m59doqprrc23000047ahslqr9wztkg22oopxg1g9cd4220000000000211ve0hg00133212pmacxxnilbwrk5000000009m3ec6rqkmptnj90000000000029bolnvb4nzk0vqmb40210' },
-    { s: 'sket', n: 'Sket', r: 'Samurai cat', c: '#7fc4b6', p: ['9147d6e71d', 'p-fb1e679b34'],
+    { s: 'sket', n: 'Sket', r: 'Samurai cat', c: '#7fc4b6', f: .1, g: ['#fff0dc', -4, '#cfdcec', '#ffe9cc', '#a9b4c4', '#6b5a44', 1], p: ['9147d6e71d', 'p-fb1e679b34'],
       l: "A blade is patience. Strike only when the moment is certain.",
       t: [0.0,0.26,0.62,0.92,2.74,2.8,3.2,3.5,3.66,3.94,4.26],
       e: '002dcamyzwphb5496112bjga8753100012100000000000000153ozyue6yzxwtuwvljsnmjkmqroiedb2595124iog455542' },
-    { s: 'lychee', n: 'Lychee', r: 'Orchard keeper', c: '#ff5a52', p: ['44db27b9ae', 'p-7fa90a153c'],
+    { s: 'lychee', n: 'Lychee', r: 'Orchard keeper', c: '#ff5a52', f: 0, g: ['#ffe6c4', 4, '#e9d2c0', '#ffdf9f', '#b9a894', '#5a4a30', 1], p: ['44db27b9ae', 'p-7fa90a153c'],
       l: "Give it sun and time, and even the smallest seed turns red and sweet.",
       t: [0.0,0.28,0.4,0.76,1.06,1.9,2.04,2.34,2.56,3.08,3.74,4.22,4.64,5.14],
       e: '001uzkzd102monotrb3rpg24aeaacffc110005gi60enrpzzun6002rpiigghd1001000687698540022bknm5aaeecb98540000cmj1006b4000000' },
-    { s: 'ccats', n: 'Ccats', r: 'Café keeper', c: '#e0924e', p: ['5566bd8a08', 'p-3871991200'],
+    { s: 'ccats', n: 'Ccats', r: 'Café keeper', c: '#e0924e', f: .36, g: ['#ffdcb0', -4, '#ffbe74', '#dfe9f8', '#8f8070', '#5c3c20', 1], p: ['5566bd8a08', 'p-3871991200'],
       l: "Pull up a stool, friend. First cup's always on the house here.",
       t: [0.0,0.28,0.4,0.54,0.82,1.92,2.08,2.5,2.76,3.02,3.14,3.42],
       e: '0007tzz6gojc4otmd8322dhhgie20000000002yzi36kys29gosuopqsbkqnonoqrpg8587nf964' },
-    { s: 'gst', n: 'GST', r: 'Street electrician', c: '#4aa3ff', p: ['a6df0eb90c', 'p-62dcf0c9c1'],
+    { s: 'gst', n: 'GST', r: 'Street electrician', c: '#4aa3ff', f: .36, g: ['#cfe0ff', -4, '#4f9dff', '#ffb878', '#3a5488', '#1c2740', .92], p: ['a6df0eb90c', 'p-62dcf0c9c1'],
       l: "Heh, stand back and watch this. One touch from me and the whole street lights up. Yeah, I'm kind of a big deal around here.",
       t: [0.0,0.6,0.94,1.24,1.44,1.68,2.6,2.86,3.08,3.34,3.58,3.78,3.92,4.18,4.62,4.92,5.86,6.66,7.04,7.24,7.38,7.48,7.66,7.9,8.18],
       e: '01gmb60002330005pmih9xllh2defmqtj7209knh5300000000007tzui81qxr252rhizztrbiniid8pwzzzl1125itm54jtmf102lle900000000000000002ipke833100006cmune25ummkfb83nn726smjcabca74256531' },
-    { s: 'ketdonut', n: 'Ketdonut', r: 'Donut baker', c: '#ff86b4', h: .92, up: .04, p: ['0b2096b27d', 'p-b5123dd28a'],
+    { s: 'ketdonut', n: 'Ketdonut', r: 'Donut baker', c: '#ff86b4', h: .92, up: .04, f: .24, g: ['#ffdcc4', 4, '#ffb39a', '#ffc07c', '#a07468', '#6b4030', 1], p: ['0b2096b27d', 'p-b5123dd28a'],
       l: "Fresh, warm, and just a little bit magic. Quick, before they vanish!",
       t: [0.84,1.9,2.76,2.84,3.02,3.22,3.54,3.8,5.06,5.68,5.98,6.22],
       e: '000011fn1bb15000100000000ozzz31111035dhelrmla300000027882ch302b9763chnqn1gng109myum804100000000000000018rl201100001811rvvcmp3pwzzfm81222100000' },
-    { s: 'keeper', n: 'Old Keeper', r: 'Keeper of the town', c: '#f2c57c', h: .96, p: ['174f2f86c6', 'p-225248fba1'],
+    { s: 'keeper', n: 'Old Keeper', r: 'Keeper of the town', c: '#f2c57c', h: .96, f: .3, g: ['#ffd9a4', 4, '#6f9be0', '#ffb552', '#3c527c', '#5a3a1c', .9], p: ['174f2f86c6', 'p-225248fba1'],
       l: "Rest now, travelers. This town remembers every name that ever mattered.",
       t: [0.0,0.44,1.28,2.52,2.78,3.24,3.96,4.58,5.06,5.58,6.08],
       e: '00edkwzw11014zzzytqlg246qpke4caa97773000000000009hamyh100003jqrrplifjihmronemnmla0400aqm9eurnjnsmifdaba92002cgd51002psf39a9beeca465330' },
-    { s: 'froak', n: 'Froak', r: 'River sage', c: '#86c48a', h: .96, p: ['dec7569cee', 'p-d0e48f6473'],
+    { s: 'froak', n: 'Froak', r: 'River sage', c: '#86c48a', h: .96, f: .04, g: ['#fff2e2', -4, '#d5e4f2', '#ffe2ba', '#a4b4c0', '#62583c', .9], p: ['dec7569cee', 'p-d0e48f6473'],
       l: "Patience, young one. Do not force the river. Even an old frog learns to flow with it.",
       t: [0.0,1.34,1.36,2.62,2.7,2.98,3.54,3.86,5.4,5.54,5.8,6.22,6.7,7.18,7.54,7.84,8.14],
       e: '000022ozzka9a58543122227bbb4223454212100000000000007lzzzul703232btj7323b611db598225663100000093000011111002bjd5dfhgf78isuzyk733bxomjb8631599ab8887916f3217caa7737939f700' },
-    { s: 'wick', n: 'Wick', r: 'Young inventor', c: '#ffb250', h: .92, p: ['75e94b28a5', 'p-883545c5b7'],
+    { s: 'wick', n: 'Wick', r: 'Young inventor', c: '#ffb250', h: .92, f: .05, g: ['#ffe2c4', 4, '#86a4e4', '#c9b4d4', '#50649a', '#463a34', .9], p: ['75e94b28a5', 'p-883545c5b7'],
       l: "I built it myself, out of the broken pieces nobody wanted. Do you really think it'll fly?",
       t: [0.0,0.2,1.56,1.76,3.3,3.46,3.56,3.66,4.0,4.5,4.82,6.64,6.76,7.02,8.46,8.88,9.12],
       e: 'zzn60000000000000000000005h96zv71pp0eji601hhfa500000000000000000005xzy6lm1izzl0erl322ic05oc1inpbphmcbjjga14411000000000000000000000008iixnc3000000000000000000007dpk86egpdmka00imcdmgb1009cb9779500' },
-    { s: 'hearta', n: 'Hearta', r: 'Guardian healer', c: '#d884ff', p: ['f50a477ac9', 'p-26afbb3e8a'],
+    { s: 'hearta', n: 'Hearta', r: 'Guardian healer', c: '#d884ff', f: .14, g: ['#ffe0d2', 4, '#ff9fb0', '#ffe3c0', '#a4707a', '#5c3438', .96], p: ['f50a477ac9', 'p-26afbb3e8a'],
       l: "There, there. You're safe now. Rest, little one.",
       t: [0.0,0.78,1.92,2.22,2.46,4.44,4.9,4.96],
       e: '008muxzz3fhfe9763100000000000000000000007zqg202bda443prlihc931000000000000000000000004nvyzuka41436o7eeec99a734' },
-    { s: 'ecox', n: 'Ecox', r: 'Field medic', c: '#3fe0c2', p: ['6e67eec499', 'p-ffc71211c5'],
+    { s: 'ecox', n: 'Ecox', r: 'Field medic', c: '#3fe0c2', f: .4, g: ['#ffeacb', 4, '#d9a468', '#ffe2ac', '#7c6a54', '#4c3620', .92], p: ['6e67eec499', 'p-ffc71211c5'],
       l: "It's okay, hold still for me. You're doing great. Almost done now. All better in three, two, one.",
       t: [0.0,0.36,0.88,1.06,1.38,1.6,2.5,2.62,2.86,4.02,4.26,4.6,5.9,6.3,6.6,7.04,8.24,10.14],
       e: '001g202ia51donoj346zr10005qs80droeba82000000000001yo24qzzzq2ggc62011100000000004pszzn5000eruzmb99756310000000000000000000dsvxta0tmqiwsqh0fffe20039fgfhom500000000000000000000123ovleabhd1000000000000000000000000kyzoeb84221100000000000000' },
@@ -304,9 +305,10 @@
       'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*5.)*(1.-.7*foot);',
       /* the line lights up round whoever is pointed at */
       'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*3.);'][glow - 1];
-    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 }, uL: { value: 1 } }, [
-      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS,uL;uniform vec3 uW;',
+    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 }, uL: { value: 1 }, uS1: { value: 0 } }, [
+      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS,uL,uS1;uniform vec3 uW;',
       'vec2 q=vec2(vP.x,-vP.y);float sh=1.;for(int i=0;i<' + N + ';i++){float r=length(q-uP[i].xy),d=r/uP[i].z,foot=exp(-r*r*26.);' + body + '}' +
+      'float st=length(vec2(q.x,(q.y-.5)/uE))/uR;c+=uW*uL*uS1*sh*(exp(-st*st*1.5)*.11);' +
       (glow > 1 ? 'float e=length(vec2(q.x,q.y/uE))-uR,l=abs(e),fr=mix(.12,1.,smoothstep(-1.,1.,q.y/(uR*uE)));float sw=smoothstep(uS+.05,uS-.05,abs(atan(q.x,-q.y))/3.14159);c+=uW*uL*sh*sw*fr*(exp(-l*l*2600.)*1.1+exp(-l*22.)*.3+exp(-l*4.5)*.1);' : '')]));
     floor.rotation.x = -Math.PI / 2; floor.position.y = .003; floor.renderOrder = -2; sc.add(floor);
   }
@@ -338,8 +340,9 @@
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); give('context lost'); });
     sc = new T.Scene(); cam = new T.PerspectiveCamera(24, 1.6, .1, 60);
     sc.environment = new T.PMREMGenerator(r).fromScene(new G.RoomEnvironment(), .04).texture;
-    /* one warm key from the front left, two cool strips from behind for the outline */
-    [[0xfff1de, 2.6, -4, 6, 7], [0xbfd0ff, 2.2, 5, 3.5, -6], [0xffffff, 1.3, -6, 3, -4]].forEach(function (a) { var q = new T.DirectionalLight(a[0], a[1]); q.position.set(a[2], a[3], a[4]); sc.add(q); });
+    /* a warm key from high in front, two strips from behind for the outline, and the air of the place. In the circle they are a stage, with someone chosen they are that place */
+    [['#ffeeda', 3, -3.5, 7.5, 6], ['#ffd9b0', 2.4, -6, 4, -5], ['#b9ccff', 3, 6, 4, -5]].forEach(function (a) { var q = new T.DirectionalLight(a[0], a[1]); q.position.set(a[2], a[3], a[4]); sc.add(q); lamps.push({ q: q, c: q.color.clone(), x: a[2] }); });
+    air = new T.HemisphereLight(0, 0, 0); sc.add(air);
     size();
     /* turning the phone moves the page under the visitor: keep the open introduction on screen */
     var vw = root.clientWidth; addEventListener('resize', function () { if (root.clientWidth === vw) return; vw = root.clientWidth; if (sel >= 0 && !dead) scrollBy({ top: box.getBoundingClientRect().top, behavior: 'instant' }); });
@@ -357,21 +360,32 @@
     /* iOS drops the frame stream around scroll momentum and does not always hand it back */
     var was = -1; setInterval(function () { if (dead || !seen || document.hidden) { was = -1; return; } if (was === ticks) { raf = 0; kick(); } was = ticks; }, 1500);
   }
+  /* the light goes over from the stage to the place of whoever is chosen, and from place to place */
+  var lamps = [], air, spot, glare = 1;
+  function lightUp(K, dt) {
+    if (sel >= 0) {
+      var g = CAST[sel].g, t = spot && K > .05 && !reduce ? 1 - Math.exp(-dt * 5) : 1;
+      if (!spot) spot = [0, 2, 3, 4, 5].map(function () { return new T.Color(); }).concat(0);
+      [0, 2, 3, 4, 5].forEach(function (n, i) { spot[i].lerp(tint.set(g[n]), t); }); spot[5] = mix(spot[5], g[1], t); glare = mix(glare, g[6], t);
+    }
+    if (!spot) return;
+    lamps.forEach(function (l, i) { l.q.color.copy(l.c).lerp(spot[i], K); if (!i) l.q.position.x = mix(l.x, spot[5], K); });
+    air.color.copy(spot[3]); air.groundColor.copy(spot[4]); air.intensity = 1.5 * K;
+  }
   /* one dimmer per character, on the finished colour, so that skin, cloth and metal go dark together;
      the copy in the floor also fades with depth */
   function dimmer(m, mir) {
-    var u = { value: 1, rim: { value: new T.Vector3() }, fade: { value: 1 }, m: m }; m.forceSinglePass = true;
+    var u = { value: 1, rim: { value: new T.Vector3() }, fade: { value: 1 }, m: m, e: m.envMapIntensity *= .55 }; m.forceSinglePass = true;
     /* a reflection only adds light: where it is dark the floor stays as it is, instead of turning into a hole */
     if (mir) { m.transparent = true; m.blending = T.CustomBlending; m.blendEquation = T.MaxEquation; m.blendEquationAlpha = T.AddEquation; m.blendSrc = m.blendDst = T.OneFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; }
     m.onBeforeCompile = function (s) {
       s.uniforms.uLit = u; s.uniforms.uRim = u.rim; s.uniforms.uFade = u.fade;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit,uFade;uniform vec3 uRim;' + (mir ? 'varying float vFl;' : ''))
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (mir ? 'gl_FragColor.rgb*=uLit*.5*pow(clamp(1.+vFl*1.5,0.,1.),2.2);'
-          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));\n#ifdef USE_AOMAP\nre*=texture2D(aoMap,vAoMapUv).r;\n#endif\nif(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*mix(.3,1.,smoothstep(-.5,.8,rn.y));gl_FragColor.a=uFade;'));
+          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));\n#ifdef USE_AOMAP\nre*=texture2D(aoMap,vAoMapUv).r;\n#endif\nif(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*mix(.12,1.,smoothstep(-.4,.75,rn.y));gl_FragColor.a=uFade;'));
       if (mir) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFl;').replace('#include <project_vertex>', '#include <project_vertex>\nvFl=(modelMatrix*vec4(transformed,1.)).y;');
     };
     m.customProgramCacheKey = function () { return mir ? 'cc-floor' : 'cc-lit'; };
-    m.envMapIntensity *= .55;
     return u;
   }
   function copy(src, mir) {
@@ -467,12 +481,12 @@
     if (reduce) { o[k] = goal; o[v] = 0; return; }
     for (var n = Math.ceil(dt / .012), d = dt / n; n--;) { o[v] += ((goal - o[k]) * w * w - 2 * w * o[v]) * d; o[k] += o[v] * d; }
   }
-  var cs = { k: 0, v: 0 }, rate = 1, A, B, Fw, Rt, Up, tmp;
+  var cs = { k: 0, v: 0 }, rate = 1, A, B, Fw, Rt, Up, tmp, tint;
   function mix(a, b, k) { return a + (b - a) * k; }
   function loop(now) {
     raf = 0; if (dead || !seen) return; ticks++;
     var dt = Math.min(.06, (now - last) / 1000 || .016); last = now; clock += dt;
-    if (!A) { A = new T.Vector3(); B = new T.Vector3(); Fw = new T.Vector3(); Rt = new T.Vector3(); Up = new T.Vector3(); tmp = new T.Vector3(); }
+    if (!A) { A = new T.Vector3(); B = new T.Vector3(); Fw = new T.Vector3(); Rt = new T.Vector3(); Up = new T.Vector3(); tmp = new T.Vector3(); tint = new T.Color(); }
     if (born) born += dt;
     /* the turn: slow, slower while someone is pointing, and the hand always wins */
     ease(cs, 'k', 'v', sel >= 0 ? 1 : 0, 4.6, dt);
@@ -494,7 +508,8 @@
     if (sel >= 0 && voice && !voice.paused) { var ct = voice.currentTime, e = CAST[sel].e; loud = parseInt(e.charAt(Math.floor(ct * 20)) || '0', 36) / 35 || 0; }
     /* with less motion there is no loop to finish a fade: everything takes its place in one frame */
     var soft = reduce ? 1 : 1 - Math.exp(-dt * 9), W2 = box.clientWidth, H2 = box.clientHeight, th = Math.tan(cam.fov * Math.PI / 360);
-    if (floor) { var fu = floor.material.uniforms; fu.uA.value = 1; fu.uL.value = 1 - K; fu.uR.value = C.R; fu.uE.value = C.E || 1; fu.uS.value = (reduce ? 1.1 : Math.max(0, Math.min(1.1, (born - 1.1) / 1.5))) ; floor.position.z = -L.away * K; }
+    if (floor) { var fu = floor.material.uniforms; fu.uA.value = 1; fu.uL.value = 1 - K; fu.uR.value = C.R; fu.uE.value = C.E || 1; fu.uS.value = (reduce ? 1.1 : Math.max(0, Math.min(1.1, (born - 1.1) / 1.5))) ; fu.uS1.value = Math.min(1, fu.uS.value); floor.position.z = -L.away * K; }
+    lightUp(Math.max(0, Math.min(1, K)), dt);
     S.forEach(function (s) {
       var a = spin + s.i * STEP, me = s.i === sel; a = Math.atan2(Math.sin(a), Math.cos(a));
       ease(s, 'k', 'v', me ? 1 : 0, 4.2, dt); s.h += ((sel < 0 && (over === s.i || keyed === s.i) ? 1 : 0) - s.h) * soft;
@@ -504,25 +519,25 @@
       var t0 = s.in === undefined ? 0 : reduce ? 1 : Math.max(0, Math.min(1, (born - Math.max(s.in, 1.1 + .07 * ((s.i + Math.ceil(N / 2)) % N))) / .8)); t0 = 1 - Math.pow(1 - t0, 3);
       var y = L.fly ? Math.sin(a) * C.tilt[1] - Math.cos(a) * C.tilt[0] + (C === L.d ? .4 : .38) + Math.sin(clock * .7 + s.i * 1.9) * .06 * sway : 0, x = Math.sin(a) * C.R, zz = Math.cos(a) * C.R * (C.E || 1) - L.away * K, sz = C.S * (s.o.h || 1);
       if (s.o.up) y += s.o.up + (reduce ? 0 : Math.sin(clock * 1.1) * .02);
-      /* they turn as they walk so that a face is never lost: nobody shows only a back */
-      var yaw = Math.sin(a) * (L.fly ? .5 : .85), float = reduce ? 0 : Math.sin(clock * 1.25) * .045 + s.loud * .03;
+      /* everyone looks at the visitor, wherever they stand */
+      var yaw = Math.sin(a) * (L.fly ? .5 : .16) + (s.o.f || 0) * .7, float = reduce ? 0 : Math.sin(clock * 1.25) * .03 + s.loud * .03;
       y += s.h * .1; yaw += Math.atan2(Math.sin(-yaw), Math.cos(-yaw)) * s.h * .25;
       if (k > .02 && !s.z && fine[s.o.s]) { s.z = copy(fine[s.o.s]); sc.add(s.z.o); if (s.in === undefined) { s.in = born; kick(); } } /* here before the small one: they stand there all the same */
       if (s.z) { s.z.o.visible = k > .02; s.g.visible = !s.z.o.visible; }
       if (k > .0005) {
         var fx, fy, fz, fs, at = C.at;
         if (at.c) { fs = at.s; fx = 0; fy = at.y; fz = 0; }
-        else { fs = C.S; var dist = fs * Math.max(1 / at.h, s.wd / cam.aspect / (C === L.p ? .94 : .48)) / (2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, at.y * dist * th); fx = tmp.x; fy = tmp.y - fs / 2; fz = tmp.z; }
+        else { fs = C.S; var dist = fs * Math.max(1 / at.h, s.wd / cam.aspect / (C === L.p ? .84 : .48)) / (2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, (at.y - at.h + .04) * dist * th); fx = tmp.x; fy = tmp.y; fz = tmp.z; /* the feet of all on one height, tall or wide */ }
         fy += float * fs;
-        var arc = Math.sin(Math.PI * Math.min(1, k)) * .35, face = Math.atan2(A.x - fx, A.z - fz) - (C === L.d ? .16 : 0) + (reduce ? 0 : Math.sin(clock * .55) * .22) + own;
+        var arc = Math.sin(Math.PI * Math.min(1, k)) * .35, face = Math.atan2(A.x - fx, A.z - fz) - (C === L.d ? .1 : 0) + (s.o.f || 0) + (reduce ? 0 : Math.sin(clock * .55) * .12) + own;
         x = mix(x, fx, k); y = mix(y, fy, k) + arc; zz = mix(zz, fz, k); sz = mix(sz, fs, k);
         yaw += (Math.atan2(Math.sin(face - own - yaw), Math.cos(face - own - yaw)) + own) * k;
       }
       s.g.position.set(x, y - (1 - t0) * .25, zz); s.g.rotation.set(k * (reduce ? 0 : Math.sin(clock * .9) * .03) - (look === 'b' ? .34 * (1 - k) : 0), yaw, k * (reduce ? 0 : Math.sin(clock * .7) * .025)); s.g.scale.setScalar(sz);
       if (s.z && s.z.o.visible) { s.z.o.position.copy(s.g.position); s.z.o.rotation.copy(s.g.rotation); s.z.o.scale.copy(s.g.scale); }
       /* light: the far side sits in the dusk, and everyone steps back when one is chosen */
-      var lit = mix(look === 'a' ? .34 : .6, 1, Math.pow(near, 1.15)) * (1 + s.h * .35); lit = mix(lit * mix(1, (look === 'b' ? .3 : .16) * (1 - near * near), K), 1.08 + s.loud * .22, k) * t0;
-      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.value = lit; });
+      var lit = mix(look === 'a' ? .5 : .6, 1, Math.pow(near, 1.15)) * (1 + s.h * .35); lit = mix(lit * mix(1, (look === 'b' ? .3 : .16) * (1 - near * near), K), (1.08 + s.loud * .16) * glare, k) * t0;
+      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.value = lit; u.m.envMapIntensity = u.e * mix(1, .6, k); });
       /* only the chosen one stays in front of its place, and nobody is a black shape before their light comes up */
       var fade = Math.max(k, 1 - Math.min(1, K * 1.5)) * Math.min(1, t0 * 1.2); if (fade < .02) s.g.visible = false; else if (!s.z || !s.z.o.visible) s.g.visible = true;
       (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.fade.value = fade; u.m.transparent = fade < .995; });
@@ -537,7 +552,7 @@
         fc.set.apply(fc, glow === 1 ? floor.material.uniforms.uW.value.toArray() : s.c.toArray());
       }
       var rim = [.16 + s.h * .3 + k * .5, .5 + near * .5 + s.h * .8 + k * .9 + s.loud * .8, .14 + s.h * .4 + k * .5 + s.loud * .3][glow - 1] * mix(1, .1, K * (1 - k)) * t0;
-      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { if (glow === 2) u.rim.value.set(s.c.r, s.c.g, s.c.b); else u.rim.value.setFromColor(s.w || (s.w = new T.Color(WARM))); u.rim.value.multiplyScalar(rim); });
+      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { if (glow === 2) { u.rim.value.set(s.c.r, s.c.g, s.c.b); if (k > 0) u.rim.value.lerp(tmp.setFromColor(tint.set(s.o.g[3])), k * .6); } else u.rim.value.setFromColor(s.w || (s.w = new T.Color(WARM))); u.rim.value.multiplyScalar(rim); });
       s.b.visible = k > .01 || !!L.fly && s.h > .01; if (s.b.visible) {
         var bu = s.b.material.uniforms; bu.uA.value = Math.max(k * k, L.fly ? s.h * .5 : 0); bu.uV.value = s.loud; bu.uH.value = cv.height;
         tmp.set(x, y + sz * .5, zz).addScaledVector(Fw, sz * .45); s.b.position.copy(tmp); s.b.quaternion.copy(cam.quaternion); s.b.scale.setScalar(sz);
