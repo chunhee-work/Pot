@@ -12,7 +12,7 @@
 //      on a fresh load and on a same-page hash change
 //   4. Escape closes every dialog: The Chill Gallery before/after, Land of Hope episode player,
 //      /projects film player, including after a click inside the YouTube player
-import { base, chromium, PAGES, patient, settles, share, until } from './lib/page.mjs';
+import { base, chromium, differ, PAGES, patient, settles, share, until } from './lib/page.mjs';
 const browser = patient(await chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => chromium.launch()));
 const SHARP = { deviceScaleFactor: 1 }; // for the checks that look at colours, and for a click into a player of another site
 const WIDTHS = [1280, 390];
@@ -888,8 +888,8 @@ if (!notMine()) { // nobody stands in for somebody else: each of the eleven has 
 if (!notMine()) { // a small model that never comes: the finer one takes the place in the circle, nobody is missing
   let zoom = 0; const { ctx, p, errs } = await castPage(1280, { init: async (c) => { await c.route(/\/cast\/sket-(?!zoom)[^/]*\.glb/, (r) => r.abort()); await c.route(/\/cast\/sket-zoom/, (r) => (zoom++, r.continue())); }, reduced: true });
   try {
-    await castReady(p); await p.waitForTimeout(2500); const gap = await share(p, p.locator('.cc-cv')); const all = await settles(() => share(p, p.locator('.cc-cv')), (s) => zoom > 0 && s > gap + .01, 60000);
-    log(zoom > 0 && all > gap + .01 && !errs.length, 'A character whose small model never comes is not missing from the circle', `${(gap * 100).toFixed(1)} % of the picture without, ${(all * 100).toFixed(1)} % with the finer one`);
+    await castReady(p); await p.waitForTimeout(2500); const shot = async () => (await p.screenshot()).toString('base64'), first = await shot(), gap = await differ(p, first, await shot()); const all = await settles(async () => differ(p, first, await shot()), (s) => zoom > 0 && s > gap + .02, 60000);
+    log(zoom > 0 && gap < .005 && all > gap + .02 && !errs.length, 'A character whose small model never comes is not missing from the circle', `${(gap * 100).toFixed(1)} % of the picture changes before, ${(all * 100).toFixed(1)} % when the finer one stands there`);
   } catch (e) { log(false, 'A character whose small model never comes', e.message.split('\n')[0]); }
   await ctx.close();
 }
@@ -911,9 +911,9 @@ if (!notMine()) { // one model is held up: the circle opens without it, that cha
   try {
     await castReady(p); await p.waitForTimeout(1500); await p.$eval(hit('Sket'), (e) => e.click()); const a = await until(() => castState(p), (s) => s.open && s.on && s.name === 'Sket'); await p.waitForTimeout(2500);
     await p.addStyleTag({ content: '.cc-env{visibility:hidden}.cc-env *{visibility:hidden!important}' }); // only who stands there counts, not the place
-    const none = await share(p, p.locator('.cc-cv')); held = false; for (const r of waiting) await r.continue();
-    const one = await settles(() => share(p, p.locator('.cc-cv')), (s) => s > none + .05);
-    log(a.open && a.on && one > none + .05 && !errs.length, 'A character whose model is late still talks, and walks in when it arrives', `${Math.round(none * 100)} % of the picture before, ${Math.round(one * 100)} % after${errs.length ? ', ' + errs[0] : ''}`);
+    const shot = async () => (await p.screenshot()).toString('base64'), first = await shot(), none = await differ(p, first, await shot()); held = false; for (const r of waiting) await r.continue();
+    const one = await settles(async () => differ(p, first, await shot()), (s) => s > none + .05);
+    log(a.open && a.on && one > none + .05 && !errs.length, 'A character whose model is late still talks, and walks in when it arrives', `${Math.round(none * 100)} % of the picture changes before, ${Math.round(one * 100)} % when they are here${errs.length ? ', ' + errs[0] : ''}`);
   } catch (e) { log(false, 'A character whose model is late', e.message.split('\n')[0]); }
   await ctx.close();
 }
