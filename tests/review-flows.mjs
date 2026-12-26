@@ -203,7 +203,7 @@ for (const w of [390, 1280]) for (const page of ['/projects', '/process']) {
     await p.goto(base + page, { waitUntil: 'load' }); await p.waitForTimeout(600); await p.evaluate(CONTRAST);
     const r = await p.evaluate(() => [...document.querySelectorAll('#contact .mono b, #contact .mail')].map((e) => [e.textContent.trim().slice(0, 28), +window.__ratio(e).toFixed(1)]));
     const low = r.filter((x) => x[1] < 4.5);
-    log(r.length >= 4 && !low.length, `${page} footer text readable @${w}`, low.length ? 'low contrast: ' + low.map((x) => `${x[0]} ${x[1]}:1`).join(', ') : `${r.length} items, lowest ${Math.min(...r.map((x) => x[1]))}:1`);
+    log(r.length >= 1 && !low.length, `${page} footer text readable @${w}`, low.length ? 'low contrast: ' + low.map((x) => `${x[0]} ${x[1]}:1`).join(', ') : `${r.length} items, lowest ${Math.min(...r.map((x) => x[1]))}:1`);
     if (page === '/projects') {
       const f = await p.evaluate(() => { const b = [...document.querySelectorAll('.mp b')].find((e) => /fixed/i.test(e.textContent)); return b ? +window.__ratio(b).toFixed(1) : null; });
       log(f !== null && f >= 4.5, `/projects 'Fixed' badge readable @${w}`, f === null ? 'badge not found' : `${f}:1`);
@@ -211,7 +211,7 @@ for (const w of [390, 1280]) for (const page of ['/projects', '/process']) {
   } catch (e) { log(false, `${page} footer @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
-for (const w of [390, 768, 1024, 1440]) for (const page of ['/', '/about']) {
+for (const w of [390, 768, 1024, 1440]) for (const page of ['/', '/contact']) {
   if (notMine()) continue;
   const ctx = await ctxFor(w); const p = await ctx.newPage();
   try {
@@ -269,7 +269,7 @@ async function pixelDiff(a, b) {
     return n;
   }, [a.toString('base64'), b.toString('base64')]);
 }
-for (const w of [390, 768, 1024, 1280, 1440]) for (const page of ['/', '/about']) {
+for (const w of [390, 768, 1024, 1280, 1440]) for (const page of ['/', '/contact']) {
   if (notMine()) continue;
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : (w < 900 ? 1024 : 800) }, isMobile: w < 500, hasTouch: w < 500, ...SHARP });
   const p = await ctx.newPage();
@@ -929,6 +929,18 @@ for (const [name, opts] of [['Without WebGL', { noGl: true }], ['With ?cast=0', 
     const r = await until(() => p.evaluate(() => ({ n: [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length, on: window.__played.length })), (r) => r.on > 0);
     log(r.n === 12 && r.on > 0, `${name} the twelve cards are there and play`, `${r.n} cards`);
   } catch (e) { log(false, `${name} the twelve cards are there and play`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+
+/* 7. "Let's build something next" closing block lives only on Home and /contact (Chun Hee, 2026-12-10) */
+for (const w of [390, 1280]) for (const [page, want] of [['/', true], ['/contact', true], ['/about', false], ['/oeru', false], ['/the-chill-gallery', false], ['/land-of-hope', false], ['/projects', false], ['/process', false]]) {
+  if (notMine()) continue;
+  const ctx = await ctxFor(w); const p = await ctx.newPage();
+  try {
+    await p.goto(base + page, { waitUntil: 'load' }); await p.waitForTimeout(600);
+    const shown = await p.evaluate(() => { const h = [...document.querySelectorAll('h2')].find((e) => /build something next/i.test(e.textContent)); return !!(h && h.getClientRects().length); });
+    log(shown === want, `Contact block ${want ? 'shown' : 'hidden'} on ${page} @${w}`, `shown=${shown}`);
+  } catch (e) { log(false, `Contact block on ${page} @${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 
