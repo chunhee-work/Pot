@@ -1,12 +1,14 @@
-/* Land of Hope, "Press play. Meet the cast.": the twelve characters stand in a circle that turns slowly.
+/* Land of Hope, "Press play. Meet the cast.": the characters stand in a circle that turns slowly.
    Click one: it lifts off, comes forward, says its line, and the words light up as they are spoken.
    ?cast=a  the title stands inside the circle and they walk round it (default)
    ?cast=b  seen from above; the chosen one floats up in the middle
    ?cast=c  they float in a tilted ring among the floating islands, every face turned to you
    ?cast=0  the twelve cards, as before
    The cards stay in the page: they come back if WebGL or the models fail, and when printing.
-   To give a character its own model: add the file to MODELS and put its key in that character's m.
-   Models: .glb, Y up, face to +Z, origin on the ground between the feet, about 1 unit tall. */
+   Everyone has a model of their own in MODELS, under the name of their voice file.
+   Models: .glb, Y up, face to +Z, origin on the ground between the feet, about 1 unit tall.
+   Somebody whose model is not finished has wait: 1 and is left out; how many stand in the circle follows from that
+   (the words above it say eleven: data-cast-n in the page). */
 (function () {
   if (window.__cast) return; window.__cast = 1; // the page runtime runs this file twice: one copy is enough
   var root = document.documentElement, look = root.getAttribute('data-castv');
@@ -18,60 +20,70 @@
   var BUNDLE = 'assets/gameui/three-ec08179080.js';
   /* d the model in the circle, z a finer one that takes over when the character is chosen (optional) */
   var MODELS = {
-    fot: { d: 'assets/cast/fot-d9fa74bff8.glb', z: 'assets/cast/fot-zoom-9bb29204a4.glb' }
+    zeyo: { d: 'assets/cast/zeyo-8b43cda5de.glb', z: 'assets/cast/zeyo-zoom-4fcc5314fa.glb' },
+    sket: { d: 'assets/cast/sket-898b51ea2e.glb', z: 'assets/cast/sket-zoom-c35e7d73d0.glb' },
+    gst: { d: 'assets/cast/gst-d36108fbc8.glb', z: 'assets/cast/gst-zoom-2e90dfb612.glb' },
+    ketdonut: { d: 'assets/cast/ketdonut-8511f222ae.glb', z: 'assets/cast/ketdonut-zoom-78995fcd80.glb' },
+    lychee: { d: 'assets/cast/lychee-33f918125e.glb', z: 'assets/cast/lychee-zoom-12451bab2b.glb' },
+    ccats: { d: 'assets/cast/ccats-c3d34ec4d8.glb', z: 'assets/cast/ccats-zoom-cf665a040f.glb' },
+    wick: { d: 'assets/cast/wick-e6a4a37691.glb', z: 'assets/cast/wick-zoom-4d01fd192a.glb' },
+    hearta: { d: 'assets/cast/hearta-6506717dcf.glb', z: 'assets/cast/hearta-zoom-d3ea2403e2.glb' },
+    keeper: { d: 'assets/cast/keeper-a8a6da90fe.glb', z: 'assets/cast/keeper-zoom-6c86c8d41e.glb' },
+    froak: { d: 'assets/cast/froak-9b7cb37c7e.glb', z: 'assets/cast/froak-zoom-64c88b3b8f.glb' },
+    ecox: { d: 'assets/cast/ecox-4c2b006408.glb', z: 'assets/cast/ecox-zoom-4d9ff38d91.glb' }
   };
-  /* s voice file, n name, r who they are, c the colour of their artwork, m model,
+  /* s voice file, n name, r who they are, c the colour of their artwork, h how tall in the circle (1 = like most), up how far off the ground,
      l the line they say, t when each word starts (s), e loudness every 50 ms (0-z) */
   var CAST = [
-    { s: 'zeyo', n: 'Zeyo', r: 'Origami master', c: '#e9b26a', m: 'fot', p: ['58a9efe61e', 'p-05fe7e8120'],
+    { s: 'zeyo', n: 'Zeyo', r: 'Origami master', c: '#e9b26a', p: ['58a9efe61e', 'p-05fe7e8120'],
       l: "Watch closely. One fold, and the paper becomes whatever I tell it to be. A dragon? A crane? Try to keep up.",
       t: [0.0,0.54,1.74,2.08,2.92,3.02,3.16,3.5,4.02,4.76,5.14,5.36,5.54,5.64,7.2,7.28,8.42,8.46,9.68,9.86,10.0,10.2],
       e: '00027homlc6898xzzn33aja42000000000016bnqtuk1qzzzp410000004figg4045ls2cue8m59doqprrc23000047ahslqr9wztkg22oopxg1g9cd4220000000000211ve0hg00133212pmacxxnilbwrk5000000009m3ec6rqkmptnj90000000000029bolnvb4nzk0vqmb40210' },
-    { s: 'fot', n: 'Fot', r: 'Ramen ninja', c: '#a678ff', m: 'fot', p: ['0a08ef3ca8', 'p-e329f3cc00', '100%'],
-      l: "Hot bowl coming through. Here, taste this. Go on, try it. It's my best one yet. I think you're really gonna like it.",
-      t: [0.0,0.32,0.62,0.96,1.66,2.02,2.14,2.84,2.94,3.28,3.44,3.8,3.94,4.08,4.36,4.62,5.16,5.28,5.46,5.76,5.96,6.18,6.48],
-      e: '004zsq20dqoged58zlcg71hvjled30008zuh6101npj00bo610000000ayqjffhe37yyn9d40000i62ahe40xji009miegjisc400004lb0hd82df86dzdae6ezde9gjnd1651000' },
-    { s: 'sket', n: 'Sket', r: 'Samurai cat', c: '#7fc4b6', m: 'fot', p: ['9147d6e71d', 'p-fb1e679b34'],
+    { s: 'sket', n: 'Sket', r: 'Samurai cat', c: '#7fc4b6', p: ['9147d6e71d', 'p-fb1e679b34'],
       l: "A blade is patience. Strike only when the moment is certain.",
       t: [0.0,0.26,0.62,0.92,2.74,2.8,3.2,3.5,3.66,3.94,4.26],
       e: '002dcamyzwphb5496112bjga8753100012100000000000000153ozyue6yzxwtuwvljsnmjkmqroiedb2595124iog455542' },
-    { s: 'ccats', n: 'Ccats', r: 'Café keeper', c: '#e0924e', m: 'fot', p: ['5566bd8a08', 'p-3871991200'],
-      l: "Pull up a stool, friend. First cup's always on the house here.",
-      t: [0.0,0.28,0.4,0.54,0.82,1.92,2.08,2.5,2.76,3.02,3.14,3.42],
-      e: '0007tzz6gojc4otmd8322dhhgie20000000002yzi36kys29gosuopqsbkqnonoqrpg8587nf964' },
-    { s: 'ketdonut', n: 'Ketdonut', r: 'Donut baker', c: '#ff86b4', m: 'fot', p: ['0b2096b27d', 'p-b5123dd28a'],
-      l: "Fresh, warm, and just a little bit magic. Quick, before they vanish!",
-      t: [0.84,1.9,2.76,2.84,3.02,3.22,3.54,3.8,5.06,5.68,5.98,6.22],
-      e: '000011fn1bb15000100000000ozzz31111035dhelrmla300000027882ch302b9763chnqn1gng109myum804100000000000000018rl201100001811rvvcmp3pwzzfm81222100000' },
-    { s: 'gst', n: 'GST', r: 'Street electrician', c: '#4aa3ff', m: 'fot', p: ['a6df0eb90c', 'p-62dcf0c9c1'],
-      l: "Heh, stand back and watch this. One touch from me and the whole street lights up. Yeah, I'm kind of a big deal around here.",
-      t: [0.0,0.6,0.94,1.24,1.44,1.68,2.6,2.86,3.08,3.34,3.58,3.78,3.92,4.18,4.62,4.92,5.86,6.66,7.04,7.24,7.38,7.48,7.66,7.9,8.18],
-      e: '01gmb60002330005pmih9xllh2defmqtj7209knh5300000000007tzui81qxr252rhizztrbiniid8pwzzzl1125itm54jtmf102lle900000000000000002ipke833100006cmune25ummkfb83nn726smjcabca74256531' },
-    { s: 'hearta', n: 'Hearta', r: 'Guardian healer', c: '#d884ff', m: 'fot', p: ['f50a477ac9', 'p-26afbb3e8a'],
-      l: "There, there. You're safe now. Rest, little one.",
-      t: [0.0,0.78,1.92,2.22,2.46,4.44,4.9,4.96],
-      e: '008muxzz3fhfe9763100000000000000000000007zqg202bda443prlihc931000000000000000000000004nvyzuka41436o7eeec99a734' },
-    { s: 'ecox', n: 'Ecox', r: 'Field medic', c: '#3fe0c2', m: 'fot', p: ['6e67eec499', 'p-ffc71211c5'],
-      l: "It's okay, hold still for me. You're doing great. Almost done now. All better in three, two, one.",
-      t: [0.0,0.36,0.88,1.06,1.38,1.6,2.5,2.62,2.86,4.02,4.26,4.6,5.9,6.3,6.6,7.04,8.24,10.14],
-      e: '001g202ia51donoj346zr10005qs80droeba82000000000001yo24qzzzq2ggc62011100000000004pszzn5000eruzmb99756310000000000000000000dsvxta0tmqiwsqh0fffe20039fgfhom500000000000000000000123ovleabhd1000000000000000000000000kyzoeb84221100000000000000' },
-    { s: 'froak', n: 'Froak', r: 'River sage', c: '#86c48a', m: 'fot', p: ['dec7569cee', 'p-d0e48f6473'],
-      l: "Patience, young one. Do not force the river. Even an old frog learns to flow with it.",
-      t: [0.0,1.34,1.36,2.62,2.7,2.98,3.54,3.86,5.4,5.54,5.8,6.22,6.7,7.18,7.54,7.84,8.14],
-      e: '000022ozzka9a58543122227bbb4223454212100000000000007lzzzul703232btj7323b611db598225663100000093000011111002bjd5dfhgf78isuzyk733bxomjb8631599ab8887916f3217caa7737939f700' },
-    { s: 'lychee', n: 'Lychee', r: 'Orchard keeper', c: '#ff5a52', m: 'fot', p: ['44db27b9ae', 'p-7fa90a153c'],
+    { s: 'lychee', n: 'Lychee', r: 'Orchard keeper', c: '#ff5a52', p: ['44db27b9ae', 'p-7fa90a153c'],
       l: "Give it sun and time, and even the smallest seed turns red and sweet.",
       t: [0.0,0.28,0.4,0.76,1.06,1.9,2.04,2.34,2.56,3.08,3.74,4.22,4.64,5.14],
       e: '001uzkzd102monotrb3rpg24aeaacffc110005gi60enrpzzun6002rpiigghd1001000687698540022bknm5aaeecb98540000cmj1006b4000000' },
-    { s: 'wick', n: 'Wick', r: 'Young inventor', c: '#ffb250', m: 'fot', p: ['75e94b28a5', 'p-883545c5b7'],
+    { s: 'ccats', n: 'Ccats', r: 'Café keeper', c: '#e0924e', p: ['5566bd8a08', 'p-3871991200'],
+      l: "Pull up a stool, friend. First cup's always on the house here.",
+      t: [0.0,0.28,0.4,0.54,0.82,1.92,2.08,2.5,2.76,3.02,3.14,3.42],
+      e: '0007tzz6gojc4otmd8322dhhgie20000000002yzi36kys29gosuopqsbkqnonoqrpg8587nf964' },
+    { s: 'gst', n: 'GST', r: 'Street electrician', c: '#4aa3ff', p: ['a6df0eb90c', 'p-62dcf0c9c1'],
+      l: "Heh, stand back and watch this. One touch from me and the whole street lights up. Yeah, I'm kind of a big deal around here.",
+      t: [0.0,0.6,0.94,1.24,1.44,1.68,2.6,2.86,3.08,3.34,3.58,3.78,3.92,4.18,4.62,4.92,5.86,6.66,7.04,7.24,7.38,7.48,7.66,7.9,8.18],
+      e: '01gmb60002330005pmih9xllh2defmqtj7209knh5300000000007tzui81qxr252rhizztrbiniid8pwzzzl1125itm54jtmf102lle900000000000000002ipke833100006cmune25ummkfb83nn726smjcabca74256531' },
+    { s: 'ketdonut', n: 'Ketdonut', r: 'Donut baker', c: '#ff86b4', h: .92, up: .04, p: ['0b2096b27d', 'p-b5123dd28a'],
+      l: "Fresh, warm, and just a little bit magic. Quick, before they vanish!",
+      t: [0.84,1.9,2.76,2.84,3.02,3.22,3.54,3.8,5.06,5.68,5.98,6.22],
+      e: '000011fn1bb15000100000000ozzz31111035dhelrmla300000027882ch302b9763chnqn1gng109myum804100000000000000018rl201100001811rvvcmp3pwzzfm81222100000' },
+    { s: 'keeper', n: 'Old Keeper', r: 'Keeper of the town', c: '#f2c57c', h: .96, p: ['174f2f86c6', 'p-225248fba1'],
+      l: "Rest now, travelers. This town remembers every name that ever mattered.",
+      t: [0.0,0.44,1.28,2.52,2.78,3.24,3.96,4.58,5.06,5.58,6.08],
+      e: '00edkwzw11014zzzytqlg246qpke4caa97773000000000009hamyh100003jqrrplifjihmronemnmla0400aqm9eurnjnsmifdaba92002cgd51002psf39a9beeca465330' },
+    { s: 'froak', n: 'Froak', r: 'River sage', c: '#86c48a', h: .96, p: ['dec7569cee', 'p-d0e48f6473'],
+      l: "Patience, young one. Do not force the river. Even an old frog learns to flow with it.",
+      t: [0.0,1.34,1.36,2.62,2.7,2.98,3.54,3.86,5.4,5.54,5.8,6.22,6.7,7.18,7.54,7.84,8.14],
+      e: '000022ozzka9a58543122227bbb4223454212100000000000007lzzzul703232btj7323b611db598225663100000093000011111002bjd5dfhgf78isuzyk733bxomjb8631599ab8887916f3217caa7737939f700' },
+    { s: 'wick', n: 'Wick', r: 'Young inventor', c: '#ffb250', h: .92, p: ['75e94b28a5', 'p-883545c5b7'],
       l: "I built it myself, out of the broken pieces nobody wanted. Do you really think it'll fly?",
       t: [0.0,0.2,1.56,1.76,3.3,3.46,3.56,3.66,4.0,4.5,4.82,6.64,6.76,7.02,8.46,8.88,9.12],
       e: 'zzn60000000000000000000005h96zv71pp0eji601hhfa500000000000000000005xzy6lm1izzl0erl322ic05oc1inpbphmcbjjga14411000000000000000000000008iixnc3000000000000000000007dpk86egpdmka00imcdmgb1009cb9779500' },
-    { s: 'keeper', n: 'Old Keeper', r: 'Keeper of the town', c: '#f2c57c', m: 'fot', p: ['174f2f86c6', 'p-225248fba1'],
-      l: "Rest now, travelers. This town remembers every name that ever mattered.",
-      t: [0.0,0.44,1.28,2.52,2.78,3.24,3.96,4.58,5.06,5.58,6.08],
-      e: '00edkwzw11014zzzytqlg246qpke4caa97773000000000009hamyh100003jqrrplifjihmronemnmla0400aqm9eurnjnsmifdaba92002cgd51002psf39a9beeca465330' }
-  ];
+    { s: 'hearta', n: 'Hearta', r: 'Guardian healer', c: '#d884ff', p: ['f50a477ac9', 'p-26afbb3e8a'],
+      l: "There, there. You're safe now. Rest, little one.",
+      t: [0.0,0.78,1.92,2.22,2.46,4.44,4.9,4.96],
+      e: '008muxzz3fhfe9763100000000000000000000007zqg202bda443prlihc931000000000000000000000004nvyzuka41436o7eeec99a734' },
+    { s: 'ecox', n: 'Ecox', r: 'Field medic', c: '#3fe0c2', p: ['6e67eec499', 'p-ffc71211c5'],
+      l: "It's okay, hold still for me. You're doing great. Almost done now. All better in three, two, one.",
+      t: [0.0,0.36,0.88,1.06,1.38,1.6,2.5,2.62,2.86,4.02,4.26,4.6,5.9,6.3,6.6,7.04,8.24,10.14],
+      e: '001g202ia51donoj346zr10005qs80droeba82000000000001yo24qzzzq2ggc62011100000000004pszzn5000eruzmb99756310000000000000000000dsvxta0tmqiwsqh0fffe20039fgfhom500000000000000000000123ovleabhd1000000000000000000000000kyzoeb84221100000000000000' },
+    { s: 'fot', wait: 1, n: 'Fot', r: 'Ramen ninja', c: '#a678ff', p: ['0a08ef3ca8', 'p-e329f3cc00', '100%'],
+      l: "Hot bowl coming through. Here, taste this. Go on, try it. It's my best one yet. I think you're really gonna like it.",
+      t: [0.0,0.32,0.62,0.96,1.66,2.02,2.14,2.84,2.94,3.28,3.44,3.8,3.94,4.08,4.36,4.62,5.16,5.28,5.46,5.76,5.96,6.18,6.48],
+      e: '004zsq20dqoged58zlcg71hvjled30008zuh6101npj00bo610000000ayqjffhe37yyn9d40000i62ahe40xji009miegjisc400004lb0hd82df86dzdae6ezde9gjnd1651000' }
+  ].filter(function (o) { return !o.wait; });
   var N = CAST.length, TAU = Math.PI * 2, STEP = TAU / N;
   var calm = matchMedia('(prefers-reduced-motion: reduce)'), reduce = calm.matches;
   if (calm.addEventListener) calm.addEventListener('change', function () { reduce = calm.matches; kick(); });
@@ -138,7 +150,7 @@
       var b = el('button', 'cc-hit'); b.type = 'button'; b.setAttribute('aria-label', o.n + ', ' + o.r.toLowerCase() + '. Play voice');
       b.appendChild(el('span', '', o.n)); b.style.setProperty('--c', o.c);
       b.addEventListener('click', function () { if (!moved) pick(i, true); });
-      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = i; setTimeout(function () { if (over === i && ready) place(i); }, 120); kick(); } });
+      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = i; setTimeout(function () { if (over === i && ready) { place(i); finer(i); } }, 120); kick(); } });
       b.addEventListener('pointerleave', function () { if (over === i) { over = -1; kick(); } });
       b.addEventListener('focus', function () { if (b.matches(':focus-visible')) { keyed = i; kick(); } });
       b.addEventListener('blur', function () { if (keyed === i) { keyed = -1; kick(); } });
@@ -177,7 +189,7 @@
     box.classList.add('is-in'); card.inert = false; hits.inert = true;
     /* restart the text entrance */
     card.classList.remove('go'); void card.offsetWidth; card.classList.add('go');
-    say(i); finer(); go(i); kick();
+    say(i); finer(i); go(i); kick();
     if (byHit) focusOn(ui.play, 0);
   }
   /* the place each one lives in: fetched when the mouse is on them or they are chosen, shown once it can be drawn whole */
@@ -313,6 +325,12 @@
       'c=mix(uW,uC,.45)*((exp(-e*e*24000.)*1.1+exp(-e*30.)*(.34+uV*.5)+exp(-e*7.)*(.1+uV*.16))*smoothstep(-.42,.5,vP.y+vP.x*.35)+exp(-g*70.)*.5+exp(-g*14.)*.14);'][glow - 1] + ground]));
     q.renderOrder = -1; q.visible = false; sc.add(q); return q;
   }
+  var here = 0;
+  function fetchOne(i, n) {
+    ld.load(MODELS[CAST[i].s].d, function (m) { if (dead) return; enter(S[i], m.scene); if (++here === Math.min(5, N)) open(); }, null, function (e) {
+      if (dead) return; if (n > 2 && !ready) return give(e); if (n < 6) setTimeout(function () { fetchOne(i, n + 1); }, 400 * n * n);
+    });
+  }
   function build(g3) {
     G = g3; T = G.THREE;
     r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -325,11 +343,9 @@
     size();
     /* turning the phone moves the page under the visitor: keep the open introduction on screen */
     var vw = root.clientWidth; addEventListener('resize', function () { if (root.clientWidth === vw) return; vw = root.clientWidth; if (sel >= 0 && !dead) scrollBy({ top: box.getBoundingClientRect().top, behavior: 'instant' }); });
-    var keys = {}; CAST.forEach(function (o) { keys[o.m] = 1; }); keys = Object.keys(keys);
-    var left = keys.length, got = {}; ld = new G.GLTFLoader().setMeshoptDecoder(G.MeshoptDecoder);
-    keys.forEach(function (k) {
-      ld.load(MODELS[k].d, function (m) { got[k] = stand(m.scene); if (!--left) stage(got); }, null, function (e) { give(e); });
-    });
+    ld = new G.GLTFLoader().setMeshoptDecoder(G.MeshoptDecoder); stage();
+    /* whoever stands in front is asked for first; the circle opens with the first five, the others walk in as they arrive */
+    CAST.map(function (o, i) { return i; }).sort(function (a, b) { return Math.cos(b * STEP) - Math.cos(a * STEP); }).forEach(function (i) { fetchOne(i, 1); });
     new IntersectionObserver(function (es) {
       var e = es[es.length - 1]; seen = e.isIntersecting;
       if (seen) { if (ready && !born) born = 1; kick(); } else back(false);
@@ -351,7 +367,7 @@
       s.uniforms.uLit = u; s.uniforms.uRim = u.rim; s.uniforms.uFade = u.fade;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit,uFade;uniform vec3 uRim;' + (mir ? 'varying float vFl;' : ''))
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (mir ? 'gl_FragColor.rgb*=uLit*.5*pow(clamp(1.+vFl*1.5,0.,1.),2.2);'
-          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));if(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*mix(.3,1.,smoothstep(-.5,.8,rn.y));gl_FragColor.a=uFade;'));
+          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));\n#ifdef USE_AOMAP\nre*=texture2D(aoMap,vAoMapUv).r;\n#endif\nif(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*mix(.3,1.,smoothstep(-.5,.8,rn.y));gl_FragColor.a=uFade;'));
       if (mir) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFl;').replace('#include <project_vertex>', '#include <project_vertex>\nvFl=(modelMatrix*vec4(transformed,1.)).y;');
     };
     m.customProgramCacheKey = function () { return mir ? 'cc-floor' : 'cc-lit'; };
@@ -372,24 +388,44 @@
     var b = new T.Box3().setFromObject(m), s = 1 / (b.max.y - b.min.y), g = new T.Group();
     m.scale.multiplyScalar(s); m.position.multiplyScalar(s); m.position.y -= b.min.y * s; g.add(m); return g;
   }
-  /* the finer models: fetched once the circle is standing, so they never hold it up; on a phone, only when someone is chosen */
-  function finer() {
-    if (!ld || finer.on) return; finer.on = 1;
-    Object.keys(MODELS).forEach(function (k) {
-      if (MODELS[k].z) ld.load(MODELS[k].z, function (m) { if (dead) return; fine[k] = stand(m.scene); kick(); }, null, function () {});
-    });
+  /* the finer models, one at a time: whoever is chosen or has the mouse on them. The last few stay, older ones are let go: together they would fill a phone's memory */
+  var asked = [];
+  function finer(i) {
+    var k = CAST[i].s, z = MODELS[k].z; if (!ld || !z || (navigator.connection || {}).saveData) return;
+    var had = asked.indexOf(k); if (had >= 0) asked.splice(had, 1); asked.push(k); spare();
+    if (had >= 0) return;
+    ld.load(z, function (m) {
+      if (dead || asked.indexOf(k) < 0) return free(m.scene);
+      /* its pictures go to the graphics card one by one, so the flight does not stumble over them */
+      var t = []; m.scene.traverse(function (q) { if (q.isMesh) ['map', 'normalMap', 'roughnessMap', 'emissiveMap'].forEach(function (n) { if (q.material[n]) t.push(q.material[n]); }); });
+      (function next() { if (dead) return; if (t.length) { r.initTexture(t.pop()); return setTimeout(next, 30); } if (asked.indexOf(k) < 0) return free(m.scene); fine[k] = stand(m.scene); kick(); })();
+    }, null, function () { var at = asked.indexOf(k); if (at >= 0) asked.splice(at, 1); });
   }
-  function stage(got) {
-    if (dead) return;
-    var mirror = look !== 'c' && innerWidth >= 760;
+  function spare() {
+    for (var n = 0; asked.length > (C === L.p ? 2 : 4) && n < asked.length;) {
+      var k = asked[n], s = S.filter(function (q) { return q.o.s === k; })[0];
+      if (s.i === sel || s.k > .02) { n++; continue; }
+      asked.splice(n, 1); if (s.z) { sc.remove(s.z.o); s.z.m.forEach(function (u) { u.m.dispose(); }); s.z = null; }
+      if (fine[k]) { free(fine[k]); delete fine[k]; }
+    }
+  }
+  function free(o) { o.traverse(function (q) { if (!q.isMesh) return; q.geometry.dispose(); for (var n in q.material) if (q.material[n] && q.material[n].isTexture) q.material[n].dispose(); q.material.dispose(); }); }
+  /* everyone has a place from the start, and stands in it once their model is here */
+  function stage() {
     if (!L.fly) lightFloor();
     CAST.forEach(function (o, i) {
-      var a = copy(got[o.m]), s = { o: o, i: i, g: a.o, m: a.m, k: 0, v: 0, lit: 1, h: 0 };
-      sc.add(a.o);
-      if (mirror) { var b = copy(got[o.m], true); s.f = b.o; s.fm = b.m; sc.add(b.o); }
+      var s = { o: o, i: i, g: new T.Group(), m: [], k: 0, v: 0, lit: 1, h: 0, wd: .6 };
       s.c = new T.Color(o.c); s.b = aura(s.c);
       S.push(s);
     });
+  }
+  function enter(s, m) {
+    var g = stand(m), a = copy(g), b = new T.Box3().setFromObject(g);
+    s.wd = 2 * Math.max(b.max.x, -b.min.x); s.g = a.o; s.m = a.m; sc.add(a.o);
+    if (look !== 'c' && innerWidth >= 760) { b = copy(g, true); s.f = b.o; s.fm = b.m; sc.add(b.o); }
+    s.in = born; kick();
+  }
+  function open() {
     function go() { if (dead || ready) return; if (look !== 'c') words3d(); ready = true; if (seen) born = 1; begin(); }
     var f = document.fonts; if (f && f.load) Promise.all([f.load('200 100px Archivo'), f.load('800 100px Archivo')]).then(go, go); else go();
   }
@@ -413,7 +449,7 @@
     title = new T.Mesh(new T.PlaneGeometry(1, H / W), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
     title.userData.r = H / W; sc.add(title);
   }
-  function begin() { if (matchMedia('(hover:hover)').matches) setTimeout(finer, 900); box.classList.add('is-ready'); size(); kick(); }
+  function begin() { box.classList.add('is-ready'); size(); kick(); }
   function size() {
     var w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
     C = w / h < .85 ? L.p : L.d; box.classList.toggle('is-tall', C === L.p);
@@ -465,17 +501,18 @@
       s.loud = mix(s.loud || 0, me ? loud : 0, 1 - Math.exp(-dt * 16));
       var k = s.k, near = (Math.cos(a) + 1) / 2;
       /* arrival: they come up out of the dark one after another, round the circle */
-      var t0 = reduce ? 1 : Math.max(0, Math.min(1, (born - 1 - .1 - .07 * ((s.i + 6) % N)) / .8)); t0 = 1 - Math.pow(1 - t0, 3);
-      var y = L.fly ? Math.sin(a) * C.tilt[1] - Math.cos(a) * C.tilt[0] + (C === L.d ? .4 : .38) + Math.sin(clock * .7 + s.i * 1.9) * .06 * sway : 0, x = Math.sin(a) * C.R, zz = Math.cos(a) * C.R * (C.E || 1) - L.away * K, sz = C.S;
+      var t0 = s.in === undefined ? 0 : reduce ? 1 : Math.max(0, Math.min(1, (born - Math.max(s.in, 1.1 + .07 * ((s.i + Math.ceil(N / 2)) % N))) / .8)); t0 = 1 - Math.pow(1 - t0, 3);
+      var y = L.fly ? Math.sin(a) * C.tilt[1] - Math.cos(a) * C.tilt[0] + (C === L.d ? .4 : .38) + Math.sin(clock * .7 + s.i * 1.9) * .06 * sway : 0, x = Math.sin(a) * C.R, zz = Math.cos(a) * C.R * (C.E || 1) - L.away * K, sz = C.S * (s.o.h || 1);
+      if (s.o.up) y += s.o.up + (reduce ? 0 : Math.sin(clock * 1.1) * .02);
       /* they turn as they walk so that a face is never lost: nobody shows only a back */
       var yaw = Math.sin(a) * (L.fly ? .5 : .85), float = reduce ? 0 : Math.sin(clock * 1.25) * .045 + s.loud * .03;
       y += s.h * .1; yaw += Math.atan2(Math.sin(-yaw), Math.cos(-yaw)) * s.h * .25;
-      if (k > .02 && !s.z && fine[s.o.m]) { s.z = copy(fine[s.o.m]); sc.add(s.z.o); }
+      if (k > .02 && !s.z && fine[s.o.s]) { s.z = copy(fine[s.o.s]); sc.add(s.z.o); }
       if (s.z) { s.z.o.visible = k > .02; s.g.visible = !s.z.o.visible; }
       if (k > .0005) {
         var fx, fy, fz, fs, at = C.at;
         if (at.c) { fs = at.s; fx = 0; fy = at.y; fz = 0; }
-        else { fs = C.S; var dist = fs / (at.h * 2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, at.y * dist * th); fx = tmp.x; fy = tmp.y - fs / 2; fz = tmp.z; }
+        else { fs = C.S; var dist = fs * Math.max(1 / at.h, s.wd / cam.aspect / (C === L.p ? .94 : .56)) / (2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, at.y * dist * th); fx = tmp.x; fy = tmp.y - fs / 2; fz = tmp.z; }
         fy += float * fs;
         var arc = Math.sin(Math.PI * Math.min(1, k)) * .35, face = Math.atan2(A.x - fx, A.z - fz) - (C === L.d ? .16 : 0) + (reduce ? 0 : Math.sin(clock * .55) * .22) + own;
         x = mix(x, fx, k); y = mix(y, fy, k) + arc; zz = mix(zz, fz, k); sz = mix(sz, fs, k);
@@ -514,7 +551,7 @@
         s.o.b.style.visibility = vis ? 'visible' : 'hidden'; if (!vis) s.tag = null;
         if (vis) {
           s.o.b.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(' + q2.toFixed(3) + ')'; s.o.b.style.setProperty('--q', (1 / q2).toFixed(3)); s.o.b.style.zIndex = 100 + Math.round(50 * near) * (dc > 0 ? 1 : 0);
-          s.tag = [sx, sy + ph * .52 + 18, sx - ph * .24, sx + ph * .24, sy - ph * .5, sy + ph * .5, dc];
+          s.tag = [sx, sy + ph * .52 + 18, sx - ph * Math.max(.24, s.wd * .3), sx + ph * Math.max(.24, s.wd * .3), sy - ph * .5, sy + ph * .5, dc];
           s.to = (Math.max(0, 1 - K * 1.6) * t0 * Math.max(s.h, look !== 'a' ? .5 + near * .5 : Math.max(0, Math.min(1, (near - .42) * 4))) *
             Math.max(0, Math.min(1, (Math.min(sx, W2 - sx) - s.o.n.length * 5.6 - 4) / 14)));
         }
