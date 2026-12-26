@@ -512,7 +512,7 @@
       if (k > .0005) {
         var fx, fy, fz, fs, at = C.at;
         if (at.c) { fs = at.s; fx = 0; fy = at.y; fz = 0; }
-        else { fs = C.S; var dist = fs * Math.max(1 / at.h, s.wd / cam.aspect / (C === L.p ? .94 : .56)) / (2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, at.y * dist * th); fx = tmp.x; fy = tmp.y - fs / 2; fz = tmp.z; }
+        else { fs = C.S; var dist = fs * Math.max(1 / at.h, s.wd / cam.aspect / (C === L.p ? .94 : .48)) / (2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, at.y * dist * th); fx = tmp.x; fy = tmp.y - fs / 2; fz = tmp.z; }
         fy += float * fs;
         var arc = Math.sin(Math.PI * Math.min(1, k)) * .35, face = Math.atan2(A.x - fx, A.z - fz) - (C === L.d ? .16 : 0) + (reduce ? 0 : Math.sin(clock * .55) * .22) + own;
         x = mix(x, fx, k); y = mix(y, fy, k) + arc; zz = mix(zz, fz, k); sz = mix(sz, fs, k);
