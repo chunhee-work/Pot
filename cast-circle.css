@@ -5,9 +5,6 @@ html[data-castv]:not([data-castv="0"]) [data-cast]{height:100vh;height:100svh;mi
 html[data-castv]:not([data-castv="0"]) [data-cast] [data-voices],
 html[data-castv]:not([data-castv="0"]) [data-cast-head]>span{display:none!important}
 html[data-castv]:not([data-castv="0"]) [data-cast-head]{position:absolute!important;inset:0;max-width:none!important;margin:0!important;padding:0!important;pointer-events:none;z-index:4!important}
-/* one of the twelve has no model of their own yet, so the circle has eleven and the cards twelve */
-html[data-castv]:not([data-castv="0"]) [data-cast-n="12"]{display:none}
-html[data-castv]:not([data-castv="0"]) [data-cast-n="11"]{display:inline!important}
 html[data-castv]:not([data-castv="0"]) [data-cast-head]>*{opacity:1!important;transform:none!important;transition:opacity .45s ease!important}
 }
 .cc{position:absolute;inset:0;z-index:3;overflow:hidden;color:#f5f5f2;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:grab}

@@ -7,8 +7,7 @@
    The cards stay in the page: they come back if WebGL or the models fail, and when printing.
    Everyone has a model of their own in MODELS, under the name of their voice file.
    Models: .glb, Y up, face to +Z, origin on the ground between the feet, about 1 unit tall.
-   Somebody whose model is not finished has wait: 1 and is left out; how many stand in the circle follows from that
-   (the words above it say eleven: data-cast-n in the page). */
+   How many stand in the circle follows from CAST; the words above it say twelve. */
 (function () {
   if (window.__cast) return; window.__cast = 1; // the page runtime runs this file twice: one copy is enough
   var root = document.documentElement, look = root.getAttribute('data-castv');
@@ -30,7 +29,8 @@
     hearta: { d: 'assets/cast/hearta-6506717dcf.glb', z: 'assets/cast/hearta-zoom-d3ea2403e2.glb' },
     keeper: { d: 'assets/cast/keeper-a8a6da90fe.glb', z: 'assets/cast/keeper-zoom-6c86c8d41e.glb' },
     froak: { d: 'assets/cast/froak-9b7cb37c7e.glb', z: 'assets/cast/froak-zoom-64c88b3b8f.glb' },
-    ecox: { d: 'assets/cast/ecox-4c2b006408.glb', z: 'assets/cast/ecox-zoom-4d9ff38d91.glb' }
+    ecox: { d: 'assets/cast/ecox-4c2b006408.glb', z: 'assets/cast/ecox-zoom-4d9ff38d91.glb' },
+    fot: { d: 'assets/cast/fot-0d2b85b672.glb', z: 'assets/cast/fot-zoom-798758907b.glb' }
   };
   /* s voice file, n name, r who they are, c the colour of their artwork, h how tall in the circle (1 = like most), up how far off the ground, f how far it turns to face the visitor,
      g the light of its place: key, its side, from behind left and right, sky, ground, how bright,
@@ -80,11 +80,11 @@
       l: "It's okay, hold still for me. You're doing great. Almost done now. All better in three, two, one.",
       t: [0.0,0.36,0.88,1.06,1.38,1.6,2.5,2.62,2.86,4.02,4.26,4.6,5.9,6.3,6.6,7.04,8.24,10.14],
       e: '001g202ia51donoj346zr10005qs80droeba82000000000001yo24qzzzq2ggc62011100000000004pszzn5000eruzmb99756310000000000000000000dsvxta0tmqiwsqh0fffe20039fgfhom500000000000000000000123ovleabhd1000000000000000000000000kyzoeb84221100000000000000' },
-    { s: 'fot', wait: 1, n: 'Fot', r: 'Ramen ninja', c: '#a678ff', p: ['0a08ef3ca8', 'p-e329f3cc00', '100%'],
+    { s: 'fot', n: 'Fot', r: 'Ramen ninja', c: '#a678ff', f: .1, g: ['#ffd3a0', 4, '#7657d6', '#ffb45e', '#6e5450', '#6b4018', .95], p: ['0a08ef3ca8', 'p-e329f3cc00', '100%'],
       l: "Hot bowl coming through. Here, taste this. Go on, try it. It's my best one yet. I think you're really gonna like it.",
       t: [0.0,0.32,0.62,0.96,1.66,2.02,2.14,2.84,2.94,3.28,3.44,3.8,3.94,4.08,4.36,4.62,5.16,5.28,5.46,5.76,5.96,6.18,6.48],
       e: '004zsq20dqoged58zlcg71hvjled30008zuh6101npj00bo610000000ayqjffhe37yyn9d40000i62ahe40xji009miegjisc400004lb0hd82df86dzdae6ezde9gjnd1651000' }
-  ].filter(function (o) { return !o.wait; });
+  ];
   var N = CAST.length, TAU = Math.PI * 2, STEP = TAU / N;
   var calm = matchMedia('(prefers-reduced-motion: reduce)'), reduce = calm.matches;
   if (calm.addEventListener) calm.addEventListener('change', function () { reduce = calm.matches; kick(); });
@@ -403,8 +403,9 @@
     m.onBeforeCompile = function (s) {
       s.uniforms.uLit = u; s.uniforms.uRim = u.rim; s.uniforms.uFade = u.fade; s.uniforms.uB1 = back1; s.uniforms.uB2 = back2;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit,uFade;uniform vec3 uRim,uB1,uB2;' + (mir ? 'varying float vFl;' : ''))
+        /* DOUBLE_SIDED: cloth as thin as paper, whose edges and inside would turn white */
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (mir ? 'gl_FragColor.rgb*=uLit*.5*pow(clamp(1.+vFl*1.5,0.,1.),2.2);'
-          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));\n#ifdef USE_AOMAP\nre*=texture2D(aoMap,vAoMapUv).r;\n#endif\nif(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*1.5*(max(dot(rn,uB1),0.)+max(dot(rn,uB2),0.));gl_FragColor.a=uFade;'));
+          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));\n#ifdef USE_AOMAP\nre*=texture2D(aoMap,vAoMapUv).r;\n#endif\n#ifdef DOUBLE_SIDED\nre*=gl_FrontFacing?.7*smoothstep(-.02,.22,rd):0.;\n#endif\nif(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*1.5*(max(dot(rn,uB1),0.)+max(dot(rn,uB2),0.));gl_FragColor.a=uFade;'));
       if (mir) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFl;').replace('#include <project_vertex>', '#include <project_vertex>\nvFl=(modelMatrix*vec4(transformed,1.)).y;');
     };
     m.customProgramCacheKey = function () { return mir ? 'cc-floor' : 'cc-lit'; };
