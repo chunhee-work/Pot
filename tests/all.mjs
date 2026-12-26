@@ -19,7 +19,7 @@ if (unknown.length) { console.error(`No test is called ${unknown.join(' or ')}. 
 
 const git = (...words) => { try { return execFileSync('git', ['-C', dir, ...words], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 const loose = git('status', '--porcelain'), commit = git('rev-parse', 'HEAD');
-if (loose && !asked.length) { console.error(`Commit first (what is not part of the site: move it out of this folder). A run of all of them only counts for a commit, and this is not in one:\n${loose}`); process.exit(2); }
+if (loose && !asked.length) { console.error(`Commit first (what is not for the pull request: move it out of this folder). A run of all of them only counts for a commit, and this is not in one:\n${loose}`); process.exit(2); }
 const mark = git('rev-parse', '--path-format=absolute', '--git-path', 'site-tests-green'); // scripts/pr.mjs prints no merge without it
 if (!asked.length) rmSync(mark, { force: true });
 
