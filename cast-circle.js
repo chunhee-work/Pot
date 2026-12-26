@@ -30,7 +30,7 @@
     keeper: { d: 'assets/cast/keeper-a8a6da90fe.glb', z: 'assets/cast/keeper-zoom-6c86c8d41e.glb' },
     froak: { d: 'assets/cast/froak-9b7cb37c7e.glb', z: 'assets/cast/froak-zoom-64c88b3b8f.glb' },
     ecox: { d: 'assets/cast/ecox-4c2b006408.glb', z: 'assets/cast/ecox-zoom-4d9ff38d91.glb' },
-    fot: { d: 'assets/cast/fot-0d2b85b672.glb', z: 'assets/cast/fot-zoom-798758907b.glb' }
+    fot: { d: 'assets/cast/fot-ae3d748ad8.glb', z: 'assets/cast/fot-zoom-2178684bf1.glb' }
   };
   /* s voice file, n name, r who they are, c the colour of their artwork, h how tall in the circle (1 = like most), up how far off the ground, f how far it turns to face the visitor,
      g the light of its place: key, its side, from behind left and right, sky, ground, how bright,
