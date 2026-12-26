@@ -66,4 +66,7 @@ async function answer(req, res) {
 http.createServer((req, res) => answer(req, res).catch((e) => { console.error(req.url, e); res.headersSent ? res.destroy() : res.writeHead(500).end(); })).on('error', (e) => { // else the tests would quietly look at whatever else answers there, maybe this site from another folder
   console.error(e.code === 'EADDRINUSE' ? `Port ${port} is taken. Stop what runs there, or give another port: node tests/serve.mjs ${port + 1}` : e);
   process.exit(1);
-}).listen(port, function () { console.log(`http://localhost:${this.address().port}`); });
+}).listen(port, function () {
+  console.log(`http://localhost:${this.address().port}`);
+  if (port) console.error('A browser without a graphics card (as on Claude\'s cloud machines) gets the old backgrounds behind the projects on Home. What visitors see: /?wd=d');
+});

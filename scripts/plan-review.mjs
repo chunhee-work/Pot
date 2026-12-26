@@ -36,7 +36,9 @@ const instructions = ({ name, mark }) => [
 class Failed extends Error {}
 
 /** A line of a comment that starts with these words, also in bold or as a title. */
-const heading = (words) => new RegExp(`^[*# ]*${words}`, 'm')
+const heading = (words) => new RegExp(`^[*# ]*${words}`, 'im')
+/** What to do without this one. */
+const without = (w) => { const other = w === 'grok' ? 'dots' : 'grok'; return `${WHO[other].name} 审过了，就照它的意见做下去，决定卡上写明只有它审过；没有，就写 \`/review ${other}\`。两位都不行，就先别开工，问 Chun Hee。` }
 const minute = () => new Promise((done) => setTimeout(done, 60_000))
 
 /** Answers the comment in the event. True when every reviewer that was asked has answered. */
@@ -73,14 +75,13 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   const comments = await all(`/issues/${n}/comments`)
   let fine = true, grok = '' // the review Grok owes us
-  let dots = comments.some((c) => WHO.dots.by.includes(c.user?.login) && heading(`Dots plan review DPR-${n}-`).test(c.body)) // Dots has read this plan, now or before
   for (const w of whom ? [whom] : ['grok', 'dots']) {
     const { name, id: kind, by } = WHO[w]
     const title = heading(`${name} plan review ${kind}-${n}-(\\d+)`)
     const mine = comments.filter((c) => by.includes(c.user?.login) && title.test(c.body))
     const round = Math.max(0, ...mine.map((c) => title.exec(c.body)[1])) + 1 // not how many there are: one may have been deleted
     if (round > MAX_ROUNDS) {
-      await say(`${name} 已经审过 ${MAX_ROUNDS} 轮，不再审。回答完它的意见，留言 Reviews resolved，就可以开工。`)
+      await say(`${name} 已经审过 ${MAX_ROUNDS} 轮，不再审。回答完所有意见，留言 Reviews resolved，就可以开工。`)
       continue
     }
     const id = `${kind}-${n}-${round}`
@@ -101,12 +102,12 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
         .filter((c) => by.includes(c.user?.login) && c.created_at >= month)
         .reduce((sum, c) => sum + Number(/<!-- plan-review:dots usd=(\d+\.\d+) -->\s*$/.exec(c.body)?.[1] ?? 0), 0) // the last line: ours
       if (used >= DOTS.monthUsd) {
-        await say(`Dots 这个月已经用了 US$${used.toFixed(2)}，到了 US$${DOTS.monthUsd} 的上限，这次没有审。`)
+        await say(`Dots 这个月已经用了 US$${used.toFixed(2)}，到了 US$${DOTS.monthUsd} 的上限，这次没有审。${without(w)}`)
         fine = false
         continue
       }
       // what was said before: its own reviews and our answers, oldest first
-      const said = comments.filter((c) => mine.includes(c) || (TRUSTED.includes(c.user?.login) && /^\s*Answers to/i.test(c.body))).map((c) => c.body).join('\n\n---\n\n')
+      const said = comments.filter((c) => mine.includes(c) || (TRUSTED.includes(c.user?.login) && heading('Answers to').test(c.body))).map((c) => c.body).join('\n\n---\n\n')
       const book = ({ input_tokens = 10000, output_tokens = DOTS.maxTokens } = {}) => { spent = `\n\n<!-- plan-review:dots usd=${((input_tokens * DOTS.inUsd + output_tokens * DOTS.outUsd) / 1e6).toFixed(4)} -->` }
       book() // the most it can cost, until we know: no answer does not mean no bill
       const r = await fetch('https://api.openai.com/v1/responses', {
@@ -123,11 +124,10 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
       const text = data.output.filter((o) => o.type === 'message').flatMap((o) => o.content).map((c) => c.text ?? '').join('').trim()
       if (data.status !== 'completed' || !text) throw new Failed(`回答不完整：${data.incomplete_details?.reason ?? data.status}`)
       await say(`Dots plan review ${id}\n\n${text}${spent}`)
-      dots = true
     } catch (e) { // say it on the issue: a review that never came must not look like one that is still on its way
       fine = false
       console.log(`::error::${name}: ${e.message}`)
-      await say(`${name} 这次没有审成（${e instanceof Failed ? e.message : '连不上'}）。[运行日志](https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID})${spent}`)
+      await say(`${name} 这次没有审成（${e instanceof Failed ? e.message : '连不上'}）。[运行日志](https://github.com/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID})。再写一次 \`/review ${w}\` 试试。还是不行：${without(w)}${spent}`)
     }
   }
   for (let i = 0; grok && i < GROK_MINUTES; i++) {
@@ -137,7 +137,7 @@ export async function review({ issue, comment }, env, fetch, wait = minute) {
   }
   if (grok) {
     fine = false
-    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答，要在 Grok app 里看它的 routine 为什么没有做完。${dots ? '不用等它：在这里写一句「Grok 没有审」，照 Dots 的意见做下去。' : 'Dots 也还没有审过，先别开工：写 `/review dots`，再不行就问 Chun Hee。'}`)
+    await say(`Grok 收到了请求，但 ${GROK_MINUTES} 分钟内没有回答。${without('grok')}`)
   }
   return fine
 }
