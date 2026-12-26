@@ -305,10 +305,10 @@
       'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*5.)*(1.-.7*foot);',
       /* the line lights up round whoever is pointed at */
       'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*3.);'][glow - 1];
-    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 }, uL: { value: 1 }, uS1: { value: 0 } }, [
-      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS,uL,uS1;uniform vec3 uW;',
-      'vec2 q=vec2(vP.x,-vP.y);float sh=1.;for(int i=0;i<' + N + ';i++){float r=length(q-uP[i].xy),d=r/uP[i].z,foot=exp(-r*r*26.);' + body + '}' +
-      'float st=length(vec2(q.x,(q.y-.5)/uE))/uR;c+=uW*uL*uS1*sh*(exp(-st*st*1.5)*.11);' +
+    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 }, uL: { value: 1 }, uS1: { value: 0 }, uK: { value: new T.Vector2(.707, -.707) }, uO: { value: P.map(function () { return 0; }) } }, [
+      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS,uL,uS1,uO[' + N + '];uniform vec2 uK;uniform vec3 uW;',
+      'vec2 q=vec2(vP.x,-vP.y);float sh=1.;for(int i=0;i<' + N + ';i++){float r=length(q-uP[i].xy),d=r/uP[i].z,foot=exp(-r*r*26.);vec2 v=q-uP[i].xy;float al=dot(v,uK),ac=dot(v,vec2(-uK.y,uK.x));sh*=1.-.8*uP[i].z*uO[i]*exp(-ac*ac*20.)*smoothstep(-.12,.1,al)*exp(-max(al,0.)*1.5);' + body + '}' +
+      'vec2 pa=q-vec2(0.,uR*uE),pb=q-vec2(.75*uR,-.45*uR*uE);pa*=3.05/uR;pb*=3.05/uR;pa.x*=.8;pa.y/=uE;float st=length(vec2(q.x,q.y/uE))/uR;c+=uL*uS1*sh*(uW*(smoothstep(2.3,.5,length(pa))*.2+exp(-dot(pa,pa)*.55)*.1+exp(-st*st*1.5)*.05)+vec3(.35,.5,1.)*smoothstep(2.4,.3,length(pb))*.24);' +
       (glow > 1 ? 'float e=length(vec2(q.x,q.y/uE))-uR,l=abs(e),fr=mix(.12,1.,smoothstep(-1.,1.,q.y/(uR*uE)));float sw=smoothstep(uS+.05,uS-.05,abs(atan(q.x,-q.y))/3.14159);c+=uW*uL*sh*sw*fr*(exp(-l*l*2600.)*1.1+exp(-l*22.)*.3+exp(-l*4.5)*.1);' : '')]));
     floor.rotation.x = -Math.PI / 2; floor.position.y = .003; floor.renderOrder = -2; sc.add(floor);
   }
@@ -339,9 +339,13 @@
     r.setClearColor(0, 0); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); give('context lost'); });
     sc = new T.Scene(); cam = new T.PerspectiveCamera(24, 1.6, .1, 60);
-    sc.environment = new T.PMREMGenerator(r).fromScene(new G.RoomEnvironment(), .04).texture;
-    /* a warm key from high in front, two strips from behind for the outline, and the air of the place. In the circle they are a stage, with someone chosen they are that place */
-    [['#ffeeda', 3, -3.5, 7.5, 6], ['#ffd9b0', 2.4, -6, 4, -5], ['#b9ccff', 3, 6, 4, -5]].forEach(function (a) { var q = new T.DirectionalLight(a[0], a[1]); q.position.set(a[2], a[3], a[4]); sc.add(q); lamps.push({ q: q, c: q.color.clone(), x: a[2] }); });
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; sc.environment = studio();
+    /* The lamps hang still and never turn with anyone: whoever walks or turns moves through their light, and the shine and the shadows wander over them.
+       A key from the side that throws shadows, two from behind for the edges. In the circle they are a stage, with someone chosen they are that place */
+    [['#ffe4c4', 2.6, -6, 6, 3.4], ['#ffc88c', 7, -6, 4, -5], ['#8fb0ff', 10, 6, 4, -5]].forEach(function (a) { var q = new T.DirectionalLight(a[0], a[1]); q.position.set(a[2], a[3], a[4]); sc.add(q, q.target); lamps.push({ q: q, c: q.color.clone(), i: a[1], x: a[2], p: q.position.clone() }); });
+    var sun = lamps[0].q; sun.castShadow = true; sun.shadow.mapSize.setScalar(innerWidth < 760 ? 1024 : 2048); sun.shadow.camera.near = 1; sun.shadow.camera.far = 24; sun.shadow.bias = -.0006; sun.shadow.normalBias = .018; sun.shadow.radius = 3;
+    /* and two over the circle: a warm one on the place in front, a cool one far back on the right */
+    [['#ffd9a8', 11, -3.4, 5, 8.6, -.05, 1, .2], ['#7c9fff', 12, 6.4, 4.4, -2.2, .7, -.4, .26]].forEach(function (a) { var q = new T.SpotLight(a[0], a[1], 0, a[7], 1, 0); q.position.set(a[2], a[3], a[4]); sc.add(q, q.target); cones.push({ q: q, i: a[1], x: a[5], z: a[6] }); });
     air = new T.HemisphereLight(0, 0, 0); sc.add(air);
     size();
     /* turning the phone moves the page under the visitor: keep the open introduction on screen */
@@ -361,28 +365,46 @@
     var was = -1; setInterval(function () { if (dead || !seen || document.hidden) { was = -1; return; } if (was === ticks) { raf = 0; kick(); } was = ticks; }, 1500);
   }
   /* the light goes over from the stage to the place of whoever is chosen, and from place to place */
-  var lamps = [], air, spot, glare = 1;
+  var lamps = [], cones = [], air, spot, glare = 1, back1 = { value: null }, back2 = { value: null };
+  /* what shiny things mirror: a dark room with a few long lamps, so that a turn sends a streak of light over metal, leather and hair */
+  function studio() {
+    var q = new T.Scene(), g = new T.BoxGeometry(1, 1, 1);
+    [[0, 0, 0, 30, 20, 30, .3], [-9, 5, 5, .4, 9, 1.2, 60], [9, 4, 2, .4, 9, .8, 36], [0, 9.4, 1, 9, .4, 1.4, 22], [-7, 3, -11, 1.6, 9, .4, 22], [8, 4, -11, 1.6, 9, .4, 22], [2.5, 2, 13, 3, 4, .4, 3]].forEach(function (a, i) {
+      var m = new T.Mesh(g, new T.MeshBasicMaterial({ side: i ? T.FrontSide : T.BackSide })); m.material.color.setScalar(a[6]); m.position.set(a[0], a[1], a[2]); m.scale.set(a[3], a[4], a[5]); q.add(m);
+    });
+    return new T.PMREMGenerator(r).fromScene(q, .015).texture;
+  }
   function lightUp(K, dt) {
     if (sel >= 0) {
       var g = CAST[sel].g, t = spot && K > .05 && !reduce ? 1 - Math.exp(-dt * 5) : 1;
       if (!spot) spot = [0, 2, 3, 4, 5].map(function () { return new T.Color(); }).concat(0);
       [0, 2, 3, 4, 5].forEach(function (n, i) { spot[i].lerp(tint.set(g[n]), t); }); spot[5] = mix(spot[5], g[1], t); glare = mix(glare, g[6], t);
     }
+    /* the lamps keep their direction; the key only looks at the part of the room where someone stands, for a sharp shadow */
+    var me = sel >= 0 ? S[sel] : was, mid = me && me.g.position; if (sel >= 0) was = me;
+    lamps.forEach(function (l, i) {
+      if (spot) l.q.color.copy(l.c).lerp(spot[i], K); l.q.intensity = mix(l.i, [6.4, 9, 9][i], K);
+      if (!i) { l.p.x = mix(l.x, spot ? spot[5] * 1.35 : l.x, K); if (mid) l.q.target.position.set(mid.x * K, mix(.5, mid.y + C.S * .5, K), mid.z * K); else l.q.target.position.set(0, .5, 0); }
+      l.q.position.copy(l.p).add(l.q.target.position);
+    });
+    var sh = lamps[0].q.shadow.camera, half = mix(Math.max(C.R * (C.E || 1), C.R) + 1, C.S * 1.05, K); if (Math.abs(sh.right - half) > .001) { sh.left = sh.bottom = -half; sh.right = sh.top = half; sh.updateProjectionMatrix(); }
+    cones.forEach(function (c) { c.q.intensity = c.i * (1 - K); c.q.target.position.set(c.x * C.R, .5, c.z * C.R * (C.E || 1)); });
+    if (!back1.value) { back1.value = new T.Vector3(); back2.value = new T.Vector3(); }
+    back1.value.copy(lamps[1].p).transformDirection(cam.matrixWorldInverse); back2.value.copy(lamps[2].p).transformDirection(cam.matrixWorldInverse);
     if (!spot) return;
-    lamps.forEach(function (l, i) { l.q.color.copy(l.c).lerp(spot[i], K); if (!i) l.q.position.x = mix(l.x, spot[5], K); });
-    air.color.copy(spot[3]); air.groundColor.copy(spot[4]); air.intensity = 1.5 * K;
+    air.color.copy(spot[3]); air.groundColor.copy(spot[4]); air.intensity = .45 * K;
   }
   /* one dimmer per character, on the finished colour, so that skin, cloth and metal go dark together;
      the copy in the floor also fades with depth */
   function dimmer(m, mir) {
-    var u = { value: 1, rim: { value: new T.Vector3() }, fade: { value: 1 }, m: m, e: m.envMapIntensity *= .55 }; m.forceSinglePass = true;
+    var u = { value: 1, rim: { value: new T.Vector3() }, fade: { value: 1 }, m: m, e: m.envMapIntensity *= .11 }; m.roughness *= .84; m.forceSinglePass = true;
     /* a reflection only adds light: where it is dark the floor stays as it is, instead of turning into a hole */
     if (mir) { m.transparent = true; m.blending = T.CustomBlending; m.blendEquation = T.MaxEquation; m.blendEquationAlpha = T.AddEquation; m.blendSrc = m.blendDst = T.OneFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; }
     m.onBeforeCompile = function (s) {
-      s.uniforms.uLit = u; s.uniforms.uRim = u.rim; s.uniforms.uFade = u.fade;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit,uFade;uniform vec3 uRim;' + (mir ? 'varying float vFl;' : ''))
+      s.uniforms.uLit = u; s.uniforms.uRim = u.rim; s.uniforms.uFade = u.fade; s.uniforms.uB1 = back1; s.uniforms.uB2 = back2;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit,uFade;uniform vec3 uRim,uB1,uB2;' + (mir ? 'varying float vFl;' : ''))
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (mir ? 'gl_FragColor.rgb*=uLit*.5*pow(clamp(1.+vFl*1.5,0.,1.),2.2);'
-          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));\n#ifdef USE_AOMAP\nre*=texture2D(aoMap,vAoMapUv).r;\n#endif\nif(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*mix(.12,1.,smoothstep(-.4,.75,rn.y));gl_FragColor.a=uFade;'));
+          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));\n#ifdef USE_AOMAP\nre*=texture2D(aoMap,vAoMapUv).r;\n#endif\nif(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*1.5*(max(dot(rn,uB1),0.)+max(dot(rn,uB2),0.));gl_FragColor.a=uFade;'));
       if (mir) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFl;').replace('#include <project_vertex>', '#include <project_vertex>\nvFl=(modelMatrix*vec4(transformed,1.)).y;');
     };
     m.customProgramCacheKey = function () { return mir ? 'cc-floor' : 'cc-lit'; };
@@ -391,7 +413,7 @@
   function copy(src, mir) {
     var o = src.clone(true), ms = [];
     o.traverse(function (q) {
-      if (!q.isMesh) return;
+      if (!q.isMesh) return; q.castShadow = q.receiveShadow = !mir;
       q.material = Array.isArray(q.material) ? q.material.map(one) : one(q.material);
       function one(m) { m = m.clone(); ms.push(dimmer(m, mir)); return m; }
     });
@@ -481,7 +503,7 @@
     if (reduce) { o[k] = goal; o[v] = 0; return; }
     for (var n = Math.ceil(dt / .012), d = dt / n; n--;) { o[v] += ((goal - o[k]) * w * w - 2 * w * o[v]) * d; o[k] += o[v] * d; }
   }
-  var cs = { k: 0, v: 0 }, rate = 1, A, B, Fw, Rt, Up, tmp, tint;
+  var was, cs = { k: 0, v: 0 }, rate = 1, A, B, Fw, Rt, Up, tmp, tint;
   function mix(a, b, k) { return a + (b - a) * k; }
   function loop(now) {
     raf = 0; if (dead || !seen) return; ticks++;
@@ -529,15 +551,15 @@
         if (at.c) { fs = at.s; fx = 0; fy = at.y; fz = 0; }
         else { fs = C.S; var dist = fs * Math.max(1 / at.h, s.wd / cam.aspect / (C === L.p ? .84 : .48)) / (2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, (at.y - at.h + .04) * dist * th); fx = tmp.x; fy = tmp.y; fz = tmp.z; /* the feet of all on one height, tall or wide */ }
         fy += float * fs;
-        var arc = Math.sin(Math.PI * Math.min(1, k)) * .35, face = Math.atan2(A.x - fx, A.z - fz) - (C === L.d ? .1 : 0) + (s.o.f || 0) + (reduce ? 0 : Math.sin(clock * .55) * .12) + own;
+        var arc = Math.sin(Math.PI * Math.min(1, k)) * .35, face = Math.atan2(A.x - fx, A.z - fz) - (C === L.d ? .1 : 0) + (s.o.f || 0) + (reduce ? 0 : Math.sin(clock * .6) * .26) + own;
         x = mix(x, fx, k); y = mix(y, fy, k) + arc; zz = mix(zz, fz, k); sz = mix(sz, fs, k);
         yaw += (Math.atan2(Math.sin(face - own - yaw), Math.cos(face - own - yaw)) + own) * k;
       }
       s.g.position.set(x, y - (1 - t0) * .25, zz); s.g.rotation.set(k * (reduce ? 0 : Math.sin(clock * .9) * .03) - (look === 'b' ? .34 * (1 - k) : 0), yaw, k * (reduce ? 0 : Math.sin(clock * .7) * .025)); s.g.scale.setScalar(sz);
       if (s.z && s.z.o.visible) { s.z.o.position.copy(s.g.position); s.z.o.rotation.copy(s.g.rotation); s.z.o.scale.copy(s.g.scale); }
       /* light: the far side sits in the dusk, and everyone steps back when one is chosen */
-      var lit = mix(look === 'a' ? .5 : .6, 1, Math.pow(near, 1.15)) * (1 + s.h * .35); lit = mix(lit * mix(1, (look === 'b' ? .3 : .16) * (1 - near * near), K), (1.08 + s.loud * .16) * glare, k) * t0;
-      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.value = lit; u.m.envMapIntensity = u.e * mix(1, .6, k); });
+      var lit = mix(look === 'a' ? .62 : .6, 1, Math.pow(near, 1.15)) * (1 + s.h * .35); lit = mix(lit * mix(1, (look === 'b' ? .3 : .16) * (1 - near * near), K), (1.08 + s.loud * .16) * glare, k) * t0;
+      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.value = lit; u.m.envMapIntensity = u.e * mix(1, 1.1, k); });
       /* only the chosen one stays in front of its place, and nobody is a black shape before their light comes up */
       var fade = Math.max(k, 1 - Math.min(1, K * 1.5)) * Math.min(1, t0 * 1.2); if (fade < .02) s.g.visible = false; else if (!s.z || !s.z.o.visible) s.g.visible = true;
       (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.fade.value = fade; u.m.transparent = fade < .995; });
@@ -549,7 +571,7 @@
       if (floor) {
         var fp = floor.material.uniforms.uP.value[s.i], fc = floor.material.uniforms.uC.value[s.i], away = Math.max(0, 1 - y / 1.2) * (1 - k) * mix(1, .12, K) * t0;
         fp.set(x, zz + L.away * K, [.8, .5, .7][glow - 1] * sz * (1 + s.h * .15), [Math.pow(near, 2.4) * .34 + s.h * .3, .1 + near * .16 + s.h * .3, s.h * .4][glow - 1] * away);
-        fc.set.apply(fc, glow === 1 ? floor.material.uniforms.uW.value.toArray() : s.c.toArray());
+        floor.material.uniforms.uO.value[s.i] = away; fc.set.apply(fc, glow === 1 ? floor.material.uniforms.uW.value.toArray() : s.c.toArray());
       }
       var rim = [.16 + s.h * .3 + k * .5, .5 + near * .5 + s.h * .8 + k * .9 + s.loud * .8, .14 + s.h * .4 + k * .5 + s.loud * .3][glow - 1] * mix(1, .1, K * (1 - k)) * t0;
       (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { if (glow === 2) { u.rim.value.set(s.c.r, s.c.g, s.c.b); if (k > 0) u.rim.value.lerp(tmp.setFromColor(tint.set(s.o.g[3])), k * .6); } else u.rim.value.setFromColor(s.w || (s.w = new T.Color(WARM))); u.rim.value.multiplyScalar(rim); });
