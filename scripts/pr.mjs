@@ -56,7 +56,9 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   const takesBack = (m, counts = (p) => p.merged_at) => others.find((p) => p.number > m && counts(p) && new RegExp(`撤掉 #${m}(?!\\d)`).test(p.title) && !takesBack(p.number))
   const gone = [] // merged and not live any more: each with its commits, and the one that took it back. Not a «撤掉» itself: when that is gone, the first one is live again
   for (const p of others) { const by = p.merged_at && !/撤掉 #\d/.test(p.title) && takesBack(p.number); if (by) gone.push({ p, by, its: [p.head.sha, ...(await commitsOf(p.number)).map((c) => c.sha)] }) }
-  const again = (by) => `Wanted again? Take PR ${by.number} back, on a new branch: node scripts/pr.mjs ${by.number} shows how in its last line. The repair goes into the same pull request (git cherry-pick), and the whole needs a new yes.`
+  const again = (by) => `Wanted again? node scripts/pr.mjs ${by.number} shows how in its last line: that is new work, not an undo, so every step and a new yes.`
+  // «撤掉 #9» takes 9 off the site: gives 9. «撤掉 #12», when 12 was such a one, puts 9 there again: new work, and without a repair as broken as it was
+  const takesOff = (p) => { const m = Number(/撤掉 #(\d+)/.exec(p?.title)?.[1]); return m && !takesOff(others.find((o) => o.number === m && m < p.number)) && m }
   // what git revert is given to take back all of a merged one. Nothing if it came in with another one: then no single commit holds it
   const whole = async (p) => {
     const { parents, commit } = await gh(`/commits/${p.merge_commit_sha}`)
@@ -75,8 +77,10 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     if (!silent.length || (dated && tested === newest)) say(`A different commit? ${silent.length ? `${unsaid(silent)}Is Chun Hee's yes for all of them that are newer than the live one? Then put` : 'Put'} the newest online with the next line, exactly as it is, wait until it is READY, then ${me} again:`, online(YES, newest, 'production'),
       `  Still the old one after that? Most likely somebody went back to it with Vercel's rollback: ask Chun Hee, and only with their yes request_promote the new one, once.`)
     else say(`A different commit? ${undated}${unsaid(silent)}${tested === newest ? '' : `Test it: ${fetch} && git switch --detach FETCH_HEAD && node tests/all.mjs. Red? node scripts/pr.mjs <the number of the one that broke it> shows what takes that one back. Green? `}No yes for it yet? Ask Chun Hee with a decision card, about all that is newer than the live one. With the yes, ${me} ${words} shows how to put it online`)
-    say(`The same commit? Open the changed pages there yourself, then send Chun Hee the links and pictures.`,
-      `Broken, or not wanted any more? Take it back with Chun Hee's yes (broken: the card for this one may have it already): ${fetch} && git switch -c claude/undo-${n}-${newest.slice(0, 7)} FETCH_HEAD && git revert ${what}, push, a pull request called «撤掉 #${n}»${inIt.length ? ` (it takes back too what this one has of ${list(inIt)})` : ''}, then node scripts/pr.mjs <its number> ${words}`)
+    const revert = `${fetch} && git switch -c claude/undo-${n}-${newest.slice(0, 7)} FETCH_HEAD && git revert ${what}`, called = `push, a pull request called «撤掉 #${n}»${inIt.length ? ` (it takes back too what this one has of ${list(inIt)})` : ''}`
+    say(`The same commit? Open the changed pages there yourself, one after the other (403, or pictures missing? Wait some minutes and look again before you call it broken), then send Chun Hee the links and pictures.`,
+      takesOff(pr) ? `What it took back is wanted again? That is new work: ${revert}, the repair on top (made already? git cherry-pick it), ${called}, then every step of CLAUDE.md, with a new yes`
+        : `Broken, or not wanted any more? Take it back with Chun Hee's yes (broken: the card for this one may have it already): ${revert}, ${called}, then node scripts/pr.mjs <its number> ${words}`)
     return end()
   }
   if (pr.state !== 'open') { say('It is closed without a merge. Nothing to do.'); return end() }
@@ -91,7 +95,7 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   if (more) say(`${more} has some of the same commits. Those that are not yours go live with this one: Chun Hee's yes has to be for them too.`)
   // what was taken back goes out of the branch of whoever goes on from it, as soon as the live version comes in
   for (const { p, by, its } of gone) if (commits.some((c) => c.parents.some(({ sha }) => its.includes(sha))) && !commits.some((c) => c.commit.message.includes(by.merge_commit_sha))) // or it is put back already
-    say(`It goes on from ${list([p])}, which PR ${by.number} took back: with the live version all of that goes out of this branch too, without a word. ${again(by)} Not wanted? Then go on:`)
+    say(`It goes on from ${list([p])}, which PR ${by.number} took back: the live version takes all of that out of this branch too, without a word. ${again(by)} Not wanted? Then go on:`)
   const { behind_by: behind } = await gh(`/compare/${live}...${pr.head.sha}`)
   if (behind) {
     say(`It lacks the newest of the live version (${behind} commits), so neither its tests nor a preview show what would go live.`,
@@ -112,22 +116,24 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
     pr = await gh(`/pulls/${n}`)
   }
   if (!trial) { say('GitHub has not looked at its last commit yet.', `NEXT: ${me} again in a minute`); return end() }
-  const preview = () => say(`A preview of the site as it will be after the merge. There is one for this commit? Then that one (Vercel makes 100 a day for all threads together). Else, ${VERCEL}:`, online(pr.head.ref, trial),
+  const preview = () => say(`A preview of the site as it will be after the merge. There is one for the sha below? Then that one (Vercel's limit: 100 a day for all threads). Else, ${VERCEL}:`, online(pr.head.ref, trial),
     `  Half a minute later ${look('<the url in its answer>')} says READY. The address is its alias: open the changed pages there, one after the other (who asks for a lot at once gets 403 for some minutes: then wait, nothing is broken). Only if you changed vercel.json or .vercelignore: node tests/files.mjs https://<alias>`)
 
-  // vercel.json lets browsers keep what is in assets/ for a year without asking again. Not in one that takes something back: that is urgent
-  const changed = []
-  if (!/撤掉 #\d/.test(pr.title)) for (let page = 1; changed.length === (page - 1) * 100; page++) changed.push(...await gh(`/pulls/${n}/files?per_page=100&page=${page}`))
+  // vercel.json lets browsers keep what is in assets/ for a year without asking again. Not in one that takes something off the site: that is urgent
+  const changed = [], off = takesOff(pr)
+  if (!off) for (let page = 1; changed.length === (page - 1) * 100; page++) changed.push(...await gh(`/pulls/${n}/files?per_page=100&page=${page}`))
   const old = changed.filter((f) => f.status === 'modified' && f.filename.startsWith('assets/')).map((f) => f.filename)
-  if (old.length) say(`${old.slice(0, 5).join(', ')}${old.length > 5 ? ` and ${old.length - 5} more` : ''}: another file now, but with the name it had. Who has been on the site before keeps the old one for a year (vercel.json): give it a new name.`)
+  if (old.length) say(`${old.slice(0, 5).join(', ')}${old.length > 5 ? ` and ${old.length - 5} more` : ''}: another file now, but with the name it had. Who has been on the site before keeps the old one for a year (vercel.json): give it a new name first.`)
 
   if (pr.draft) {
     preview()
     say('It is a draft, and GitHub does not merge drafts.', `NEXT: when it is finished, ${api}/pulls/${n}/ccr/ready_for_review -X POST (outside a Claude cloud session: gh pr ready ${n}), and ${me} again`)
     return end()
   }
-  // it takes back the last merge if it leaves what was there before. Was that agreed to, then it was tested too: no need to do that again, it is urgent
-  const before = top.parents[0] && await gh(`/commits/${top.parents[0].sha}`), back = files === before?.commit.tree.sha, asBefore = back && agreed(before) && tested !== pr.head.sha
+  // it takes back the last merge if it leaves what was there before. Was that agreed to, then it was tested too: no need to do that again, it is
+  // urgent. But if the last merge took something off the site, this would put it there again
+  const before = top.parents[0] && await gh(`/commits/${top.parents[0].sha}`), back = files === before?.commit.tree.sha
+  const asBefore = back && agreed(before) && !takesOff(others.find((p) => p.merge_commit_sha === newest)) && tested !== pr.head.sha
   if (tested !== pr.head.sha && !asBefore) {
     say(`The tests have not been green in this folder for its last commit, ${pr.head.sha.slice(0, 7)}.`,
       `NEXT: ${tested && `they were green for ${tested.slice(0, 7)}. Is that one newer, and only here? Then git push, and ${me} again. Else: `}have you looked at the changed pages yourself? That first. Then, on ${pr.head.ref}, git pull --no-rebase, node tests/all.mjs (some minutes, so in the background), and ${me} again`)
@@ -137,13 +143,14 @@ export async function stand(n, gh, wait, { tested = '', yes = '' } = {}) {
   const undone = others.find((p) => p.merged_at && new RegExp(`撤掉 #${p.number}(?!\\d)`).test(pr.title))?.merge_commit_sha.slice(0, 7)
   const along = (back ? silent.slice(1) : silent).filter((c) => !undone || !c.startsWith(undone)) // without the one that is taken back
   if (along.length) say(`${unsaid(along)}Those newer than meta.githubCommitSha in the answer to ${look(`${SITE}.vercel.app`)} go live with this one: Chun Hee's yes has to be for them too.`)
+  const first = more || old.length || along.length ? 'what stands above comes first. Then: ' : ''
   if (undated) { say(`NEXT: ${undated}No yes yet? Then ${me} without those words`); return end() }
   if (!dated) {
     if (!asBefore) preview()
-    say(`NEXT: ${asBefore ? 'ask Chun Hee with a decision card whether to take it back, unless the card for what broke says that you do' : 'is all done that CLAUDE.md wants before you ask Chun Hee? Then ask with a decision card, unless an earlier yes still counts'}. With the yes, ${me} ${words} shows how to merge`)
+    say(`NEXT: ${first}${asBefore || off ? 'ask Chun Hee with a decision card whether to take it back, unless the card for what broke says that you do' : 'is all done that CLAUDE.md wants before you ask Chun Hee? Then ask with a decision card, unless an earlier yes still counts'}. With the yes, ${me} ${words} shows how to merge`)
     return end()
   }
-  say(`NEXT: ${asBefore ? '' : 'did anything but the live version come in since you asked, or does a changed page look different now? Then ask again. Else '}merge with the next line, then ${me} again:`,
+  say(`NEXT: ${first}${asBefore ? '' : `${off ? `does it do more than take #${off} back` : 'did anything but the live version or a test change since you asked, or does your change look different now'}? Then ask again. Else `}merge with the next line, then ${me} again:`,
     `  [ "$(${api}/commits/${live} --jq .sha)" = ${newest} ] && ${api}/pulls/${n}/merge -X PUT -f merge_method=merge -f sha=${pr.head.sha} -f commit_message='Chun Hee said yes: ${when}. ${asBefore ? 'As it was before the last merge, file for file.' : 'Tests green.'}' || echo "Not merged. ${me} says why"`)
   return end(true)
 }
