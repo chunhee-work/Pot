@@ -737,10 +737,10 @@ for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who a
   await ctx.close();
 }
 
-/* 9. The cast stands in a turning circle (Chun Hee, 2026-12-23), each with a model of their own: eleven since 2026-12-26, Fot
-      joins when the model is ready. A click plays that character's voice and opens its introduction, Escape goes back.
+/* 9. The cast stands in a turning circle (Chun Hee, 2026-12-23), each with a model of their own.
+      A click plays that character's voice and opens its introduction, Escape goes back.
       Without WebGL the twelve cards are still there and still play. */
-const RING = 11, hit = (who) => `.cc-hit[aria-label^="${who},"]`;
+const RING = 12, hit = (who) => `.cc-hit[aria-label^="${who},"]`;
 async function castPage(w, { path = '/land-of-hope', noGl, reduced, long, init } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   await ctx.addInitScript(() => { window.__played = []; const o = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (this.tagName === 'AUDIO') window.__played.push(this); return o.call(this); }; });
@@ -753,7 +753,7 @@ async function castPage(w, { path = '/land-of-hope', noGl, reduced, long, init }
   return { ctx, p, errs };
 }
 const castReady = (p) => p.waitForSelector('.cc.is-ready');
-const castSays = (p) => p.$$eval('[data-cast-n]', (e) => e.filter((x) => x.getClientRects().length).map((x) => x.textContent).join(' + '));
+const castSays = (p) => p.$$eval('[data-cast-head] p', (e) => e.filter((x) => x.getClientRects().length).map((x) => (/\w+ voices — \w+/.exec(x.textContent) || [''])[0]).join(' + '));
 /* the one nearest the visitor, once its name is lit: who it is and where it stands */
 const castFront = async (p) => { await p.waitForFunction(() => [...document.querySelectorAll('.cc-hit span')].some((s) => +s.style.opacity > .8));
   return p.evaluate(() => { const b = [...document.querySelectorAll('.cc-hit')].filter((e) => e.style.visibility === 'visible').sort((a, c) => c.style.zIndex - a.style.zIndex)[0], r = b.getBoundingClientRect(); return { n: b.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); };
@@ -775,7 +775,7 @@ for (const w of WIDTHS) {
     await p.keyboard.press('Escape');
     const c = await until(() => castState(p), (s) => !s.open && !s.on);
     const says = await castSays(p);
-    log(new Set(names).size === RING && names.length === RING && !names.includes('Fot') && says === 'Eleven voices — nine' && people > .08, `Cast circle: eleven characters, and the words above say so @${w}`, `${names.join(', ')}; “${says}”, ${Math.round(people * 100)} % of the picture`);
+    log(new Set(names).size === RING && names.length === RING && says === 'Twelve voices — ten' && people > .08, `Cast circle: twelve characters, and the words above say so @${w}`, `${names.join(', ')}; “${says}”, ${Math.round(people * 100)} % of the picture`);
     log(a.open && a.name === at.n && a.on && a.voice && a.inside && a.wide <= 0, `Clicking a character plays its voice and opens its introduction @${w}`, `${at.n} → ${a.name}, voice-${a.voice} ${a.on ? 'playing' : 'silent'}`);
     log(b.open && b.name !== a.name && b.on && b.voice !== a.voice, `Next goes to the next character @${w}`, `${b.name}, voice-${b.voice}`);
     log(!c.open && !c.on && !errs.length, `Escape goes back to the circle and stops the voice @${w}`, errs[0] || '');
@@ -878,12 +878,12 @@ if (!notMine()) { // a phone fetches the finer model only for someone who was ch
   } catch (e) { log(false, 'A phone fetches the finer model only after a tap', e.message.split('\n')[0]); }
   await ctx.close();
 }
-if (!notMine()) { // nobody stands in for somebody else: each of the eleven has two files of their own, and both are there
+if (!notMine()) { // nobody stands in for somebody else: each of the twelve has two files of their own, and both are there
   const js = await (await fetch(base + '/cast-circle.js')).text(), models = [...js.matchAll(/^ {4}(\w+): \{ d: '([^']+)', z: '([^']+)' \}/gm)].map((m) => m.slice(1)), files = models.flatMap((m) => m.slice(1));
   const bad = models.filter(([who, d, z]) => !new RegExp(`/${who}-[0-9a-f]{10}\\.glb$`).test(d) || !new RegExp(`/${who}-zoom-[0-9a-f]{10}\\.glb$`).test(z)).map((m) => m[0]);
   const got = await Promise.all(files.map(async (f) => { const r = await fetch(base + '/' + f); return [f, r.ok ? Buffer.from(await r.arrayBuffer()) : null]; })), same = new Set(got.map(([, b]) => b && b.toString('base64'))).size;
   const near = got.filter(([f]) => !/-zoom-/.test(f)).reduce((n, [, b]) => n + (b ? b.length : 0), 0) / 1048576, most = Math.max(...got.map(([, b]) => (b ? b.length : 0))) / 1048576;
-  log(models.length === RING && !bad.length && got.every(([, b]) => b && b.subarray(0, 4).toString() === 'glTF') && same === files.length && near < 9 && most < 3.2, 'Each of the eleven has a model of their own', `${models.length} characters, ${near.toFixed(1)} MB in the circle, the largest finer one ${most.toFixed(1)} MB${bad.length ? ', wrong file for ' + bad.join() : ''}`);
+  log(models.length === RING && !bad.length && got.every(([, b]) => b && b.subarray(0, 4).toString() === 'glTF') && same === files.length && near < 9 && most < 3.2, 'Each of the twelve has a model of their own', `${models.length} characters, ${near.toFixed(1)} MB in the circle, the largest finer one ${most.toFixed(1)} MB${bad.length ? ', wrong file for ' + bad.join() : ''}`);
 }
 if (!notMine()) { // a small model that never comes: the finer one takes the place in the circle, nobody is missing
   let zoom = 0; const { ctx, p, errs } = await castPage(1280, { init: async (c) => { await c.route(/\/cast\/sket-(?!zoom)[^/]*\.glb/, (r) => r.abort()); await c.route(/\/cast\/sket-zoom/, (r) => (zoom++, r.continue())); }, reduced: true });
@@ -917,7 +917,7 @@ if (!notMine()) { // one model is held up: the circle opens without it, that cha
   } catch (e) { log(false, 'A character whose model is late', e.message.split('\n')[0]); }
   await ctx.close();
 }
-if (!notMine()) { // a phone keeps the finer models of the last two only: all eleven together would fill its memory
+if (!notMine()) { // a phone keeps the finer models of the last two only: all twelve together would fill its memory
   const { ctx, p, errs } = await castPage(390, { init: (c) => c.addInitScript(() => { window.__tex = 0; const g = WebGL2RenderingContext.prototype, a = g.createTexture, b = g.deleteTexture; g.createTexture = function () { window.__tex++; return a.call(this); }; g.deleteTexture = function (t) { if (t) window.__tex--; return b.call(this, t); }; for (const k of ['drawElements', 'drawArrays']) g[k] = function () {}; }) });
   try {
     await castReady(p); await p.waitForTimeout(3000); const n = []; let got = 0; p.on('response', (r) => { if (/-zoom-.*\.glb/.test(r.url())) got++; });
@@ -941,8 +941,8 @@ for (const w of WIDTHS) { // everyone is shown in front of their own place, phon
     }
     const kept = await p.$$eval('.cc-env img', (e) => e.length); await p.keyboard.press('Escape');
     const left = await settles(() => p.$$eval('.cc-env img', (e) => e.filter((x) => +getComputedStyle(x).opacity > .01).length), (n) => !n), wrong = seen.filter(([n, f]) => !f.startsWith(`env-${n}-${w < 500 ? 'p-' : ''}`));
-    log(!before && !wrong.length && new Set(seen.map((x) => x[1])).size === RING && place > .4 && one > .08 && kept <= 2 && !left && !errs.length, `Each of the eleven stands in front of their own place at ${w}`, `${seen.length - wrong.length} right, ${Math.round(place * 100)} % of the picture is the first place and ${Math.round(one * 100)} % the one in front of it, ${before} fetched before a click, ${kept} kept, ${left} left after going back${errs.length ? ', ' + errs[0] : ''}`);
-  } catch (e) { log(false, `Each of the eleven stands in front of their own place at ${w}`, e.message.split('\n')[0]); }
+    log(!before && !wrong.length && new Set(seen.map((x) => x[1])).size === RING && place > .4 && one > .08 && kept <= 2 && !left && !errs.length, `Each of the twelve stands in front of their own place at ${w}`, `${seen.length - wrong.length} right, ${Math.round(place * 100)} % of the picture is the first place and ${Math.round(one * 100)} % the one in front of it, ${before} fetched before a click, ${kept} kept, ${left} left after going back${errs.length ? ', ' + errs[0] : ''}`);
+  } catch (e) { log(false, `Each of the twelve stands in front of their own place at ${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 if (!notMine()) { // the picture of the place fails: the introduction still works, and it is asked for again next time
