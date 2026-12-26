@@ -327,7 +327,7 @@
   }
   var here = 0;
   function fetchOne(i, n) {
-    ld.load(MODELS[CAST[i].s].d, function (m) { if (dead) return; enter(S[i], m.scene); if (++here === Math.min(5, N)) open(); }, null, function (e) {
+    ld.load(MODELS[CAST[i].s][n < 5 ? 'd' : 'z'], function (m) { /* a small file that never comes: the finer one stands in for it */ if (dead) return; enter(S[i], m.scene); if (++here === Math.min(5, N)) open(); }, null, function (e) {
       if (dead) return; if (n > 2 && !ready) return give(e); if (n < 6) setTimeout(function () { fetchOne(i, n + 1); }, 400 * n * n);
     });
   }
@@ -389,17 +389,17 @@
     m.scale.multiplyScalar(s); m.position.multiplyScalar(s); m.position.y -= b.min.y * s; g.add(m); return g;
   }
   /* the finer models, one at a time: whoever is chosen or has the mouse on them. The last few stay, older ones are let go: together they would fill a phone's memory */
-  var asked = [];
+  var asked = [], coming = {};
   function finer(i) {
     var k = CAST[i].s, z = MODELS[k].z; if (!ld || !z || (navigator.connection || {}).saveData) return;
     var had = asked.indexOf(k); if (had >= 0) asked.splice(had, 1); asked.push(k); spare();
-    if (had >= 0) return;
+    if (had >= 0 || coming[k]) return; coming[k] = 1;
     ld.load(z, function (m) {
-      if (dead || asked.indexOf(k) < 0) return free(m.scene);
+      if (dead || asked.indexOf(k) < 0) { coming[k] = 0; return free(m.scene); }
       /* its pictures go to the graphics card one by one, so the flight does not stumble over them */
       var t = []; m.scene.traverse(function (q) { if (q.isMesh) ['map', 'normalMap', 'roughnessMap', 'emissiveMap'].forEach(function (n) { if (q.material[n]) t.push(q.material[n]); }); });
-      (function next() { if (dead) return; if (t.length) { r.initTexture(t.pop()); return setTimeout(next, 30); } if (asked.indexOf(k) < 0) return free(m.scene); fine[k] = stand(m.scene); kick(); })();
-    }, null, function () { var at = asked.indexOf(k); if (at >= 0) asked.splice(at, 1); });
+      (function next() { if (dead) return; if (t.length) { r.initTexture(t.pop()); return setTimeout(next, 30); } coming[k] = 0; if (asked.indexOf(k) < 0) return free(m.scene); fine[k] = stand(m.scene); kick(); })();
+    }, null, function () { coming[k] = 0; var at = asked.indexOf(k); if (at >= 0) asked.splice(at, 1); });
   }
   function spare() {
     for (var n = 0; asked.length > (C === L.p ? 2 : 4) && n < asked.length;) {
@@ -454,7 +454,7 @@
     var w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
     C = w / h < .85 ? L.p : L.d; box.classList.toggle('is-tall', C === L.p);
     /* between a phone and a wide screen, step back until the whole circle fits */
-    pose = { far: C === L.d ? Math.max(1, 1.5 / (w / h)) : Math.max(1, .46 / (w / h)) };
+    pose = { far: C === L.d ? Math.max(1, 1.68 / (w / h)) : Math.max(1, .56 / (w / h)) };
     /* the sky ring is as tall as the space between title and caption, which do not shrink with the screen */
     if (L.fly) pose.far = Math.max(pose.far, Math.min(1.34, (C === L.d ? 800 : 740) / h));
     heading(); if (!r) return;
@@ -507,7 +507,7 @@
       /* they turn as they walk so that a face is never lost: nobody shows only a back */
       var yaw = Math.sin(a) * (L.fly ? .5 : .85), float = reduce ? 0 : Math.sin(clock * 1.25) * .045 + s.loud * .03;
       y += s.h * .1; yaw += Math.atan2(Math.sin(-yaw), Math.cos(-yaw)) * s.h * .25;
-      if (k > .02 && !s.z && fine[s.o.s]) { s.z = copy(fine[s.o.s]); sc.add(s.z.o); }
+      if (k > .02 && !s.z && fine[s.o.s]) { s.z = copy(fine[s.o.s]); sc.add(s.z.o); if (s.in === undefined) { s.in = born; kick(); } } /* here before the small one: they stand there all the same */
       if (s.z) { s.z.o.visible = k > .02; s.g.visible = !s.z.o.visible; }
       if (k > .0005) {
         var fx, fy, fz, fs, at = C.at;

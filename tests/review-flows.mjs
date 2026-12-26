@@ -885,6 +885,27 @@ if (!notMine()) { // nobody stands in for somebody else: each of the eleven has 
   const near = got.filter(([f]) => !/-zoom-/.test(f)).reduce((n, [, b]) => n + (b ? b.length : 0), 0) / 1048576, most = Math.max(...got.map(([, b]) => (b ? b.length : 0))) / 1048576;
   log(models.length === RING && !bad.length && got.every(([, b]) => b && b.subarray(0, 4).toString() === 'glTF') && same === files.length && near < 9 && most < 3.2, 'Each of the eleven has a model of their own', `${models.length} characters, ${near.toFixed(1)} MB in the circle, the largest finer one ${most.toFixed(1)} MB${bad.length ? ', wrong file for ' + bad.join() : ''}`);
 }
+if (!notMine()) { // a small model that never comes: the finer one takes the place in the circle, nobody is missing
+  let zoom = 0; const { ctx, p, errs } = await castPage(1280, { init: async (c) => { await c.route(/\/cast\/sket-(?!zoom)[^/]*\.glb/, (r) => r.abort()); await c.route(/\/cast\/sket-zoom/, (r) => (zoom++, r.continue())); }, reduced: true });
+  try {
+    await castReady(p); await p.waitForTimeout(2500); const gap = await share(p, p.locator('.cc-cv')); const all = await settles(() => share(p, p.locator('.cc-cv')), (s) => zoom > 0 && s > gap + .01, 60000);
+    log(zoom > 0 && all > gap + .01 && !errs.length, 'A character whose small model never comes is not missing from the circle', `${(gap * 100).toFixed(1)} % of the picture without, ${(all * 100).toFixed(1)} % with the finer one`);
+  } catch (e) { log(false, 'A character whose small model never comes', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+for (const w of [390, 1440]) if (!notMine()) { // wide poses: whoever is in front, no staff, gun or donut is cut off by the edge of the screen
+  const { ctx, p, errs } = await castPage(w, { reduced: true }); const cut = [];
+  try {
+    await castReady(p); await p.waitForTimeout(4000);
+    for (let i = 1; i <= RING; i++) {
+      const n = await p.$eval(`.cc-hit:nth-child(${i})`, (e) => (e.click(), e.textContent)); await p.waitForTimeout(500); await p.keyboard.press('Escape'); await p.waitForTimeout(1500);
+      const most = await p.evaluate(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return Math.max(...[0, i.width - 2].map((x) => g.getImageData(x, i.height * .1 | 0, 2, i.height * .8 | 0).data.reduce((m, v, j) => (j % 4 < 3 ? Math.max(m, v) : m), 0))); }, (await p.screenshot()).toString('base64'));
+      if (most > 60) cut.push(`${n} in front: ${most}`);
+    }
+    log(!cut.length && !errs.length, `Nobody in the circle is cut off at the sides @${w}`, cut.join(', ') || `${RING} positions`);
+  } catch (e) { log(false, `Nobody in the circle is cut off at the sides @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
 if (!notMine()) { // one model is held up: the circle opens without it, that character still talks, and walks in when it arrives
   const waiting = []; let held = true; const { ctx, p, errs } = await castPage(1280, { init: (c) => c.route(/\/cast\/sket-.*\.glb/, (r) => (held ? void waiting.push(r) : r.continue())) });
   try {
