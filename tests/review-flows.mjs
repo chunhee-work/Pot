@@ -12,7 +12,7 @@
 //      on a fresh load and on a same-page hash change
 //   4. Escape closes every dialog: The Chill Gallery before/after, Land of Hope episode player,
 //      /projects film player, including after a click inside the YouTube player
-import { base, chromium, PAGES, patient, settles, share, until } from './lib/page.mjs';
+import { base, chromium, differ, PAGES, patient, settles, share, until } from './lib/page.mjs';
 const browser = patient(await chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader'] }).catch(() => chromium.launch()));
 const SHARP = { deviceScaleFactor: 1 }; // for the checks that look at colours, and for a click into a player of another site
 const WIDTHS = [1280, 390];
@@ -737,13 +737,15 @@ for (const [name, opts] of [['A finger tap', { touch: true }], ['A visitor who a
   await ctx.close();
 }
 
-/* 9. The cast stands in a turning circle (Chun Hee, 2026-12-23): twelve characters, a click plays that character's voice
-      and opens its introduction, Escape goes back. Without WebGL the twelve cards are still there and still play. */
+/* 9. The cast stands in a turning circle (Chun Hee, 2026-12-23), each with a model of their own: eleven since 2026-12-26, Fot
+      joins when the model is ready. A click plays that character's voice and opens its introduction, Escape goes back.
+      Without WebGL the twelve cards are still there and still play. */
+const RING = 11, hit = (who) => `.cc-hit[aria-label^="${who},"]`;
 async function castPage(w, { path = '/land-of-hope', noGl, reduced, long, init } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: w < 500 ? 844 : 800 }, isMobile: w < 500, hasTouch: w < 500, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   await ctx.addInitScript(() => { window.__played = []; const o = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (this.tagName === 'AUDIO') window.__played.push(this); return o.call(this); }; });
   if (noGl) await ctx.addInitScript(() => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : o.call(this, t, ...a); }; });
-  if (long) await ctx.route(/cast-circle\.js/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/l: "Hot bowl[^"]*"/, () => `l: "${'Hot bowl coming through and it keeps on coming. '.repeat(24).trim()}"`).replace("n: 'Fot'", "n: 'Bartholomewington'") }); });
+  if (long) await ctx.route(/cast-circle\.js/, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/l: "A blade is[^"]*"/, () => `l: "${'A blade is patience and it keeps on being patient. '.repeat(24).trim()}"`).replace("n: 'Sket'", "n: 'Bartholomewington'") }); });
   if (init) await init(ctx);
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('response', (r) => { if (r.status() >= 400) errs.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   await p.goto(base + path, { waitUntil: 'load' }); await p.waitForTimeout(500);
@@ -751,6 +753,7 @@ async function castPage(w, { path = '/land-of-hope', noGl, reduced, long, init }
   return { ctx, p, errs };
 }
 const castReady = (p) => p.waitForSelector('.cc.is-ready');
+const castSays = (p) => p.$$eval('[data-cast-n]', (e) => e.filter((x) => x.getClientRects().length).map((x) => x.textContent).join(' + '));
 /* the one nearest the visitor, once its name is lit: who it is and where it stands */
 const castFront = async (p) => { await p.waitForFunction(() => [...document.querySelectorAll('.cc-hit span')].some((s) => +s.style.opacity > .8));
   return p.evaluate(() => { const b = [...document.querySelectorAll('.cc-hit')].filter((e) => e.style.visibility === 'visible').sort((a, c) => c.style.zIndex - a.style.zIndex)[0], r = b.getBoundingClientRect(); return { n: b.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); };
@@ -771,7 +774,8 @@ for (const w of WIDTHS) {
     const b = await until(() => castState(p), (s) => s.name !== a.name && s.on && s.voice !== a.voice);
     await p.keyboard.press('Escape');
     const c = await until(() => castState(p), (s) => !s.open && !s.on);
-    log(new Set(names).size === 12 && people > .08, `Cast circle: twelve characters @${w}`, `${names.join(', ')}, ${Math.round(people * 100)} % of the picture`);
+    const says = await castSays(p);
+    log(new Set(names).size === RING && names.length === RING && !names.includes('Fot') && says === 'Eleven voices — nine' && people > .08, `Cast circle: eleven characters, and the words above say so @${w}`, `${names.join(', ')}; “${says}”, ${Math.round(people * 100)} % of the picture`);
     log(a.open && a.name === at.n && a.on && a.voice && a.inside && a.wide <= 0, `Clicking a character plays its voice and opens its introduction @${w}`, `${at.n} → ${a.name}, voice-${a.voice} ${a.on ? 'playing' : 'silent'}`);
     log(b.open && b.name !== a.name && b.on && b.voice !== a.voice, `Next goes to the next character @${w}`, `${b.name}, voice-${b.voice}`);
     log(!c.open && !c.on && !errs.length, `Escape goes back to the circle and stops the voice @${w}`, errs[0] || '');
@@ -782,7 +786,7 @@ for (const w of WIDTHS) {
   if (notMine()) continue;
   const { ctx, p } = await castPage(w, { long: true });
   try {
-    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click());
+    await castReady(p); await p.$eval(hit('Bartholomewington'), (e) => e.click());
     const r = await settles(() => castState(p), (s) => s.open && s.inside && s.clear && s.scrolls && s.more);
     log(r.open && r.inside && r.clear && r.scrolls && r.more && r.wide <= 0, `A very long name and line stay inside the introduction @${w}`, `${r.name}: line ${r.scrolls ? 'scrolls' : 'does not scroll'}, ${r.inside ? 'buttons on screen' : 'cut off'}`);
   } catch (e) { log(false, `A very long name and line @${w}`, e.message.split('\n')[0]); }
@@ -821,9 +825,9 @@ for (const w of WIDTHS) {
   await ctx.close();
 }
 if (!notMine()) { // a voice that fails to load once, then less motion asked for while the page is open
-  const { ctx, p } = await castPage(1280, { init: async (c) => { let n = 0; await c.route(/voice-fot.*\.mp3/, (r) => (n++ ? r.continue() : r.abort())); } });
+  const { ctx, p } = await castPage(1280, { init: async (c) => { let n = 0; await c.route(/voice-sket.*\.mp3/, (r) => (n++ ? r.continue() : r.abort())); } });
   try {
-    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); await p.waitForFunction(() => window.__played.length && window.__played.at(-1).error);
+    await castReady(p); await p.$eval(hit('Sket'), (e) => e.click()); await p.waitForFunction(() => window.__played.length && window.__played.at(-1).error);
     await p.$eval('.cc-play', (e) => e.click()); const ok = await p.waitForFunction(() => window.__played.at(-1).currentTime > 0).then(() => true, () => false);
     log(ok, 'A voice that failed to load plays when play is pressed again');
     await p.keyboard.press('Escape'); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(1500);
@@ -874,6 +878,55 @@ if (!notMine()) { // a phone fetches the finer model only for someone who was ch
   } catch (e) { log(false, 'A phone fetches the finer model only after a tap', e.message.split('\n')[0]); }
   await ctx.close();
 }
+if (!notMine()) { // nobody stands in for somebody else: each of the eleven has two files of their own, and both are there
+  const js = await (await fetch(base + '/cast-circle.js')).text(), models = [...js.matchAll(/^ {4}(\w+): \{ d: '([^']+)', z: '([^']+)' \}/gm)].map((m) => m.slice(1)), files = models.flatMap((m) => m.slice(1));
+  const bad = models.filter(([who, d, z]) => !new RegExp(`/${who}-[0-9a-f]{10}\\.glb$`).test(d) || !new RegExp(`/${who}-zoom-[0-9a-f]{10}\\.glb$`).test(z)).map((m) => m[0]);
+  const got = await Promise.all(files.map(async (f) => { const r = await fetch(base + '/' + f); return [f, r.ok ? Buffer.from(await r.arrayBuffer()) : null]; })), same = new Set(got.map(([, b]) => b && b.toString('base64'))).size;
+  const near = got.filter(([f]) => !/-zoom-/.test(f)).reduce((n, [, b]) => n + (b ? b.length : 0), 0) / 1048576, most = Math.max(...got.map(([, b]) => (b ? b.length : 0))) / 1048576;
+  log(models.length === RING && !bad.length && got.every(([, b]) => b && b.subarray(0, 4).toString() === 'glTF') && same === files.length && near < 9 && most < 3.2, 'Each of the eleven has a model of their own', `${models.length} characters, ${near.toFixed(1)} MB in the circle, the largest finer one ${most.toFixed(1)} MB${bad.length ? ', wrong file for ' + bad.join() : ''}`);
+}
+if (!notMine()) { // a small model that never comes: the finer one takes the place in the circle, nobody is missing
+  let zoom = 0; const { ctx, p, errs } = await castPage(1280, { init: async (c) => { await c.route(/\/cast\/sket-(?!zoom)[^/]*\.glb/, (r) => r.abort()); await c.route(/\/cast\/sket-zoom/, (r) => (zoom++, r.continue())); }, reduced: true });
+  try {
+    await castReady(p); await p.waitForTimeout(2500); const shot = async () => (await p.screenshot()).toString('base64'), first = await shot(), gap = await differ(p, first, await shot()); const all = await settles(async () => differ(p, first, await shot()), (s) => zoom > 0 && s > gap + .02, 60000);
+    log(zoom > 0 && gap < .005 && all > gap + .02 && !errs.length, 'A character whose small model never comes is not missing from the circle', `${(gap * 100).toFixed(1)} % of the picture changes before, ${(all * 100).toFixed(1)} % when the finer one stands there`);
+  } catch (e) { log(false, 'A character whose small model never comes', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+for (const w of [390, 1440]) if (!notMine()) { // wide poses: whoever is in front, no staff, gun or donut is cut off by the edge of the screen
+  const { ctx, p, errs } = await castPage(w, { reduced: true }); const cut = [];
+  try {
+    await castReady(p); await p.waitForTimeout(4000);
+    for (let i = 1; i <= RING; i++) {
+      const n = await p.$eval(`.cc-hit:nth-child(${i})`, (e) => (e.click(), e.textContent)); await p.waitForTimeout(500); await p.keyboard.press('Escape'); await p.waitForTimeout(1500);
+      const most = await p.evaluate(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return Math.max(...[0, i.width - 2].map((x) => g.getImageData(x, i.height * .1 | 0, 2, i.height * .8 | 0).data.reduce((m, v, j) => (j % 4 < 3 ? Math.max(m, v) : m), 0))); }, (await p.screenshot()).toString('base64'));
+      if (most > 60) cut.push(`${n} in front: ${most}`);
+    }
+    log(!cut.length && !errs.length, `Nobody in the circle is cut off at the sides @${w}`, cut.join(', ') || `${RING} positions`);
+  } catch (e) { log(false, `Nobody in the circle is cut off at the sides @${w}`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
+if (!notMine()) { // one model is held up: the circle opens without it, that character still talks, and walks in when it arrives
+  const waiting = []; let held = true; const { ctx, p, errs } = await castPage(1280, { init: (c) => c.route(/\/cast\/sket-.*\.glb/, (r) => (held ? void waiting.push(r) : r.continue())) });
+  try {
+    await castReady(p); await p.waitForTimeout(1500); await p.$eval(hit('Sket'), (e) => e.click()); const a = await until(() => castState(p), (s) => s.open && s.on && s.name === 'Sket'); await p.waitForTimeout(2500);
+    await p.addStyleTag({ content: '.cc-env{visibility:hidden}.cc-env *{visibility:hidden!important}' }); // only who stands there counts, not the place
+    const shot = async () => (await p.screenshot()).toString('base64'), first = await shot(), none = await differ(p, first, await shot()); held = false; for (const r of waiting) await r.continue();
+    const one = await settles(async () => differ(p, first, await shot()), (s) => s > none + .05);
+    log(a.open && a.on && one > none + .05 && !errs.length, 'A character whose model is late still talks, and walks in when it arrives', `${Math.round(none * 100)} % of the picture changes before, ${Math.round(one * 100)} % when they are here${errs.length ? ', ' + errs[0] : ''}`);
+  } catch (e) { log(false, 'A character whose model is late', e.message.split('\n')[0]); }
+  await ctx.close();
+}
+if (!notMine()) { // a phone keeps the finer models of the last two only: all eleven together would fill its memory
+  const { ctx, p, errs } = await castPage(390, { init: (c) => c.addInitScript(() => { window.__tex = 0; const g = WebGL2RenderingContext.prototype, a = g.createTexture, b = g.deleteTexture; g.createTexture = function () { window.__tex++; return a.call(this); }; g.deleteTexture = function (t) { if (t) window.__tex--; return b.call(this, t); }; for (const k of ['drawElements', 'drawArrays']) g[k] = function () {}; }) });
+  try {
+    await castReady(p); await p.waitForTimeout(3000); const n = []; let got = 0; p.on('response', (r) => { if (/-zoom-.*\.glb/.test(r.url())) got++; });
+    await p.$eval('.cc-hit:nth-child(1)', (e) => e.click());
+    for (let i = 0; i < RING; i++) { await settles(async () => got, (g) => g > i); await p.waitForTimeout(1200); n.push(await p.evaluate(() => window.__tex)); if (i < RING - 1) await p.$eval('.cc-step[data-by="1"]', (e) => e.click()); }
+    log(got === RING && Math.max(...n.slice(3)) <= Math.max(...n.slice(0, 3)) + 4 && !errs.length, 'A phone lets go of the finer models of those who went back', `pictures in memory after each: ${n.join(' ')}`);
+  } catch (e) { log(false, 'A phone lets go of the finer models of those who went back', e.message.split('\n')[0]); }
+  await ctx.close();
+}
 for (const w of WIDTHS) { // everyone is shown in front of their own place, phones get the small picture, and it leaves with them
   if (notMine()) continue;
   const got = new Set(); const { ctx, p, errs } = await castPage(w, { init: (c) => c.on('request', (r) => /\/env-/.test(r.url()) && got.add(r.url().split('/').pop())) });
@@ -882,21 +935,21 @@ for (const w of WIDTHS) { // everyone is shown in front of their own place, phon
     await castReady(p); await p.waitForTimeout(1500); const before = got.size, seen = [];
     await p.$eval('.cc-hit:nth-child(1)', (e) => e.click()); await up();
     const place = await settles(() => share(p, p.locator('.cc-env')), (s) => s > .4), one = await share(p, p.locator('.cc-cv')); // nothing lies over the place, and someone stands there
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < RING; i++) {
       seen.push([await p.$eval('.cc-name', (e) => e.textContent.toLowerCase().split(' ').pop()), await up()]);
-      if (i < 11) { await p.$eval('.cc-step[data-by="1"]', (e) => e.click()); await p.waitForFunction((o) => { const i = document.querySelector('.cc-env img.on'); return i && !i.src.endsWith(o); }, seen[i][1]); }
+      if (i < RING - 1) { await p.$eval('.cc-step[data-by="1"]', (e) => e.click()); await p.waitForFunction((o) => { const i = document.querySelector('.cc-env img.on'); return i && !i.src.endsWith(o); }, seen[i][1]); }
     }
     const kept = await p.$$eval('.cc-env img', (e) => e.length); await p.keyboard.press('Escape');
     const left = await settles(() => p.$$eval('.cc-env img', (e) => e.filter((x) => +getComputedStyle(x).opacity > .01).length), (n) => !n), wrong = seen.filter(([n, f]) => !f.startsWith(`env-${n}-${w < 500 ? 'p-' : ''}`));
-    log(!before && !wrong.length && new Set(seen.map((x) => x[1])).size === 12 && place > .4 && one > .08 && kept <= 2 && !left && !errs.length, `Each of the twelve stands in front of their own place at ${w}`, `${seen.length - wrong.length} right, ${Math.round(place * 100)} % of the picture is the first place and ${Math.round(one * 100)} % the one in front of it, ${before} fetched before a click, ${kept} kept, ${left} left after going back${errs.length ? ', ' + errs[0] : ''}`);
-  } catch (e) { log(false, `Each of the twelve stands in front of their own place at ${w}`, e.message.split('\n')[0]); }
+    log(!before && !wrong.length && new Set(seen.map((x) => x[1])).size === RING && place > .4 && one > .08 && kept <= 2 && !left && !errs.length, `Each of the eleven stands in front of their own place at ${w}`, `${seen.length - wrong.length} right, ${Math.round(place * 100)} % of the picture is the first place and ${Math.round(one * 100)} % the one in front of it, ${before} fetched before a click, ${kept} kept, ${left} left after going back${errs.length ? ', ' + errs[0] : ''}`);
+  } catch (e) { log(false, `Each of the eleven stands in front of their own place at ${w}`, e.message.split('\n')[0]); }
   await ctx.close();
 }
 if (!notMine()) { // the picture of the place fails: the introduction still works, and it is asked for again next time
-  let n = 0; const { ctx, p, errs } = await castPage(1280, { init: (c) => c.route(/env-fot-/, (r) => (n++ ? r.continue() : r.abort())) });
+  let n = 0; const { ctx, p, errs } = await castPage(1280, { init: (c) => c.route(/env-sket-/, (r) => (n++ ? r.continue() : r.abort())) });
   try {
-    await castReady(p); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); const a = await settles(() => castState(p), (s) => s.open && s.on), dark = await p.$$eval('.cc-env img.on', (e) => e.length);
-    await p.keyboard.press('Escape'); await until(() => castState(p), (s) => !s.open); await p.$eval('.cc-hit:nth-child(2)', (e) => e.click()); const ok = await p.waitForFunction(() => { const i = document.querySelector('.cc-env img.on[src*="env-fot-"]'); return i && +getComputedStyle(i).opacity > .9; }).then(() => true, () => false);
+    await castReady(p); await p.$eval(hit('Sket'), (e) => e.click()); const a = await settles(() => castState(p), (s) => s.open && s.on), dark = await p.$$eval('.cc-env img.on', (e) => e.length);
+    await p.keyboard.press('Escape'); await until(() => castState(p), (s) => !s.open); await p.$eval(hit('Sket'), (e) => e.click()); const ok = await p.waitForFunction(() => { const i = document.querySelector('.cc-env img.on[src*="env-sket-"]'); return i && +getComputedStyle(i).opacity > .9; }).then(() => true, () => false);
     log(a.open && a.on && !dark && ok && !errs.length, 'An introduction still works when the picture of the place failed', `${a.name}, voice ${a.on}, picture the second time ${ok}${errs.length ? ', ' + errs[0] : ''}`);
   } catch (e) { log(false, 'An introduction still works when the picture of the place failed', e.message.split('\n')[0]); }
   await ctx.close();
@@ -905,8 +958,8 @@ if (!notMine()) { // less motion: the light behind someone leaves with them, and
   const { ctx, p, errs } = await castPage(1280, { reduced: true });
   const red = async () => { const b = await p.screenshot(); return p.evaluate(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'), w = i.width, h = i.height; c.width = 80; c.height = h * .2 | 0; const g = c.getContext('2d'); g.drawImage(i, -w * .594 | 0, -h * .5 | 0); const d = g.getImageData(0, 0, 80, c.height).data; let r = 0; for (let k = 0; k < d.length; k += 4) r += d[k] - d[k + 1]; return r / d.length * 4; }, b.toString('base64')); };
   try {
-    await castReady(p); await p.waitForTimeout(1500); await p.$eval('.cc-hit:nth-child(5)', (e) => e.click()); await p.waitForSelector('.cc-env img.on'); await p.waitForTimeout(800); await p.keyboard.press('Escape');
-    const a = await settles(red, (r) => r < 6); log(a < 6 && !errs.length, 'With less motion no light stays behind after going back', `red over green ${a.toFixed(1)}${errs.length ? ', ' + errs[0] : ''}`);
+    await castReady(p); await p.waitForTimeout(1500); const was = await red(); /* the one already in front, so that the circle stands as before afterwards */ await p.$eval('.cc-hit:nth-child(1)', (e) => e.click()); await p.waitForSelector('.cc-env img.on'); await p.waitForTimeout(800); await p.keyboard.press('Escape');
+    const a = await settles(red, (r) => Math.abs(r - was) < 3); log(Math.abs(a - was) < 3 && !errs.length, 'With less motion no light stays behind after going back', `red over green ${was.toFixed(1)} before, ${a.toFixed(1)} after${errs.length ? ', ' + errs[0] : ''}`);
   } catch (e) { log(false, 'With less motion no light stays behind after going back', e.message.split('\n')[0]); }
   await ctx.close();
 }
@@ -927,7 +980,8 @@ for (const [name, opts] of [['Without WebGL', { noGl: true }], ['With ?cast=0', 
     await p.waitForFunction(() => { const c = document.querySelector('[data-voice-card]'); return c && c.getClientRects().length && !document.querySelector('.cc'); });
     await p.locator('[data-voice-card]').first().click();
     const r = await until(() => p.evaluate(() => ({ n: [...document.querySelectorAll('[data-voice-card]')].filter((e) => e.getClientRects().length).length, on: window.__played.length })), (r) => r.on > 0);
-    log(r.n === 12 && r.on > 0, `${name} the twelve cards are there and play`, `${r.n} cards`);
+    const says = await castSays(p);
+    log(r.n === 12 && r.on > 0 && says === 'Twelve voices — ten', `${name} the twelve cards are there and play`, `${r.n} cards; “${says}”`);
   } catch (e) { log(false, `${name} the twelve cards are there and play`, e.message.split('\n')[0]); }
   await ctx.close();
 }

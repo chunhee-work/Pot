@@ -1,12 +1,14 @@
-/* Land of Hope, "Press play. Meet the cast.": the twelve characters stand in a circle that turns slowly.
+/* Land of Hope, "Press play. Meet the cast.": the characters stand in a circle that turns slowly.
    Click one: it lifts off, comes forward, says its line, and the words light up as they are spoken.
    ?cast=a  the title stands inside the circle and they walk round it (default)
    ?cast=b  seen from above; the chosen one floats up in the middle
    ?cast=c  they float in a tilted ring among the floating islands, every face turned to you
    ?cast=0  the twelve cards, as before
    The cards stay in the page: they come back if WebGL or the models fail, and when printing.
-   To give a character its own model: add the file to MODELS and put its key in that character's m.
-   Models: .glb, Y up, face to +Z, origin on the ground between the feet, about 1 unit tall. */
+   Everyone has a model of their own in MODELS, under the name of their voice file.
+   Models: .glb, Y up, face to +Z, origin on the ground between the feet, about 1 unit tall.
+   Somebody whose model is not finished has wait: 1 and is left out; how many stand in the circle follows from that
+   (the words above it say eleven: data-cast-n in the page). */
 (function () {
   if (window.__cast) return; window.__cast = 1; // the page runtime runs this file twice: one copy is enough
   var root = document.documentElement, look = root.getAttribute('data-castv');
@@ -18,60 +20,71 @@
   var BUNDLE = 'assets/gameui/three-ec08179080.js';
   /* d the model in the circle, z a finer one that takes over when the character is chosen (optional) */
   var MODELS = {
-    fot: { d: 'assets/cast/fot-d9fa74bff8.glb', z: 'assets/cast/fot-zoom-9bb29204a4.glb' }
+    zeyo: { d: 'assets/cast/zeyo-8b43cda5de.glb', z: 'assets/cast/zeyo-zoom-4fcc5314fa.glb' },
+    sket: { d: 'assets/cast/sket-898b51ea2e.glb', z: 'assets/cast/sket-zoom-c35e7d73d0.glb' },
+    gst: { d: 'assets/cast/gst-d36108fbc8.glb', z: 'assets/cast/gst-zoom-2e90dfb612.glb' },
+    ketdonut: { d: 'assets/cast/ketdonut-8511f222ae.glb', z: 'assets/cast/ketdonut-zoom-78995fcd80.glb' },
+    lychee: { d: 'assets/cast/lychee-33f918125e.glb', z: 'assets/cast/lychee-zoom-12451bab2b.glb' },
+    ccats: { d: 'assets/cast/ccats-c3d34ec4d8.glb', z: 'assets/cast/ccats-zoom-cf665a040f.glb' },
+    wick: { d: 'assets/cast/wick-e6a4a37691.glb', z: 'assets/cast/wick-zoom-4d01fd192a.glb' },
+    hearta: { d: 'assets/cast/hearta-6506717dcf.glb', z: 'assets/cast/hearta-zoom-d3ea2403e2.glb' },
+    keeper: { d: 'assets/cast/keeper-a8a6da90fe.glb', z: 'assets/cast/keeper-zoom-6c86c8d41e.glb' },
+    froak: { d: 'assets/cast/froak-9b7cb37c7e.glb', z: 'assets/cast/froak-zoom-64c88b3b8f.glb' },
+    ecox: { d: 'assets/cast/ecox-4c2b006408.glb', z: 'assets/cast/ecox-zoom-4d9ff38d91.glb' }
   };
-  /* s voice file, n name, r who they are, c the colour of their artwork, m model,
+  /* s voice file, n name, r who they are, c the colour of their artwork, h how tall in the circle (1 = like most), up how far off the ground, f how far it turns to face the visitor,
+     g the light of its place: key, its side, from behind left and right, sky, ground, how bright,
      l the line they say, t when each word starts (s), e loudness every 50 ms (0-z) */
   var CAST = [
-    { s: 'zeyo', n: 'Zeyo', r: 'Origami master', c: '#e9b26a', m: 'fot', p: ['58a9efe61e', 'p-05fe7e8120'],
+    { s: 'zeyo', n: 'Zeyo', r: 'Origami master', c: '#e9b26a', f: .06, g: ['#ffdcae', 4, '#ffbf6e', '#ffd999', '#8f6f4c', '#4a3018', .95], p: ['58a9efe61e', 'p-05fe7e8120'],
       l: "Watch closely. One fold, and the paper becomes whatever I tell it to be. A dragon? A crane? Try to keep up.",
       t: [0.0,0.54,1.74,2.08,2.92,3.02,3.16,3.5,4.02,4.76,5.14,5.36,5.54,5.64,7.2,7.28,8.42,8.46,9.68,9.86,10.0,10.2],
       e: '00027homlc6898xzzn33aja42000000000016bnqtuk1qzzzp410000004figg4045ls2cue8m59doqprrc23000047ahslqr9wztkg22oopxg1g9cd4220000000000211ve0hg00133212pmacxxnilbwrk5000000009m3ec6rqkmptnj90000000000029bolnvb4nzk0vqmb40210' },
-    { s: 'fot', n: 'Fot', r: 'Ramen ninja', c: '#a678ff', m: 'fot', p: ['0a08ef3ca8', 'p-e329f3cc00', '100%'],
-      l: "Hot bowl coming through. Here, taste this. Go on, try it. It's my best one yet. I think you're really gonna like it.",
-      t: [0.0,0.32,0.62,0.96,1.66,2.02,2.14,2.84,2.94,3.28,3.44,3.8,3.94,4.08,4.36,4.62,5.16,5.28,5.46,5.76,5.96,6.18,6.48],
-      e: '004zsq20dqoged58zlcg71hvjled30008zuh6101npj00bo610000000ayqjffhe37yyn9d40000i62ahe40xji009miegjisc400004lb0hd82df86dzdae6ezde9gjnd1651000' },
-    { s: 'sket', n: 'Sket', r: 'Samurai cat', c: '#7fc4b6', m: 'fot', p: ['9147d6e71d', 'p-fb1e679b34'],
+    { s: 'sket', n: 'Sket', r: 'Samurai cat', c: '#7fc4b6', f: .1, g: ['#fff0dc', -4, '#cfdcec', '#ffe9cc', '#a9b4c4', '#6b5a44', 1], p: ['9147d6e71d', 'p-fb1e679b34'],
       l: "A blade is patience. Strike only when the moment is certain.",
       t: [0.0,0.26,0.62,0.92,2.74,2.8,3.2,3.5,3.66,3.94,4.26],
       e: '002dcamyzwphb5496112bjga8753100012100000000000000153ozyue6yzxwtuwvljsnmjkmqroiedb2595124iog455542' },
-    { s: 'ccats', n: 'Ccats', r: 'Café keeper', c: '#e0924e', m: 'fot', p: ['5566bd8a08', 'p-3871991200'],
-      l: "Pull up a stool, friend. First cup's always on the house here.",
-      t: [0.0,0.28,0.4,0.54,0.82,1.92,2.08,2.5,2.76,3.02,3.14,3.42],
-      e: '0007tzz6gojc4otmd8322dhhgie20000000002yzi36kys29gosuopqsbkqnonoqrpg8587nf964' },
-    { s: 'ketdonut', n: 'Ketdonut', r: 'Donut baker', c: '#ff86b4', m: 'fot', p: ['0b2096b27d', 'p-b5123dd28a'],
-      l: "Fresh, warm, and just a little bit magic. Quick, before they vanish!",
-      t: [0.84,1.9,2.76,2.84,3.02,3.22,3.54,3.8,5.06,5.68,5.98,6.22],
-      e: '000011fn1bb15000100000000ozzz31111035dhelrmla300000027882ch302b9763chnqn1gng109myum804100000000000000018rl201100001811rvvcmp3pwzzfm81222100000' },
-    { s: 'gst', n: 'GST', r: 'Street electrician', c: '#4aa3ff', m: 'fot', p: ['a6df0eb90c', 'p-62dcf0c9c1'],
-      l: "Heh, stand back and watch this. One touch from me and the whole street lights up. Yeah, I'm kind of a big deal around here.",
-      t: [0.0,0.6,0.94,1.24,1.44,1.68,2.6,2.86,3.08,3.34,3.58,3.78,3.92,4.18,4.62,4.92,5.86,6.66,7.04,7.24,7.38,7.48,7.66,7.9,8.18],
-      e: '01gmb60002330005pmih9xllh2defmqtj7209knh5300000000007tzui81qxr252rhizztrbiniid8pwzzzl1125itm54jtmf102lle900000000000000002ipke833100006cmune25ummkfb83nn726smjcabca74256531' },
-    { s: 'hearta', n: 'Hearta', r: 'Guardian healer', c: '#d884ff', m: 'fot', p: ['f50a477ac9', 'p-26afbb3e8a'],
-      l: "There, there. You're safe now. Rest, little one.",
-      t: [0.0,0.78,1.92,2.22,2.46,4.44,4.9,4.96],
-      e: '008muxzz3fhfe9763100000000000000000000007zqg202bda443prlihc931000000000000000000000004nvyzuka41436o7eeec99a734' },
-    { s: 'ecox', n: 'Ecox', r: 'Field medic', c: '#3fe0c2', m: 'fot', p: ['6e67eec499', 'p-ffc71211c5'],
-      l: "It's okay, hold still for me. You're doing great. Almost done now. All better in three, two, one.",
-      t: [0.0,0.36,0.88,1.06,1.38,1.6,2.5,2.62,2.86,4.02,4.26,4.6,5.9,6.3,6.6,7.04,8.24,10.14],
-      e: '001g202ia51donoj346zr10005qs80droeba82000000000001yo24qzzzq2ggc62011100000000004pszzn5000eruzmb99756310000000000000000000dsvxta0tmqiwsqh0fffe20039fgfhom500000000000000000000123ovleabhd1000000000000000000000000kyzoeb84221100000000000000' },
-    { s: 'froak', n: 'Froak', r: 'River sage', c: '#86c48a', m: 'fot', p: ['dec7569cee', 'p-d0e48f6473'],
-      l: "Patience, young one. Do not force the river. Even an old frog learns to flow with it.",
-      t: [0.0,1.34,1.36,2.62,2.7,2.98,3.54,3.86,5.4,5.54,5.8,6.22,6.7,7.18,7.54,7.84,8.14],
-      e: '000022ozzka9a58543122227bbb4223454212100000000000007lzzzul703232btj7323b611db598225663100000093000011111002bjd5dfhgf78isuzyk733bxomjb8631599ab8887916f3217caa7737939f700' },
-    { s: 'lychee', n: 'Lychee', r: 'Orchard keeper', c: '#ff5a52', m: 'fot', p: ['44db27b9ae', 'p-7fa90a153c'],
+    { s: 'lychee', n: 'Lychee', r: 'Orchard keeper', c: '#ff5a52', f: 0, g: ['#ffe6c4', 4, '#e9d2c0', '#ffdf9f', '#b9a894', '#5a4a30', 1], p: ['44db27b9ae', 'p-7fa90a153c'],
       l: "Give it sun and time, and even the smallest seed turns red and sweet.",
       t: [0.0,0.28,0.4,0.76,1.06,1.9,2.04,2.34,2.56,3.08,3.74,4.22,4.64,5.14],
       e: '001uzkzd102monotrb3rpg24aeaacffc110005gi60enrpzzun6002rpiigghd1001000687698540022bknm5aaeecb98540000cmj1006b4000000' },
-    { s: 'wick', n: 'Wick', r: 'Young inventor', c: '#ffb250', m: 'fot', p: ['75e94b28a5', 'p-883545c5b7'],
+    { s: 'ccats', n: 'Ccats', r: 'Café keeper', c: '#e0924e', f: .36, g: ['#ffdcb0', -4, '#ffbe74', '#dfe9f8', '#8f8070', '#5c3c20', 1], p: ['5566bd8a08', 'p-3871991200'],
+      l: "Pull up a stool, friend. First cup's always on the house here.",
+      t: [0.0,0.28,0.4,0.54,0.82,1.92,2.08,2.5,2.76,3.02,3.14,3.42],
+      e: '0007tzz6gojc4otmd8322dhhgie20000000002yzi36kys29gosuopqsbkqnonoqrpg8587nf964' },
+    { s: 'gst', n: 'GST', r: 'Street electrician', c: '#4aa3ff', f: .36, g: ['#cfe0ff', -4, '#4f9dff', '#ffb878', '#3a5488', '#1c2740', .92], p: ['a6df0eb90c', 'p-62dcf0c9c1'],
+      l: "Heh, stand back and watch this. One touch from me and the whole street lights up. Yeah, I'm kind of a big deal around here.",
+      t: [0.0,0.6,0.94,1.24,1.44,1.68,2.6,2.86,3.08,3.34,3.58,3.78,3.92,4.18,4.62,4.92,5.86,6.66,7.04,7.24,7.38,7.48,7.66,7.9,8.18],
+      e: '01gmb60002330005pmih9xllh2defmqtj7209knh5300000000007tzui81qxr252rhizztrbiniid8pwzzzl1125itm54jtmf102lle900000000000000002ipke833100006cmune25ummkfb83nn726smjcabca74256531' },
+    { s: 'ketdonut', n: 'Ketdonut', r: 'Donut baker', c: '#ff86b4', h: .92, up: .04, f: .24, g: ['#ffdcc4', 4, '#ffb39a', '#ffc07c', '#a07468', '#6b4030', 1], p: ['0b2096b27d', 'p-b5123dd28a'],
+      l: "Fresh, warm, and just a little bit magic. Quick, before they vanish!",
+      t: [0.84,1.9,2.76,2.84,3.02,3.22,3.54,3.8,5.06,5.68,5.98,6.22],
+      e: '000011fn1bb15000100000000ozzz31111035dhelrmla300000027882ch302b9763chnqn1gng109myum804100000000000000018rl201100001811rvvcmp3pwzzfm81222100000' },
+    { s: 'keeper', n: 'Old Keeper', r: 'Keeper of the town', c: '#f2c57c', h: .96, f: .3, g: ['#ffd9a4', 4, '#6f9be0', '#ffb552', '#3c527c', '#5a3a1c', .9], p: ['174f2f86c6', 'p-225248fba1'],
+      l: "Rest now, travelers. This town remembers every name that ever mattered.",
+      t: [0.0,0.44,1.28,2.52,2.78,3.24,3.96,4.58,5.06,5.58,6.08],
+      e: '00edkwzw11014zzzytqlg246qpke4caa97773000000000009hamyh100003jqrrplifjihmronemnmla0400aqm9eurnjnsmifdaba92002cgd51002psf39a9beeca465330' },
+    { s: 'froak', n: 'Froak', r: 'River sage', c: '#86c48a', h: .96, f: .04, g: ['#fff2e2', -4, '#d5e4f2', '#ffe2ba', '#a4b4c0', '#62583c', .9], p: ['dec7569cee', 'p-d0e48f6473'],
+      l: "Patience, young one. Do not force the river. Even an old frog learns to flow with it.",
+      t: [0.0,1.34,1.36,2.62,2.7,2.98,3.54,3.86,5.4,5.54,5.8,6.22,6.7,7.18,7.54,7.84,8.14],
+      e: '000022ozzka9a58543122227bbb4223454212100000000000007lzzzul703232btj7323b611db598225663100000093000011111002bjd5dfhgf78isuzyk733bxomjb8631599ab8887916f3217caa7737939f700' },
+    { s: 'wick', n: 'Wick', r: 'Young inventor', c: '#ffb250', h: .92, f: .05, g: ['#ffe2c4', 4, '#86a4e4', '#c9b4d4', '#50649a', '#463a34', .9], p: ['75e94b28a5', 'p-883545c5b7'],
       l: "I built it myself, out of the broken pieces nobody wanted. Do you really think it'll fly?",
       t: [0.0,0.2,1.56,1.76,3.3,3.46,3.56,3.66,4.0,4.5,4.82,6.64,6.76,7.02,8.46,8.88,9.12],
       e: 'zzn60000000000000000000005h96zv71pp0eji601hhfa500000000000000000005xzy6lm1izzl0erl322ic05oc1inpbphmcbjjga14411000000000000000000000008iixnc3000000000000000000007dpk86egpdmka00imcdmgb1009cb9779500' },
-    { s: 'keeper', n: 'Old Keeper', r: 'Keeper of the town', c: '#f2c57c', m: 'fot', p: ['174f2f86c6', 'p-225248fba1'],
-      l: "Rest now, travelers. This town remembers every name that ever mattered.",
-      t: [0.0,0.44,1.28,2.52,2.78,3.24,3.96,4.58,5.06,5.58,6.08],
-      e: '00edkwzw11014zzzytqlg246qpke4caa97773000000000009hamyh100003jqrrplifjihmronemnmla0400aqm9eurnjnsmifdaba92002cgd51002psf39a9beeca465330' }
-  ];
+    { s: 'hearta', n: 'Hearta', r: 'Guardian healer', c: '#d884ff', f: .14, g: ['#ffe0d2', 4, '#ff9fb0', '#ffe3c0', '#a4707a', '#5c3438', .96], p: ['f50a477ac9', 'p-26afbb3e8a'],
+      l: "There, there. You're safe now. Rest, little one.",
+      t: [0.0,0.78,1.92,2.22,2.46,4.44,4.9,4.96],
+      e: '008muxzz3fhfe9763100000000000000000000007zqg202bda443prlihc931000000000000000000000004nvyzuka41436o7eeec99a734' },
+    { s: 'ecox', n: 'Ecox', r: 'Field medic', c: '#3fe0c2', f: .4, g: ['#ffeacb', 4, '#d9a468', '#ffe2ac', '#7c6a54', '#4c3620', .92], p: ['6e67eec499', 'p-ffc71211c5'],
+      l: "It's okay, hold still for me. You're doing great. Almost done now. All better in three, two, one.",
+      t: [0.0,0.36,0.88,1.06,1.38,1.6,2.5,2.62,2.86,4.02,4.26,4.6,5.9,6.3,6.6,7.04,8.24,10.14],
+      e: '001g202ia51donoj346zr10005qs80droeba82000000000001yo24qzzzq2ggc62011100000000004pszzn5000eruzmb99756310000000000000000000dsvxta0tmqiwsqh0fffe20039fgfhom500000000000000000000123ovleabhd1000000000000000000000000kyzoeb84221100000000000000' },
+    { s: 'fot', wait: 1, n: 'Fot', r: 'Ramen ninja', c: '#a678ff', p: ['0a08ef3ca8', 'p-e329f3cc00', '100%'],
+      l: "Hot bowl coming through. Here, taste this. Go on, try it. It's my best one yet. I think you're really gonna like it.",
+      t: [0.0,0.32,0.62,0.96,1.66,2.02,2.14,2.84,2.94,3.28,3.44,3.8,3.94,4.08,4.36,4.62,5.16,5.28,5.46,5.76,5.96,6.18,6.48],
+      e: '004zsq20dqoged58zlcg71hvjled30008zuh6101npj00bo610000000ayqjffhe37yyn9d40000i62ahe40xji009miegjisc400004lb0hd82df86dzdae6ezde9gjnd1651000' }
+  ].filter(function (o) { return !o.wait; });
   var N = CAST.length, TAU = Math.PI * 2, STEP = TAU / N;
   var calm = matchMedia('(prefers-reduced-motion: reduce)'), reduce = calm.matches;
   if (calm.addEventListener) calm.addEventListener('change', function () { reduce = calm.matches; kick(); });
@@ -138,7 +151,7 @@
       var b = el('button', 'cc-hit'); b.type = 'button'; b.setAttribute('aria-label', o.n + ', ' + o.r.toLowerCase() + '. Play voice');
       b.appendChild(el('span', '', o.n)); b.style.setProperty('--c', o.c);
       b.addEventListener('click', function () { if (!moved) pick(i, true); });
-      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = i; setTimeout(function () { if (over === i && ready) place(i); }, 120); kick(); } });
+      b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = i; setTimeout(function () { if (over === i && ready) { place(i); finer(i); } }, 120); kick(); } });
       b.addEventListener('pointerleave', function () { if (over === i) { over = -1; kick(); } });
       b.addEventListener('focus', function () { if (b.matches(':focus-visible')) { keyed = i; kick(); } });
       b.addEventListener('blur', function () { if (keyed === i) { keyed = -1; kick(); } });
@@ -177,7 +190,7 @@
     box.classList.add('is-in'); card.inert = false; hits.inert = true;
     /* restart the text entrance */
     card.classList.remove('go'); void card.offsetWidth; card.classList.add('go');
-    say(i); finer(); go(i); kick();
+    say(i); finer(i); go(i); kick();
     if (byHit) focusOn(ui.play, 0);
   }
   /* the place each one lives in: fetched when the mouse is on them or they are chosen, shown once it can be drawn whole */
@@ -292,9 +305,10 @@
       'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*5.)*(1.-.7*foot);',
       /* the line lights up round whoever is pointed at */
       'sh*=1.-.9*foot;c+=uC[i]*uP[i].w*exp(-d*d*3.);'][glow - 1];
-    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 }, uL: { value: 1 } }, [
-      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS,uL;uniform vec3 uW;',
-      'vec2 q=vec2(vP.x,-vP.y);float sh=1.;for(int i=0;i<' + N + ';i++){float r=length(q-uP[i].xy),d=r/uP[i].z,foot=exp(-r*r*26.);' + body + '}' +
+    floor = new T.Mesh(new T.PlaneGeometry(14, 14), light({ uA: { value: 0 }, uP: { value: P }, uC: { value: K }, uR: { value: 3 }, uE: { value: 1 }, uW: { value: new T.Color(WARM) }, uS: { value: 0 }, uL: { value: 1 }, uS1: { value: 0 }, uK: { value: new T.Vector2(.707, -.707) }, uO: { value: P.map(function () { return 0; }) } }, [
+      'uniform vec4 uP[' + N + '];uniform vec3 uC[' + N + '];uniform float uR,uE,uS,uL,uS1,uO[' + N + '];uniform vec2 uK;uniform vec3 uW;',
+      'vec2 q=vec2(vP.x,-vP.y);float sh=1.;for(int i=0;i<' + N + ';i++){float r=length(q-uP[i].xy),d=r/uP[i].z,foot=exp(-r*r*26.);vec2 v=q-uP[i].xy;float al=dot(v,uK),ac=dot(v,vec2(-uK.y,uK.x));sh*=1.-.8*uP[i].z*uO[i]*exp(-ac*ac*20.)*smoothstep(-.12,.1,al)*exp(-max(al,0.)*1.5);' + body + '}' +
+      'vec2 pa=q-vec2(0.,uR*uE),pb=q-vec2(.75*uR,-.45*uR*uE);pa*=3.05/uR;pb*=3.05/uR;pa.x*=.8;pa.y/=uE;float st=length(vec2(q.x,q.y/uE))/uR;c+=uL*uS1*sh*(uW*(smoothstep(2.3,.5,length(pa))*.2+exp(-dot(pa,pa)*.55)*.1+exp(-st*st*1.5)*.05)+vec3(.35,.5,1.)*smoothstep(2.4,.3,length(pb))*.24);' +
       (glow > 1 ? 'float e=length(vec2(q.x,q.y/uE))-uR,l=abs(e),fr=mix(.12,1.,smoothstep(-1.,1.,q.y/(uR*uE)));float sw=smoothstep(uS+.05,uS-.05,abs(atan(q.x,-q.y))/3.14159);c+=uW*uL*sh*sw*fr*(exp(-l*l*2600.)*1.1+exp(-l*22.)*.3+exp(-l*4.5)*.1);' : '')]));
     floor.rotation.x = -Math.PI / 2; floor.position.y = .003; floor.renderOrder = -2; sc.add(floor);
   }
@@ -313,23 +327,32 @@
       'c=mix(uW,uC,.45)*((exp(-e*e*24000.)*1.1+exp(-e*30.)*(.34+uV*.5)+exp(-e*7.)*(.1+uV*.16))*smoothstep(-.42,.5,vP.y+vP.x*.35)+exp(-g*70.)*.5+exp(-g*14.)*.14);'][glow - 1] + ground]));
     q.renderOrder = -1; q.visible = false; sc.add(q); return q;
   }
+  var here = 0;
+  function fetchOne(i, n) {
+    ld.load(MODELS[CAST[i].s][n < 5 ? 'd' : 'z'], function (m) { /* a small file that never comes: the finer one stands in for it */ if (dead) return; enter(S[i], m.scene); if (++here === Math.min(5, N)) open(); }, null, function (e) {
+      if (dead) return; if (n > 2 && !ready) return give(e); if (n < 6) setTimeout(function () { fetchOne(i, n + 1); }, 400 * n * n);
+    });
+  }
   function build(g3) {
     G = g3; T = G.THREE;
     r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
     r.setClearColor(0, 0); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); give('context lost'); });
     sc = new T.Scene(); cam = new T.PerspectiveCamera(24, 1.6, .1, 60);
-    sc.environment = new T.PMREMGenerator(r).fromScene(new G.RoomEnvironment(), .04).texture;
-    /* one warm key from the front left, two cool strips from behind for the outline */
-    [[0xfff1de, 2.6, -4, 6, 7], [0xbfd0ff, 2.2, 5, 3.5, -6], [0xffffff, 1.3, -6, 3, -4]].forEach(function (a) { var q = new T.DirectionalLight(a[0], a[1]); q.position.set(a[2], a[3], a[4]); sc.add(q); });
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; sc.environment = studio();
+    /* The lamps hang still and never turn with anyone: whoever walks or turns moves through their light, and the shine and the shadows wander over them.
+       A key from the side that throws shadows, two from behind for the edges. In the circle they are a stage, with someone chosen they are that place */
+    [['#ffe4c4', 2.6, -6, 6, 3.4], ['#ffc88c', 7, -6, 4, -5], ['#8fb0ff', 10, 6, 4, -5]].forEach(function (a) { var q = new T.DirectionalLight(a[0], a[1]); q.position.set(a[2], a[3], a[4]); sc.add(q, q.target); lamps.push({ q: q, c: q.color.clone(), i: a[1], x: a[2], p: q.position.clone() }); });
+    var sun = lamps[0].q; sun.castShadow = true; sun.shadow.mapSize.setScalar(innerWidth < 760 ? 1024 : 2048); sun.shadow.camera.near = 1; sun.shadow.camera.far = 24; sun.shadow.bias = -.0006; sun.shadow.normalBias = .018; sun.shadow.radius = 3;
+    /* and two over the circle: a warm one on the place in front, a cool one far back on the right */
+    [['#ffd9a8', 11, -3.4, 5, 8.6, -.05, 1, .2], ['#7c9fff', 12, 6.4, 4.4, -2.2, .7, -.4, .26]].forEach(function (a) { var q = new T.SpotLight(a[0], a[1], 0, a[7], 1, 0); q.position.set(a[2], a[3], a[4]); sc.add(q, q.target); cones.push({ q: q, i: a[1], x: a[5], z: a[6] }); });
+    air = new T.HemisphereLight(0, 0, 0); sc.add(air);
     size();
     /* turning the phone moves the page under the visitor: keep the open introduction on screen */
     var vw = root.clientWidth; addEventListener('resize', function () { if (root.clientWidth === vw) return; vw = root.clientWidth; if (sel >= 0 && !dead) scrollBy({ top: box.getBoundingClientRect().top, behavior: 'instant' }); });
-    var keys = {}; CAST.forEach(function (o) { keys[o.m] = 1; }); keys = Object.keys(keys);
-    var left = keys.length, got = {}; ld = new G.GLTFLoader().setMeshoptDecoder(G.MeshoptDecoder);
-    keys.forEach(function (k) {
-      ld.load(MODELS[k].d, function (m) { got[k] = stand(m.scene); if (!--left) stage(got); }, null, function (e) { give(e); });
-    });
+    ld = new G.GLTFLoader().setMeshoptDecoder(G.MeshoptDecoder); stage();
+    /* whoever stands in front is asked for first; the circle opens with the first five, the others walk in as they arrive */
+    CAST.map(function (o, i) { return i; }).sort(function (a, b) { return Math.cos(b * STEP) - Math.cos(a * STEP); }).forEach(function (i) { fetchOne(i, 1); });
     new IntersectionObserver(function (es) {
       var e = es[es.length - 1]; seen = e.isIntersecting;
       if (seen) { if (ready && !born) born = 1; kick(); } else back(false);
@@ -341,27 +364,56 @@
     /* iOS drops the frame stream around scroll momentum and does not always hand it back */
     var was = -1; setInterval(function () { if (dead || !seen || document.hidden) { was = -1; return; } if (was === ticks) { raf = 0; kick(); } was = ticks; }, 1500);
   }
+  /* the light goes over from the stage to the place of whoever is chosen, and from place to place */
+  var lamps = [], cones = [], air, spot, glare = 1, back1 = { value: null }, back2 = { value: null };
+  /* what shiny things mirror: a dark room with a few long lamps, so that a turn sends a streak of light over metal, leather and hair */
+  function studio() {
+    var q = new T.Scene(), g = new T.BoxGeometry(1, 1, 1);
+    [[0, 0, 0, 30, 20, 30, .3], [-9, 5, 5, .4, 9, 1.2, 60], [9, 4, 2, .4, 9, .8, 36], [0, 9.4, 1, 9, .4, 1.4, 22], [-7, 3, -11, 1.6, 9, .4, 22], [8, 4, -11, 1.6, 9, .4, 22], [2.5, 2, 13, 3, 4, .4, 3]].forEach(function (a, i) {
+      var m = new T.Mesh(g, new T.MeshBasicMaterial({ side: i ? T.FrontSide : T.BackSide })); m.material.color.setScalar(a[6]); m.position.set(a[0], a[1], a[2]); m.scale.set(a[3], a[4], a[5]); q.add(m);
+    });
+    return new T.PMREMGenerator(r).fromScene(q, .015).texture;
+  }
+  function lightUp(K, dt) {
+    if (sel >= 0) {
+      var g = CAST[sel].g, t = spot && K > .05 && !reduce ? 1 - Math.exp(-dt * 5) : 1;
+      if (!spot) spot = [0, 2, 3, 4, 5].map(function () { return new T.Color(); }).concat(0);
+      [0, 2, 3, 4, 5].forEach(function (n, i) { spot[i].lerp(tint.set(g[n]), t); }); spot[5] = mix(spot[5], g[1], t); glare = mix(glare, g[6], t);
+    }
+    /* the lamps keep their direction; the key only looks at the part of the room where someone stands, for a sharp shadow */
+    var me = sel >= 0 ? S[sel] : was, mid = me && me.g.position; if (sel >= 0) was = me;
+    lamps.forEach(function (l, i) {
+      if (spot) l.q.color.copy(l.c).lerp(spot[i], K); l.q.intensity = mix(l.i, [6.4, 9, 9][i], K);
+      if (!i) { l.p.x = mix(l.x, spot ? spot[5] * 1.35 : l.x, K); if (mid) l.q.target.position.set(mid.x * K, mix(.5, mid.y + C.S * .5, K), mid.z * K); else l.q.target.position.set(0, .5, 0); }
+      l.q.position.copy(l.p).add(l.q.target.position);
+    });
+    var sh = lamps[0].q.shadow.camera, half = mix(Math.max(C.R * (C.E || 1), C.R) + 1, C.S * 1.05, K); if (Math.abs(sh.right - half) > .001) { sh.left = sh.bottom = -half; sh.right = sh.top = half; sh.updateProjectionMatrix(); }
+    cones.forEach(function (c) { c.q.intensity = c.i * (1 - K); c.q.target.position.set(c.x * C.R, .5, c.z * C.R * (C.E || 1)); });
+    if (!back1.value) { back1.value = new T.Vector3(); back2.value = new T.Vector3(); }
+    back1.value.copy(lamps[1].p).transformDirection(cam.matrixWorldInverse); back2.value.copy(lamps[2].p).transformDirection(cam.matrixWorldInverse);
+    if (!spot) return;
+    air.color.copy(spot[3]); air.groundColor.copy(spot[4]); air.intensity = .45 * K;
+  }
   /* one dimmer per character, on the finished colour, so that skin, cloth and metal go dark together;
      the copy in the floor also fades with depth */
   function dimmer(m, mir) {
-    var u = { value: 1, rim: { value: new T.Vector3() }, fade: { value: 1 }, m: m }; m.forceSinglePass = true;
+    var u = { value: 1, rim: { value: new T.Vector3() }, fade: { value: 1 }, m: m, e: m.envMapIntensity *= .11 }; m.roughness *= .84; m.forceSinglePass = true;
     /* a reflection only adds light: where it is dark the floor stays as it is, instead of turning into a hole */
     if (mir) { m.transparent = true; m.blending = T.CustomBlending; m.blendEquation = T.MaxEquation; m.blendEquationAlpha = T.AddEquation; m.blendSrc = m.blendDst = T.OneFactor; m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; }
     m.onBeforeCompile = function (s) {
-      s.uniforms.uLit = u; s.uniforms.uRim = u.rim; s.uniforms.uFade = u.fade;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit,uFade;uniform vec3 uRim;' + (mir ? 'varying float vFl;' : ''))
+      s.uniforms.uLit = u; s.uniforms.uRim = u.rim; s.uniforms.uFade = u.fade; s.uniforms.uB1 = back1; s.uniforms.uB2 = back2;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit,uFade;uniform vec3 uRim,uB1,uB2;' + (mir ? 'varying float vFl;' : ''))
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n' + (mir ? 'gl_FragColor.rgb*=uLit*.5*pow(clamp(1.+vFl*1.5,0.,1.),2.2);'
-          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));if(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*mix(.3,1.,smoothstep(-.5,.8,rn.y));gl_FragColor.a=uFade;'));
+          : 'vec3 rn=normalize(vNormal);float rd=dot(rn,normalize(vViewPosition)),re=smoothstep(.45,1.,1.-abs(rd));\n#ifdef USE_AOMAP\nre*=texture2D(aoMap,vAoMapUv).r;\n#endif\nif(rd<0.)rn=-rn;gl_FragColor.rgb=gl_FragColor.rgb*uLit+uRim*re*re*1.5*(max(dot(rn,uB1),0.)+max(dot(rn,uB2),0.));gl_FragColor.a=uFade;'));
       if (mir) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFl;').replace('#include <project_vertex>', '#include <project_vertex>\nvFl=(modelMatrix*vec4(transformed,1.)).y;');
     };
     m.customProgramCacheKey = function () { return mir ? 'cc-floor' : 'cc-lit'; };
-    m.envMapIntensity *= .55;
     return u;
   }
   function copy(src, mir) {
     var o = src.clone(true), ms = [];
     o.traverse(function (q) {
-      if (!q.isMesh) return;
+      if (!q.isMesh) return; q.castShadow = q.receiveShadow = !mir;
       q.material = Array.isArray(q.material) ? q.material.map(one) : one(q.material);
       function one(m) { m = m.clone(); ms.push(dimmer(m, mir)); return m; }
     });
@@ -372,24 +424,44 @@
     var b = new T.Box3().setFromObject(m), s = 1 / (b.max.y - b.min.y), g = new T.Group();
     m.scale.multiplyScalar(s); m.position.multiplyScalar(s); m.position.y -= b.min.y * s; g.add(m); return g;
   }
-  /* the finer models: fetched once the circle is standing, so they never hold it up; on a phone, only when someone is chosen */
-  function finer() {
-    if (!ld || finer.on) return; finer.on = 1;
-    Object.keys(MODELS).forEach(function (k) {
-      if (MODELS[k].z) ld.load(MODELS[k].z, function (m) { if (dead) return; fine[k] = stand(m.scene); kick(); }, null, function () {});
-    });
+  /* the finer models, one at a time: whoever is chosen or has the mouse on them. The last few stay, older ones are let go: together they would fill a phone's memory */
+  var asked = [], coming = {};
+  function finer(i) {
+    var k = CAST[i].s, z = MODELS[k].z; if (!ld || !z || (navigator.connection || {}).saveData) return;
+    var had = asked.indexOf(k); if (had >= 0) asked.splice(had, 1); asked.push(k); spare();
+    if (had >= 0 || coming[k]) return; coming[k] = 1;
+    ld.load(z, function (m) {
+      if (dead || asked.indexOf(k) < 0) { coming[k] = 0; return free(m.scene); }
+      /* its pictures go to the graphics card one by one, so the flight does not stumble over them */
+      var t = []; m.scene.traverse(function (q) { if (q.isMesh) ['map', 'normalMap', 'roughnessMap', 'emissiveMap'].forEach(function (n) { if (q.material[n]) t.push(q.material[n]); }); });
+      (function next() { if (dead) return; if (t.length) { r.initTexture(t.pop()); return setTimeout(next, 30); } coming[k] = 0; if (asked.indexOf(k) < 0) return free(m.scene); fine[k] = stand(m.scene); kick(); })();
+    }, null, function () { coming[k] = 0; var at = asked.indexOf(k); if (at >= 0) asked.splice(at, 1); });
   }
-  function stage(got) {
-    if (dead) return;
-    var mirror = look !== 'c' && innerWidth >= 760;
+  function spare() {
+    for (var n = 0; asked.length > (C === L.p ? 2 : 4) && n < asked.length;) {
+      var k = asked[n], s = S.filter(function (q) { return q.o.s === k; })[0];
+      if (s.i === sel || s.k > .02) { n++; continue; }
+      asked.splice(n, 1); if (s.z) { sc.remove(s.z.o); s.z.m.forEach(function (u) { u.m.dispose(); }); s.z = null; }
+      if (fine[k]) { free(fine[k]); delete fine[k]; }
+    }
+  }
+  function free(o) { o.traverse(function (q) { if (!q.isMesh) return; q.geometry.dispose(); for (var n in q.material) if (q.material[n] && q.material[n].isTexture) q.material[n].dispose(); q.material.dispose(); }); }
+  /* everyone has a place from the start, and stands in it once their model is here */
+  function stage() {
     if (!L.fly) lightFloor();
     CAST.forEach(function (o, i) {
-      var a = copy(got[o.m]), s = { o: o, i: i, g: a.o, m: a.m, k: 0, v: 0, lit: 1, h: 0 };
-      sc.add(a.o);
-      if (mirror) { var b = copy(got[o.m], true); s.f = b.o; s.fm = b.m; sc.add(b.o); }
+      var s = { o: o, i: i, g: new T.Group(), m: [], k: 0, v: 0, lit: 1, h: 0, wd: .6 };
       s.c = new T.Color(o.c); s.b = aura(s.c);
       S.push(s);
     });
+  }
+  function enter(s, m) {
+    var g = stand(m), a = copy(g), b = new T.Box3().setFromObject(g);
+    s.wd = 2 * Math.max(b.max.x, -b.min.x); s.g = a.o; s.m = a.m; sc.add(a.o);
+    if (look !== 'c' && innerWidth >= 760) { b = copy(g, true); s.f = b.o; s.fm = b.m; sc.add(b.o); }
+    s.in = born; kick();
+  }
+  function open() {
     function go() { if (dead || ready) return; if (look !== 'c') words3d(); ready = true; if (seen) born = 1; begin(); }
     var f = document.fonts; if (f && f.load) Promise.all([f.load('200 100px Archivo'), f.load('800 100px Archivo')]).then(go, go); else go();
   }
@@ -413,12 +485,12 @@
     title = new T.Mesh(new T.PlaneGeometry(1, H / W), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
     title.userData.r = H / W; sc.add(title);
   }
-  function begin() { if (matchMedia('(hover:hover)').matches) setTimeout(finer, 900); box.classList.add('is-ready'); size(); kick(); }
+  function begin() { box.classList.add('is-ready'); size(); kick(); }
   function size() {
     var w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
     C = w / h < .85 ? L.p : L.d; box.classList.toggle('is-tall', C === L.p);
     /* between a phone and a wide screen, step back until the whole circle fits */
-    pose = { far: C === L.d ? Math.max(1, 1.5 / (w / h)) : Math.max(1, .46 / (w / h)) };
+    pose = { far: C === L.d ? Math.max(1, 1.68 / (w / h)) : Math.max(1, .56 / (w / h)) };
     /* the sky ring is as tall as the space between title and caption, which do not shrink with the screen */
     if (L.fly) pose.far = Math.max(pose.far, Math.min(1.34, (C === L.d ? 800 : 740) / h));
     heading(); if (!r) return;
@@ -431,12 +503,12 @@
     if (reduce) { o[k] = goal; o[v] = 0; return; }
     for (var n = Math.ceil(dt / .012), d = dt / n; n--;) { o[v] += ((goal - o[k]) * w * w - 2 * w * o[v]) * d; o[k] += o[v] * d; }
   }
-  var cs = { k: 0, v: 0 }, rate = 1, A, B, Fw, Rt, Up, tmp;
+  var was, cs = { k: 0, v: 0 }, rate = 1, A, B, Fw, Rt, Up, tmp, tint;
   function mix(a, b, k) { return a + (b - a) * k; }
   function loop(now) {
     raf = 0; if (dead || !seen) return; ticks++;
     var dt = Math.min(.06, (now - last) / 1000 || .016); last = now; clock += dt;
-    if (!A) { A = new T.Vector3(); B = new T.Vector3(); Fw = new T.Vector3(); Rt = new T.Vector3(); Up = new T.Vector3(); tmp = new T.Vector3(); }
+    if (!A) { A = new T.Vector3(); B = new T.Vector3(); Fw = new T.Vector3(); Rt = new T.Vector3(); Up = new T.Vector3(); tmp = new T.Vector3(); tint = new T.Color(); }
     if (born) born += dt;
     /* the turn: slow, slower while someone is pointing, and the hand always wins */
     ease(cs, 'k', 'v', sel >= 0 ? 1 : 0, 4.6, dt);
@@ -458,34 +530,36 @@
     if (sel >= 0 && voice && !voice.paused) { var ct = voice.currentTime, e = CAST[sel].e; loud = parseInt(e.charAt(Math.floor(ct * 20)) || '0', 36) / 35 || 0; }
     /* with less motion there is no loop to finish a fade: everything takes its place in one frame */
     var soft = reduce ? 1 : 1 - Math.exp(-dt * 9), W2 = box.clientWidth, H2 = box.clientHeight, th = Math.tan(cam.fov * Math.PI / 360);
-    if (floor) { var fu = floor.material.uniforms; fu.uA.value = 1; fu.uL.value = 1 - K; fu.uR.value = C.R; fu.uE.value = C.E || 1; fu.uS.value = (reduce ? 1.1 : Math.max(0, Math.min(1.1, (born - 1.1) / 1.5))) ; floor.position.z = -L.away * K; }
+    if (floor) { var fu = floor.material.uniforms; fu.uA.value = 1; fu.uL.value = 1 - K; fu.uR.value = C.R; fu.uE.value = C.E || 1; fu.uS.value = (reduce ? 1.1 : Math.max(0, Math.min(1.1, (born - 1.1) / 1.5))) ; fu.uS1.value = Math.min(1, fu.uS.value); floor.position.z = -L.away * K; }
+    lightUp(Math.max(0, Math.min(1, K)), dt);
     S.forEach(function (s) {
       var a = spin + s.i * STEP, me = s.i === sel; a = Math.atan2(Math.sin(a), Math.cos(a));
       ease(s, 'k', 'v', me ? 1 : 0, 4.2, dt); s.h += ((sel < 0 && (over === s.i || keyed === s.i) ? 1 : 0) - s.h) * soft;
       s.loud = mix(s.loud || 0, me ? loud : 0, 1 - Math.exp(-dt * 16));
       var k = s.k, near = (Math.cos(a) + 1) / 2;
       /* arrival: they come up out of the dark one after another, round the circle */
-      var t0 = reduce ? 1 : Math.max(0, Math.min(1, (born - 1 - .1 - .07 * ((s.i + 6) % N)) / .8)); t0 = 1 - Math.pow(1 - t0, 3);
-      var y = L.fly ? Math.sin(a) * C.tilt[1] - Math.cos(a) * C.tilt[0] + (C === L.d ? .4 : .38) + Math.sin(clock * .7 + s.i * 1.9) * .06 * sway : 0, x = Math.sin(a) * C.R, zz = Math.cos(a) * C.R * (C.E || 1) - L.away * K, sz = C.S;
-      /* they turn as they walk so that a face is never lost: nobody shows only a back */
-      var yaw = Math.sin(a) * (L.fly ? .5 : .85), float = reduce ? 0 : Math.sin(clock * 1.25) * .045 + s.loud * .03;
+      var t0 = s.in === undefined ? 0 : reduce ? 1 : Math.max(0, Math.min(1, (born - Math.max(s.in, 1.1 + .07 * ((s.i + Math.ceil(N / 2)) % N))) / .8)); t0 = 1 - Math.pow(1 - t0, 3);
+      var y = L.fly ? Math.sin(a) * C.tilt[1] - Math.cos(a) * C.tilt[0] + (C === L.d ? .4 : .38) + Math.sin(clock * .7 + s.i * 1.9) * .06 * sway : 0, x = Math.sin(a) * C.R, zz = Math.cos(a) * C.R * (C.E || 1) - L.away * K, sz = C.S * (s.o.h || 1);
+      if (s.o.up) y += s.o.up + (reduce ? 0 : Math.sin(clock * 1.1) * .02);
+      /* everyone looks at the visitor, wherever they stand */
+      var yaw = Math.sin(a) * (L.fly ? .5 : .16) + (s.o.f || 0) * .7, float = reduce ? 0 : Math.sin(clock * 1.25) * .03 + s.loud * .03;
       y += s.h * .1; yaw += Math.atan2(Math.sin(-yaw), Math.cos(-yaw)) * s.h * .25;
-      if (k > .02 && !s.z && fine[s.o.m]) { s.z = copy(fine[s.o.m]); sc.add(s.z.o); }
+      if (k > .02 && !s.z && fine[s.o.s]) { s.z = copy(fine[s.o.s]); sc.add(s.z.o); if (s.in === undefined) { s.in = born; kick(); } } /* here before the small one: they stand there all the same */
       if (s.z) { s.z.o.visible = k > .02; s.g.visible = !s.z.o.visible; }
       if (k > .0005) {
         var fx, fy, fz, fs, at = C.at;
         if (at.c) { fs = at.s; fx = 0; fy = at.y; fz = 0; }
-        else { fs = C.S; var dist = fs / (at.h * 2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, at.y * dist * th); fx = tmp.x; fy = tmp.y - fs / 2; fz = tmp.z; }
+        else { fs = C.S; var dist = fs * Math.max(1 / at.h, s.wd / cam.aspect / (C === L.p ? .84 : .48)) / (2 * th); tmp.copy(A).addScaledVector(Fw, dist).addScaledVector(Rt, at.x * dist * th * cam.aspect).addScaledVector(Up, (at.y - at.h + .04) * dist * th); fx = tmp.x; fy = tmp.y; fz = tmp.z; /* the feet of all on one height, tall or wide */ }
         fy += float * fs;
-        var arc = Math.sin(Math.PI * Math.min(1, k)) * .35, face = Math.atan2(A.x - fx, A.z - fz) - (C === L.d ? .16 : 0) + (reduce ? 0 : Math.sin(clock * .55) * .22) + own;
+        var arc = Math.sin(Math.PI * Math.min(1, k)) * .35, face = Math.atan2(A.x - fx, A.z - fz) - (C === L.d ? .1 : 0) + (s.o.f || 0) + (reduce ? 0 : Math.sin(clock * .6) * .26) + own;
         x = mix(x, fx, k); y = mix(y, fy, k) + arc; zz = mix(zz, fz, k); sz = mix(sz, fs, k);
         yaw += (Math.atan2(Math.sin(face - own - yaw), Math.cos(face - own - yaw)) + own) * k;
       }
       s.g.position.set(x, y - (1 - t0) * .25, zz); s.g.rotation.set(k * (reduce ? 0 : Math.sin(clock * .9) * .03) - (look === 'b' ? .34 * (1 - k) : 0), yaw, k * (reduce ? 0 : Math.sin(clock * .7) * .025)); s.g.scale.setScalar(sz);
       if (s.z && s.z.o.visible) { s.z.o.position.copy(s.g.position); s.z.o.rotation.copy(s.g.rotation); s.z.o.scale.copy(s.g.scale); }
       /* light: the far side sits in the dusk, and everyone steps back when one is chosen */
-      var lit = mix(look === 'a' ? .34 : .6, 1, Math.pow(near, 1.15)) * (1 + s.h * .35); lit = mix(lit * mix(1, (look === 'b' ? .3 : .16) * (1 - near * near), K), 1.08 + s.loud * .22, k) * t0;
-      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.value = lit; });
+      var lit = mix(look === 'a' ? .62 : .6, 1, Math.pow(near, 1.15)) * (1 + s.h * .35); lit = mix(lit * mix(1, (look === 'b' ? .3 : .16) * (1 - near * near), K), (1.08 + s.loud * .16) * glare, k) * t0;
+      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.value = lit; u.m.envMapIntensity = u.e * mix(1, 1.1, k); });
       /* only the chosen one stays in front of its place, and nobody is a black shape before their light comes up */
       var fade = Math.max(k, 1 - Math.min(1, K * 1.5)) * Math.min(1, t0 * 1.2); if (fade < .02) s.g.visible = false; else if (!s.z || !s.z.o.visible) s.g.visible = true;
       (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { u.fade.value = fade; u.m.transparent = fade < .995; });
@@ -497,10 +571,10 @@
       if (floor) {
         var fp = floor.material.uniforms.uP.value[s.i], fc = floor.material.uniforms.uC.value[s.i], away = Math.max(0, 1 - y / 1.2) * (1 - k) * mix(1, .12, K) * t0;
         fp.set(x, zz + L.away * K, [.8, .5, .7][glow - 1] * sz * (1 + s.h * .15), [Math.pow(near, 2.4) * .34 + s.h * .3, .1 + near * .16 + s.h * .3, s.h * .4][glow - 1] * away);
-        fc.set.apply(fc, glow === 1 ? floor.material.uniforms.uW.value.toArray() : s.c.toArray());
+        floor.material.uniforms.uO.value[s.i] = away; fc.set.apply(fc, glow === 1 ? floor.material.uniforms.uW.value.toArray() : s.c.toArray());
       }
       var rim = [.16 + s.h * .3 + k * .5, .5 + near * .5 + s.h * .8 + k * .9 + s.loud * .8, .14 + s.h * .4 + k * .5 + s.loud * .3][glow - 1] * mix(1, .1, K * (1 - k)) * t0;
-      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { if (glow === 2) u.rim.value.set(s.c.r, s.c.g, s.c.b); else u.rim.value.setFromColor(s.w || (s.w = new T.Color(WARM))); u.rim.value.multiplyScalar(rim); });
+      (s.z && s.z.o.visible ? s.z.m : s.m).forEach(function (u) { if (glow === 2) { u.rim.value.set(s.c.r, s.c.g, s.c.b); if (k > 0) u.rim.value.lerp(tmp.setFromColor(tint.set(s.o.g[3])), k * .6); } else u.rim.value.setFromColor(s.w || (s.w = new T.Color(WARM))); u.rim.value.multiplyScalar(rim); });
       s.b.visible = k > .01 || !!L.fly && s.h > .01; if (s.b.visible) {
         var bu = s.b.material.uniforms; bu.uA.value = Math.max(k * k, L.fly ? s.h * .5 : 0); bu.uV.value = s.loud; bu.uH.value = cv.height;
         tmp.set(x, y + sz * .5, zz).addScaledVector(Fw, sz * .45); s.b.position.copy(tmp); s.b.quaternion.copy(cam.quaternion); s.b.scale.setScalar(sz);
@@ -514,7 +588,7 @@
         s.o.b.style.visibility = vis ? 'visible' : 'hidden'; if (!vis) s.tag = null;
         if (vis) {
           s.o.b.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) scale(' + q2.toFixed(3) + ')'; s.o.b.style.setProperty('--q', (1 / q2).toFixed(3)); s.o.b.style.zIndex = 100 + Math.round(50 * near) * (dc > 0 ? 1 : 0);
-          s.tag = [sx, sy + ph * .52 + 18, sx - ph * .24, sx + ph * .24, sy - ph * .5, sy + ph * .5, dc];
+          s.tag = [sx, sy + ph * .52 + 18, sx - ph * Math.max(.24, s.wd * .3), sx + ph * Math.max(.24, s.wd * .3), sy - ph * .5, sy + ph * .5, dc];
           s.to = (Math.max(0, 1 - K * 1.6) * t0 * Math.max(s.h, look !== 'a' ? .5 + near * .5 : Math.max(0, Math.min(1, (near - .42) * 4))) *
             Math.max(0, Math.min(1, (Math.min(sx, W2 - sx) - s.o.n.length * 5.6 - 4) / 14)));
         }
